@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanLibrary, AUDIO_EXTENSIONS } from './library.js';
 import { findFfmpeg, Transcoder } from './transcode.js';
+import { findFfplay, HostPlayer } from './hostplayer.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -11,7 +12,10 @@ const MUSIC_DIR = process.env.MUSIC_DIR || 'C:/Music';
 const CACHE_DIR = process.env.CACHE_DIR || path.join(__dirname, 'cache');
 const FFMPEG = findFfmpeg();
 
+const FFPLAY = findFfplay(FFMPEG);
+
 const transcoder = new Transcoder({ musicDir: MUSIC_DIR, cacheDir: CACHE_DIR, ffmpegPath: FFMPEG });
+const hostPlayer = new HostPlayer({ musicDir: MUSIC_DIR, ffplayPath: FFPLAY });
 
 app.use(express.json());
 
@@ -64,9 +68,37 @@ app.post('/api/cache/remove', async (req, res) => {
   res.json({ ...result, statuses: await cacheStatuses(paths) });
 });
 
+// Playback through the host's own speakers
+app.get('/api/host/state', (req, res) => res.json(hostPlayer.state()));
+
+const hostAction = action => (req, res) => {
+  try {
+    action(req.body || {});
+    res.json(hostPlayer.state());
+  } catch (err) {
+    res.status(400).json({ error: err.message, ...hostPlayer.state() });
+  }
+};
+app.post('/api/host/play', hostAction(b => hostPlayer.play(b.queue, Number(b.index))));
+app.post('/api/host/pause', hostAction(() => hostPlayer.pause()));
+app.post('/api/host/resume', hostAction(() => hostPlayer.resume()));
+app.post('/api/host/seek', hostAction(b => hostPlayer.seek(b.position)));
+app.post('/api/host/volume', hostAction(b => hostPlayer.setVolume(b.volume)));
+app.post('/api/host/next', hostAction(() => hostPlayer.next()));
+app.post('/api/host/stop', hostAction(() => hostPlayer.stop()));
+
+// Don't leave music playing on the host after the server stops.
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => {
+    hostPlayer.stop();
+    process.exit(0);
+  });
+}
+
 app.listen(PORT, () => {
   console.log(`Audio Central running at http://localhost:${PORT}`);
   console.log(`Music folder: ${MUSIC_DIR}`);
   console.log(`Conversion cache: ${CACHE_DIR}`);
   console.log(FFMPEG ? `ffmpeg: ${FFMPEG}` : 'ffmpeg not found: Apple Lossless songs will not play');
+  console.log(FFPLAY ? `ffplay: ${FFPLAY}` : 'ffplay not found: playing on the host is unavailable');
 });

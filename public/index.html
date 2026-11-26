@@ -10,11 +10,27 @@
   <main>
     <h1>Audio Central</h1>
     <p id="summary">Loading library…</p>
+    <div class="mode-switch" role="group" aria-label="Play music on">
+      <span class="mode-label">Play on</span>
+      <button type="button" data-mode="client" aria-pressed="true">This device</button>
+      <button type="button" data-mode="host" aria-pressed="false">Host</button>
+    </div>
     <div id="library"></div>
   </main>
   <footer class="player">
     <div id="now-playing">Nothing playing</div>
     <audio id="audio" controls preload="none"></audio>
+    <div id="host-controls" class="host-controls" hidden>
+      <button type="button" id="host-toggle" class="host-btn" aria-label="Play">▶</button>
+      <span id="host-time" class="host-time">0:00</span>
+      <input type="range" id="host-seek" class="host-seek" min="0" max="0" step="1" value="0" aria-label="Position">
+      <span id="host-duration" class="host-time">0:00</span>
+      <label class="host-volume">
+        <span aria-hidden="true">🔊</span>
+        <input type="range" id="host-volume" min="0" max="100" step="1" value="80" aria-label="Host volume">
+      </label>
+      <button type="button" id="host-stop" class="host-btn" aria-label="Stop">■</button>
+    </div>
   </footer>
   <script src="app.js"></script>
 </body>

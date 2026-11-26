@@ -201,3 +201,96 @@ main {
 @keyframes pulse {
   50% { opacity: 0.4; }
 }
+
+/* "Play on" switch */
+.mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-bottom: 1.25rem;
+  padding: 0.25rem;
+  background: #1b1b1b;
+  border-radius: 8px;
+}
+
+.mode-label {
+  color: #999;
+  font-size: 0.85rem;
+  padding: 0 0.5rem;
+}
+
+.mode-switch button {
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #ccc;
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+}
+
+.mode-switch button[aria-pressed="true"] {
+  background: #2f4a5c;
+  color: #fff;
+}
+
+.mode-switch button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Controls for playing on the host */
+#audio[hidden],
+.host-controls[hidden] {
+  display: none;
+}
+
+.host-controls {
+  flex: 1 1 300px;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.host-btn {
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 50%;
+  background: #2a2a2a;
+  color: #eee;
+  cursor: pointer;
+}
+
+.host-btn:hover:not(:disabled) {
+  background: #3a3a3a;
+}
+
+.host-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.host-time {
+  color: #999;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.host-seek {
+  flex: 1;
+  min-width: 60px;
+}
+
+.host-volume {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.host-volume input {
+  width: 70px;
+}
