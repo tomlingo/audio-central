@@ -573,3 +573,145 @@ main {
   gap: 0.5rem;
   margin-top: 1rem;
 }
+
+/* CD drive panel */
+.cd-panel {
+  background: #1b1b1b;
+  border: 1px solid #2f4a5c;
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.cd-panel[hidden] {
+  display: none;
+}
+
+.cd-row {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.cd-icon {
+  font-size: 1.8rem;
+}
+
+.cd-info {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.cd-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cd-detail {
+  color: #999;
+  font-size: 0.85rem;
+  margin-top: 0.2rem;
+  overflow-wrap: anywhere;
+}
+
+.cd-detail.error {
+  color: #f77;
+}
+
+.cd-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.cd-btn {
+  border: 1px solid #444;
+  border-radius: 6px;
+  background: #2a2a2a;
+  color: #eee;
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.45rem 0.8rem;
+  cursor: pointer;
+}
+
+.cd-btn:hover {
+  background: #3a3a3a;
+}
+
+.cd-btn.primary {
+  background: #2f4a5c;
+  border-color: #2f4a5c;
+}
+
+.cd-btn[hidden] {
+  display: none;
+}
+
+.cd-progress {
+  width: 100%;
+  height: 6px;
+  margin-top: 0.75rem;
+  accent-color: #6cf;
+}
+
+.cd-progress[hidden],
+.cd-tracks[hidden] {
+  display: none;
+}
+
+.cd-tracks {
+  margin-top: 0.6rem;
+  font-size: 0.9rem;
+}
+
+.cd-tracks summary {
+  cursor: pointer;
+  color: #6cf;
+  font-size: 0.85rem;
+}
+
+.cd-tracks ol {
+  margin: 0.5rem 0 0;
+  padding-left: 1.6rem;
+  color: #ccc;
+}
+
+.cd-tracks li {
+  padding: 0.15rem 0;
+}
+
+.cd-tracks li .track-time {
+  margin-left: 0.5rem;
+}
+
+/* Settings: CD ripping group */
+.settings-group {
+  border: 1px solid #333;
+  border-radius: 8px;
+  margin: 1.25rem 0 0;
+  padding: 0.6rem 0.9rem 0.8rem;
+}
+
+.settings-group[hidden] {
+  display: none;
+}
+
+.settings-group legend {
+  font-weight: 600;
+  padding: 0 0.3rem;
+}
+
+.settings-dialog .radio-row label,
+.settings-dialog .check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 400;
+  margin: 0.35rem 0;
+}
+
+.radio-row .hint {
+  color: #888;
+  font-size: 0.8rem;
+}

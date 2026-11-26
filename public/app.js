@@ -591,6 +591,116 @@ function connectEvents() {
 
   // The music folder was changed (from any device): start over with the new library.
   events.addEventListener('library-changed', () => reloadLibrary());
+
+  // A CD was ripped: show the new album without interrupting playback.
+  events.addEventListener('library-updated', () => refreshLibrary());
+
+  events.addEventListener('cd', e => renderCd(JSON.parse(e.data)));
+}
+
+// ---- CD drive on the host ----
+
+const cdUi = {
+  panel: document.getElementById('cd-panel'),
+  title: document.getElementById('cd-title'),
+  detail: document.getElementById('cd-detail'),
+  rip: document.getElementById('cd-rip'),
+  lookup: document.getElementById('cd-lookup'),
+  cancel: document.getElementById('cd-cancel'),
+  eject: document.getElementById('cd-eject'),
+  progress: document.getElementById('cd-progress'),
+  tracks: document.getElementById('cd-tracks'),
+  trackList: document.getElementById('cd-track-list'),
+  state: null,
+  discId: null,
+};
+
+function renderCd(s) {
+  cdUi.state = s;
+  cdUi.panel.hidden = !s.supported || s.status === 'no-drive' || s.status === 'unsupported';
+  if (cdUi.panel.hidden) return;
+
+  const disc = s.disc;
+  const albumLine = disc
+    ? `${disc.artist} — ${disc.album}${disc.year ? ` (${disc.year})` : ''}`
+    : '';
+  const formatLabel = s.formats[s.options.format];
+
+  const titles = {
+    empty: `No disc in drive ${s.drive}`,
+    reading: 'Reading the disc…',
+    'not-audio': 'Not an audio CD',
+    ready: albumLine,
+    ripping: albumLine,
+    done: albumLine || 'Ripping finished',
+    error: albumLine || 'CD problem',
+  };
+  cdUi.title.textContent = titles[s.status] ?? '';
+
+  let detail = s.message;
+  if (s.status === 'empty') {
+    detail = s.options.autoRip
+      ? `Insert an audio CD to rip it automatically to ${formatLabel}`
+      : 'Insert an audio CD to rip it into your library';
+  } else if (s.status === 'ready') {
+    detail = `${disc.tracks.length} tracks · ${formatTime(disc.tracks.reduce((n, t) => n + t.duration, 0))}` +
+      (disc.identified ? '' : ' · not found online, so tracks will be named “Track 01” and so on');
+  } else if (s.status === 'ripping' && s.rip) {
+    detail = s.rip.phase === 'encoding'
+      ? `Saving track ${s.rip.track} of ${s.rip.total} as ${formatLabel} · ${s.rip.percent}%`
+      : `Reading the disc · ${s.rip.percent}%`;
+  }
+  cdUi.detail.textContent = detail;
+  cdUi.detail.classList.toggle('error', s.status === 'error');
+
+  cdUi.lookup.hidden = s.status !== 'ready' || !disc || disc.identified;
+  cdUi.rip.hidden = s.status !== 'ready';
+  cdUi.rip.textContent = `Rip to ${formatLabel}`;
+  cdUi.cancel.hidden = s.status !== 'ripping';
+  cdUi.eject.hidden = !['ready', 'done', 'error', 'not-audio'].includes(s.status);
+
+  cdUi.progress.hidden = s.status !== 'ripping' || !s.rip;
+  // Reading the disc is most of the work (about 85%); saving the tracks is quick.
+  if (s.rip) {
+    cdUi.progress.value = s.rip.phase === 'encoding'
+      ? 85 + ((s.rip.track - 1) + s.rip.percent / 100) / s.rip.total * 15
+      : s.rip.percent * 0.85;
+  }
+
+  cdUi.tracks.hidden = !disc;
+  if (disc && disc.discId !== cdUi.discId) {
+    cdUi.discId = disc.discId;
+    cdUi.trackList.replaceChildren(...disc.tracks.map(t => {
+      const li = el('li');
+      li.append(el('span', 'cd-track-title', t.title + (t.artist ? ` (${t.artist})` : '')));
+      li.append(el('span', 'track-time', formatTime(t.duration)));
+      return li;
+    }));
+  }
+  if (!disc) cdUi.discId = null;
+}
+
+async function cdCall(action, body) {
+  try {
+    const result = await postJson(`/api/cd/${action}`, body);
+    if (result.status) renderCd(result);
+  } catch (err) {
+    cdUi.detail.textContent = err.message;
+    cdUi.detail.classList.add('error');
+  }
+}
+
+cdUi.rip.addEventListener('click', () => cdCall('rip'));
+cdUi.lookup.addEventListener('click', () => cdCall('lookup'));
+cdUi.cancel.addEventListener('click', () => cdCall('cancel'));
+cdUi.eject.addEventListener('click', () => cdCall('eject'));
+
+async function loadCd() {
+  try {
+    renderCd(await (await fetch('/api/cd')).json());
+  } catch {
+    // No CD support; the panel stays hidden.
+  }
 }
 
 // ---- Settings ----
@@ -625,6 +735,7 @@ async function openSettings() {
   settingsMessage('');
   settingsUi.browser.hidden = true;
   settingsUi.nameInput.value = me.name;
+  showCdSettings(cdUi.state);
   settingsUi.dialog.showModal();
   try {
     const s = await (await fetch('/api/settings')).json();
@@ -700,6 +811,8 @@ settingsUi.form.addEventListener('submit', async event => {
       result = await postJson('/api/settings', { musicDir: settingsUi.input.value });
     }
     if (name !== me.name) renameDevice(name);
+    const cdOptions = readCdSettings();
+    if (cdOptions) renderCd(await postJson('/api/cd/options', cdOptions));
     settingsUi.dialog.close();
     if (result?.songCount === 0) {
       alert(`Saved, but no music files were found in ${result.musicDir}.`);
@@ -711,6 +824,48 @@ settingsUi.form.addEventListener('submit', async event => {
     settingsUi.save.disabled = false;
   }
 });
+
+// CD ripping options in the settings dialog (shown when the host can rip CDs).
+const cdSettingsUi = {
+  group: document.getElementById('cd-settings'),
+  formats: document.querySelectorAll('input[name="cd-format"]'),
+  autoRip: document.getElementById('cd-autorip'),
+  eject: document.getElementById('cd-eject-done'),
+};
+
+function showCdSettings(s) {
+  cdSettingsUi.group.hidden = !s?.supported;
+  if (!s?.supported) return;
+  cdSettingsUi.formats.forEach(r => { r.checked = r.value === s.options.format; });
+  cdSettingsUi.autoRip.checked = s.options.autoRip;
+  cdSettingsUi.eject.checked = s.options.eject;
+}
+
+// The options to save, or null if nothing changed.
+function readCdSettings() {
+  const s = cdUi.state;
+  if (!s?.supported) return null;
+  const format = [...cdSettingsUi.formats].find(r => r.checked)?.value ?? s.options.format;
+  const options = { format, autoRip: cdSettingsUi.autoRip.checked, eject: cdSettingsUi.eject.checked };
+  const changed = Object.entries(options).some(([k, v]) => s.options[k] !== v);
+  return changed ? options : null;
+}
+
+// Reload the album list but keep playing: re-point the player at the new rows.
+async function refreshLibrary() {
+  const playingPath = player.tracks[player.index]?.path;
+  cache.badges.clear();
+  cache.albums.length = 0;
+  songsByPath.clear();
+  await loadLibrary();
+  const entry = playingPath && songsByPath.get(playingPath);
+  if (entry) {
+    player.tracks = entry.tracks;
+    player.rows = entry.rows;
+    player.index = entry.index;
+  }
+  updateButtons();
+}
 
 // Start over with the library from the new music folder.
 function reloadLibrary() {
@@ -851,6 +1006,7 @@ async function init() {
   }
   if (target === 'host' && !remote.hostAvailable) target = 'client';
   setTarget(target, { stopOther: false });
+  loadCd();
   await loadLibrary();
   connectEvents();
 }

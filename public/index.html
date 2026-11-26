@@ -19,6 +19,26 @@
     <div id="target-switch" class="mode-switch" role="group" aria-label="Play music on">
       <span class="mode-label">Play on</span>
     </div>
+    <section id="cd-panel" class="cd-panel" hidden aria-live="polite">
+      <div class="cd-row">
+        <div class="cd-icon" aria-hidden="true">💿</div>
+        <div class="cd-info">
+          <div id="cd-title" class="cd-title"></div>
+          <div id="cd-detail" class="cd-detail"></div>
+        </div>
+        <div class="cd-actions">
+          <button type="button" id="cd-lookup" class="cd-btn" hidden>Look up again</button>
+          <button type="button" id="cd-rip" class="cd-btn primary" hidden>Rip</button>
+          <button type="button" id="cd-cancel" class="cd-btn" hidden>Cancel</button>
+          <button type="button" id="cd-eject" class="cd-btn" hidden>Eject</button>
+        </div>
+      </div>
+      <progress id="cd-progress" class="cd-progress" max="100" value="0" hidden></progress>
+      <details id="cd-tracks" class="cd-tracks" hidden>
+        <summary>Show tracks</summary>
+        <ol id="cd-track-list"></ol>
+      </details>
+    </section>
     <div id="library"></div>
   </main>
   <footer class="player">
@@ -59,6 +79,15 @@
         <ul id="folder-list" class="folder-list"></ul>
         <button type="button" id="folder-choose">Use this folder</button>
       </div>
+      <fieldset id="cd-settings" class="settings-group" hidden>
+        <legend>CD ripping</legend>
+        <div class="radio-row">
+          <label><input type="radio" name="cd-format" value="aac"> AAC 256 kbps <span class="hint">smaller files</span></label>
+          <label><input type="radio" name="cd-format" value="flac"> FLAC <span class="hint">lossless, about 3× larger</span></label>
+        </div>
+        <label class="check-row"><input type="checkbox" id="cd-autorip"> Rip automatically when an audio CD is inserted</label>
+        <label class="check-row"><input type="checkbox" id="cd-eject-done"> Eject the disc when ripping finishes</label>
+      </fieldset>
       <p id="settings-message" class="settings-message" role="status"></p>
       <div class="dialog-actions">
         <button type="button" id="settings-cancel">Cancel</button>

@@ -8,6 +8,7 @@ import { findFfplay, HostPlayer } from './hostplayer.js';
 import { CoverArt, imageType } from './art.js';
 import { DeviceHub } from './devices.js';
 import { Settings, isFromHost, listFolders } from './settings.js';
+import { CdRipper } from './cdrip.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -25,6 +26,19 @@ const hostPlayer = new HostPlayer({ musicDir, ffplayPath: FFPLAY });
 const coverArt = new CoverArt({ musicDir, cacheDir: CACHE_DIR });
 const deviceHub = new DeviceHub();
 let albumsByFolder = new Map();   // album folder -> album, from the latest library scan
+
+// Rips audio CDs put in the host's drive into the music folder.
+const cdRipper = new CdRipper({
+  ffmpegPath: FFMPEG,
+  getMusicDir: () => musicDir,
+  settings,
+  tempDir: CACHE_DIR,
+  onChange: state => deviceHub.broadcast('cd', state),
+  onRipped: () => {
+    albumsByFolder = new Map();
+    deviceHub.broadcast('library-updated', {});   // pages refresh without stopping playback
+  },
+});
 
 app.use(express.json());
 
@@ -172,6 +186,44 @@ app.post('/api/settings', async (req, res) => {
   res.json({ musicDir, songCount, canEdit: true });
 });
 
+// ---- CD ripping ----
+// Any device can start a rip or change rip options; it always rips in the host's drive.
+
+app.get('/api/cd', (req, res) => res.json(cdRipper.state()));
+
+app.post('/api/cd/rip', async (req, res) => {
+  if (cdRipper.status === 'ripping') return res.status(409).json({ error: 'Already ripping' });
+  if (cdRipper.status !== 'ready') return res.status(400).json({ error: 'No audio CD ready to rip' });
+  cdRipper.start().catch(() => {});   // runs in the background; progress arrives as 'cd' events
+  res.json(cdRipper.state());
+});
+
+app.post('/api/cd/lookup', async (req, res) => {
+  await cdRipper.lookUpAgain();
+  res.json(cdRipper.state());
+});
+
+app.post('/api/cd/cancel', (req, res) => {
+  cdRipper.cancel();
+  res.json(cdRipper.state());
+});
+
+app.post('/api/cd/eject', (req, res) => {
+  if (cdRipper.status === 'ripping') return res.status(409).json({ error: 'Cancel the rip first' });
+  cdRipper.eject();
+  res.json({ ok: true });
+});
+
+app.post('/api/cd/options', async (req, res) => {
+  try {
+    const { format, autoRip, eject } = req.body || {};
+    await cdRipper.setOptions({ format, autoRip, eject });
+    res.json(cdRipper.state());
+  } catch (err) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // ---- Playback through the host's own speakers ----
 
 app.get('/api/host/state', (req, res) => res.json(hostPlayer.state()));
@@ -196,6 +248,7 @@ app.post('/api/host/stop', hostAction(() => hostPlayer.stop()));
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
     hostPlayer.stop();
+    cdRipper.cancel();
     process.exit(0);
   });
 }
