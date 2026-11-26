@@ -1,0 +1,5 @@
+node_modules/
+media/*
+!media/README.md
+.env
+*.log
