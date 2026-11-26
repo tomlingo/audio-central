@@ -1,10 +1,19 @@
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { scanLibrary, AUDIO_EXTENSIONS } from './library.js';
+import { findFfmpeg, Transcoder } from './transcode.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 3000;
+const MUSIC_DIR = process.env.MUSIC_DIR || 'C:/Music';
+const CACHE_DIR = process.env.CACHE_DIR || path.join(__dirname, 'cache');
+const FFMPEG = findFfmpeg();
+
+const transcoder = new Transcoder({ musicDir: MUSIC_DIR, cacheDir: CACHE_DIR, ffmpegPath: FFMPEG });
+
+app.use(express.json());
 
 // Web interface
 app.use(express.static(path.join(__dirname, 'public')));
@@ -12,6 +21,52 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Music files
 app.use('/media', express.static(path.join(__dirname, 'media')));
 
+// Audio files from MUSIC_DIR, streamed to the browser's player.
+// Only audio extensions are served; express.static blocks paths outside MUSIC_DIR
+// and supports range requests so seeking works.
+app.use('/music', (req, res, next) => {
+  if (!AUDIO_EXTENSIONS.has(path.extname(req.path).toLowerCase())) return res.sendStatus(404);
+  next();
+}, express.static(MUSIC_DIR, { index: false, dotfiles: 'deny' }));
+
+// Songs in formats browsers can't play: converted to FLAC once, then served from the cache
+app.get('/stream/*file', transcoder.handler());
+
+async function cacheStatuses(paths) {
+  const statuses = {};
+  for (const p of paths) statuses[p] = await transcoder.status(p).catch(() => 'needed');
+  return statuses;
+}
+
+// Albums and songs found under MUSIC_DIR
+app.get('/api/library', async (req, res) => {
+  try {
+    const albums = await scanLibrary(MUSIC_DIR);
+    for (const track of albums.flatMap(a => a.tracks)) {
+      if (track.transcode) track.cacheStatus = await transcoder.status(track.path).catch(() => 'needed');
+    }
+    res.json({ root: MUSIC_DIR, albums });
+  } catch (err) {
+    res.status(500).json({ error: `Could not read ${MUSIC_DIR}: ${err.message}` });
+  }
+});
+
+// Conversion status for the given songs: { statuses: { [path]: 'needed' | 'converting' | 'cached' } }
+app.post('/api/cache/status', async (req, res) => {
+  const paths = Array.isArray(req.body?.paths) ? req.body.paths : [];
+  res.json({ statuses: await cacheStatuses(paths) });
+});
+
+// Delete cached copies of the given songs
+app.post('/api/cache/remove', async (req, res) => {
+  const paths = Array.isArray(req.body?.paths) ? req.body.paths : [];
+  const result = await transcoder.remove(paths);
+  res.json({ ...result, statuses: await cacheStatuses(paths) });
+});
+
 app.listen(PORT, () => {
   console.log(`Audio Central running at http://localhost:${PORT}`);
+  console.log(`Music folder: ${MUSIC_DIR}`);
+  console.log(`Conversion cache: ${CACHE_DIR}`);
+  console.log(FFMPEG ? `ffmpeg: ${FFMPEG}` : 'ffmpeg not found: Apple Lossless songs will not play');
 });

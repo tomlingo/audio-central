@@ -11,6 +11,7 @@
   },
   "license": "UNLICENSED",
   "dependencies": {
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "music-metadata": "^13.0.1"
   }
 }
