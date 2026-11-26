@@ -30,6 +30,17 @@ const player = { tracks: [], rows: [], index: -1 };
 
 // Every song's row, by path, so host playback can highlight the right one.
 const rowsByPath = new Map();
+// Every song's album cover URL, by path, for the player bar.
+const artByPath = new Map();
+const nowPlayingArt = coverImageForPlayer();
+
+function coverImageForPlayer() {
+  const wrap = document.getElementById('now-playing-art');
+  const img = wrap.querySelector('img');
+  img.addEventListener('error', () => wrap.classList.add('no-art'));
+  img.addEventListener('load', () => wrap.classList.remove('no-art'));
+  return wrap;
+}
 
 // Conversion cache: status per song path, the badge showing it, and per-album remove buttons.
 const cache = {
@@ -143,6 +154,7 @@ function activeRow() {
 }
 
 function updateButtons() {
+  updateNowPlayingArt();
   document.querySelectorAll('.tracks li.playing').forEach(li => li.classList.remove('playing'));
   document.querySelectorAll('.play-btn').forEach(btn => {
     btn.textContent = '▶';
@@ -344,9 +356,40 @@ modeButtons.forEach(btn => btn.addEventListener('click', () => setMode(btn.datas
 
 // ---- Rendering ----
 
+// Album cover, with a music-note placeholder if the album has none.
+function coverImage(src, className) {
+  const wrap = el('div', `cover ${className}`);
+  const img = el('img');
+  img.alt = '';
+  img.loading = 'lazy';
+  img.addEventListener('error', () => wrap.classList.add('no-art'));
+  img.addEventListener('load', () => wrap.classList.remove('no-art'));
+  if (src) img.src = src; else wrap.classList.add('no-art');
+  wrap.append(img);
+  return wrap;
+}
+
+// Cover of whatever is playing, in the player bar.
+function updateNowPlayingArt() {
+  const path = mode === 'host' ? host.state?.track?.path : player.tracks[player.index]?.path;
+  const src = path ? artByPath.get(path) : null;
+  if (!src) {
+    nowPlayingArt.hidden = true;
+    nowPlayingArt.dataset.src = '';
+    return;
+  }
+  nowPlayingArt.hidden = false;
+  if (nowPlayingArt.dataset.src !== src) {
+    nowPlayingArt.dataset.src = src;
+    nowPlayingArt.classList.remove('no-art');
+    nowPlayingArt.querySelector('img').src = src;
+  }
+}
+
 function renderAlbum(album) {
   const details = el('details', 'album');
   const summary = el('summary');
+  summary.append(coverImage(album.art, 'album-cover'));
   const heading = el('div', 'album-heading');
   heading.append(el('div', 'album-title', album.album));
   const meta = [album.artist, album.year, `${album.tracks.length} ${album.tracks.length === 1 ? 'song' : 'songs'}`].filter(Boolean).join(' · ');
@@ -400,6 +443,7 @@ function renderAlbum(album) {
     list.append(li);
     rows.push(li);
     rowsByPath.set(track.path, { rows, index });
+    artByPath.set(track.path, album.art);
   });
   return details;
 }

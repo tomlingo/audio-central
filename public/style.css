@@ -294,3 +294,73 @@ main {
 .host-volume input {
   width: 70px;
 }
+
+/* Album covers */
+.cover {
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #2a2a2a;
+}
+
+.cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cover.no-art img {
+  display: none;
+}
+
+.cover.no-art::after {
+  content: '♪';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #666;
+}
+
+.cover[hidden] {
+  display: none;
+}
+
+.album-cover {
+  width: 64px;
+  height: 64px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+}
+
+.album-cover.no-art::after {
+  font-size: 1.6rem;
+}
+
+.album[open] .album-cover {
+  width: 96px;
+  height: 96px;
+}
+
+.player-cover {
+  width: 44px;
+  height: 44px;
+  border-radius: 4px;
+}
+
+.player #now-playing {
+  flex: 1 1 160px;
+}
+
+@media (max-width: 480px) {
+  .album-cover {
+    width: 52px;
+    height: 52px;
+  }
+
+  .album[open] .album-cover {
+    width: 72px;
+    height: 72px;
+  }
+}

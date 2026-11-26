@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { scanLibrary, AUDIO_EXTENSIONS } from './library.js';
 import { findFfmpeg, Transcoder } from './transcode.js';
 import { findFfplay, HostPlayer } from './hostplayer.js';
+import { CoverArt, imageType } from './art.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -16,6 +17,8 @@ const FFPLAY = findFfplay(FFMPEG);
 
 const transcoder = new Transcoder({ musicDir: MUSIC_DIR, cacheDir: CACHE_DIR, ffmpegPath: FFMPEG });
 const hostPlayer = new HostPlayer({ musicDir: MUSIC_DIR, ffplayPath: FFPLAY });
+const coverArt = new CoverArt({ musicDir: MUSIC_DIR, cacheDir: CACHE_DIR });
+let albumsByFolder = new Map();   // album folder -> album, from the latest library scan
 
 app.use(express.json());
 
@@ -49,9 +52,38 @@ app.get('/api/library', async (req, res) => {
     for (const track of albums.flatMap(a => a.tracks)) {
       if (track.transcode) track.cacheStatus = await transcoder.status(track.path).catch(() => 'needed');
     }
+    albumsByFolder = new Map(albums.map(a => [a.folder, a]));
+    for (const album of albums) album.art = `/api/art?folder=${encodeURIComponent(album.folder)}`;
     res.json({ root: MUSIC_DIR, albums });
   } catch (err) {
     res.status(500).json({ error: `Could not read ${MUSIC_DIR}: ${err.message}` });
+  }
+});
+
+// Album cover: from the album folder, the music files' own artwork, or looked up
+// online (and then saved into the album folder as cover.jpg).
+app.get('/api/art', async (req, res) => {
+  try {
+    if (!albumsByFolder.size) {
+      albumsByFolder = new Map((await scanLibrary(MUSIC_DIR)).map(a => [a.folder, a]));
+    }
+    const album = albumsByFolder.get(String(req.query.folder ?? ''));
+    if (!album) return res.sendStatus(404);
+
+    const art = await coverArt.get({
+      folder: album.folder,
+      artist: album.artist,
+      album: album.album,
+      tracks: album.tracks.map(t => t.path),
+    });
+    if (!art) return res.sendStatus(404);
+
+    res.set('Cache-Control', 'no-cache');   // revalidate, so a new cover shows up
+    if (art.file) return res.type(imageType(art.file)).sendFile(art.file);
+    res.type(art.type).send(art.data);
+  } catch (err) {
+    console.error(`Cover art error: ${err.message}`);
+    res.sendStatus(500);
   }
 });
 

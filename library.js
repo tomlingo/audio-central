@@ -9,6 +9,13 @@ function needsTranscode(codec) {
   return /alac|apple lossless/i.test(codec);
 }
 
+// The album's folder (relative to the music folder), skipping a "Disc N" level.
+function albumFolder(filePath, root) {
+  let dir = path.dirname(filePath);
+  if (/^(disc|cd)\s*\d+$/i.test(path.basename(dir))) dir = path.dirname(dir);
+  return path.relative(root, dir);
+}
+
 // Recursively collect audio file paths under a directory.
 async function findAudioFiles(dir) {
   const entries = await fs.readdir(dir, { withFileTypes: true });
@@ -78,7 +85,7 @@ export async function scanLibrary(root) {
     const key = `${artist}\u0000${album}`.toLowerCase();
 
     if (!albums.has(key)) {
-      albums.set(key, { artist, album, year: tags.year ?? null, tracks: [] });
+      albums.set(key, { artist, album, year: tags.year ?? null, folder: albumFolder(filePath, root), tracks: [] });
     }
     albums.get(key).tracks.push({
       title: tags.title || guess.title,
