@@ -16,14 +16,21 @@ function albumFolder(filePath, root) {
   return path.relative(root, dir);
 }
 
-// Recursively collect audio file paths under a directory.
-async function findAudioFiles(dir) {
-  const entries = await fs.readdir(dir, { withFileTypes: true });
+// Recursively collect audio file paths under a directory. Subfolders that can't be
+// read (permissions, system folders) are skipped rather than failing the scan.
+export async function findAudioFiles(dir, isTop = true) {
+  let entries;
+  try {
+    entries = await fs.readdir(dir, { withFileTypes: true });
+  } catch (err) {
+    if (isTop) throw err;
+    return [];
+  }
   const files = [];
   for (const entry of entries) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      files.push(...await findAudioFiles(fullPath));
+      files.push(...await findAudioFiles(fullPath, false));
     } else if (AUDIO_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
       files.push(fullPath);
     }

@@ -27,8 +27,8 @@ export class CoverArt {
   constructor({ musicDir, cacheDir }) {
     this.root = path.resolve(musicDir);
     this.lookupsFile = path.join(path.resolve(cacheDir), 'art-lookups.json');
-    this.lookups = this.loadLookups();   // album folder -> { notFound: time }
-    this.pending = new Map();            // album folder -> Promise of online lookup
+    this.lookups = this.loadLookups();   // full album folder path -> { notFound: time }
+    this.pending = new Map();            // full album folder path -> Promise of online lookup
     this.queue = Promise.resolve();      // spaces out online requests
   }
 
@@ -95,7 +95,8 @@ export class CoverArt {
     const embedded = await this.findEmbedded(dir, tracks);
     if (embedded) return embedded;
 
-    const saved = await this.lookupOnline(folder, dir, artist, album);
+    // Keyed by the full folder path, so it stays right if the music folder changes.
+    const saved = await this.lookupOnline(dir, dir, artist, album);
     return saved ? { file: saved } : null;
   }
 

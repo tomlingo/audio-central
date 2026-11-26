@@ -3,8 +3,6 @@ const libraryEl = document.getElementById('library');
 const audio = document.getElementById('audio');
 const nowPlayingEl = document.getElementById('now-playing');
 const targetSwitch = document.getElementById('target-switch');
-const deviceNameEl = document.getElementById('device-name');
-const renameBtn = document.getElementById('rename-device');
 const tapBanner = document.getElementById('tap-banner');
 
 // Controls in the player bar for music playing somewhere else (the host or another device).
@@ -540,17 +538,14 @@ function renderTargets() {
     nodes.push(btn);
   }
   targetSwitch.replaceChildren(...nodes);
-  deviceNameEl.textContent = me.name;
 }
 
-renameBtn.addEventListener('click', async () => {
-  const name = prompt('Name this device (shown on your other devices):', me.name);
-  if (!name || !name.trim()) return;
-  me.name = name.trim().slice(0, 40);
+// Rename this device; other devices see the new name right away.
+function renameDevice(name) {
+  me.name = name;
   storageSet(localStorage, 'deviceName', me.name);
-  renderTargets();
   postJson(`/api/devices/${me.id}/name`, { name: me.name }).catch(() => {});
-});
+}
 
 // ---- Live connection to the server ----
 
@@ -593,6 +588,142 @@ function connectEvents() {
   });
 
   events.addEventListener('command', e => handleCommand(JSON.parse(e.data)));
+
+  // The music folder was changed (from any device): start over with the new library.
+  events.addEventListener('library-changed', () => reloadLibrary());
+}
+
+// ---- Settings ----
+
+const settingsUi = {
+  dialog: document.getElementById('settings-dialog'),
+  form: document.getElementById('settings-form'),
+  nameInput: document.getElementById('device-name-input'),
+  input: document.getElementById('music-dir'),
+  savedMusicDir: '',
+  canEdit: false,
+  browse: document.getElementById('browse-folders'),
+  note: document.getElementById('settings-note'),
+  browser: document.getElementById('folder-browser'),
+  up: document.getElementById('folder-up'),
+  current: document.getElementById('folder-current'),
+  list: document.getElementById('folder-list'),
+  choose: document.getElementById('folder-choose'),
+  message: document.getElementById('settings-message'),
+  save: document.getElementById('settings-save'),
+  cancel: document.getElementById('settings-cancel'),
+  browsePath: '',
+  parentPath: null,
+};
+
+function settingsMessage(text, isError = false) {
+  settingsUi.message.textContent = text;
+  settingsUi.message.classList.toggle('error', isError);
+}
+
+async function openSettings() {
+  settingsMessage('');
+  settingsUi.browser.hidden = true;
+  settingsUi.nameInput.value = me.name;
+  settingsUi.dialog.showModal();
+  try {
+    const s = await (await fetch('/api/settings')).json();
+    settingsUi.savedMusicDir = s.musicDir;
+    settingsUi.canEdit = s.canEdit;
+    settingsUi.input.value = s.musicDir;
+    settingsUi.input.disabled = !s.canEdit;
+    settingsUi.browse.disabled = !s.canEdit;
+    settingsUi.note.textContent = s.canEdit
+      ? 'Albums and songs are read from this folder and its subfolders.'
+      : 'The music folder can only be changed on the host computer itself (open http://localhost:3000 there).';
+  } catch (err) {
+    settingsMessage(`Couldn't load settings: ${err.message}`, true);
+  }
+}
+
+async function showFolder(folderPath) {
+  try {
+    const res = await fetch(`/api/folders?path=${encodeURIComponent(folderPath)}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.statusText);
+
+    settingsUi.browsePath = data.path;
+    settingsUi.parentPath = data.parent;
+    settingsUi.current.textContent = data.path || 'This computer';
+    settingsUi.up.disabled = data.parent === null;
+    settingsUi.choose.disabled = !data.path;
+
+    const items = data.folders.map(f => {
+      const li = el('li');
+      const btn = el('button', 'folder-item', `📁 ${f.name}`);
+      btn.type = 'button';
+      btn.addEventListener('click', () => showFolder(f.path));
+      li.append(btn);
+      return li;
+    });
+    if (!items.length) items.push(el('li', 'folder-empty', 'No subfolders'));
+    settingsUi.list.replaceChildren(...items);
+    settingsMessage('');
+  } catch (err) {
+    settingsMessage(err.message, true);
+  }
+}
+
+document.getElementById('open-settings').addEventListener('click', openSettings);
+settingsUi.cancel.addEventListener('click', () => settingsUi.dialog.close());
+settingsUi.browse.addEventListener('click', () => {
+  settingsUi.browser.hidden = !settingsUi.browser.hidden;
+  if (!settingsUi.browser.hidden) showFolder(settingsUi.input.value);
+});
+settingsUi.up.addEventListener('click', () => showFolder(settingsUi.parentPath ?? ''));
+settingsUi.choose.addEventListener('click', () => {
+  settingsUi.input.value = settingsUi.browsePath;
+  settingsUi.browser.hidden = true;
+});
+
+settingsUi.form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const name = settingsUi.nameInput.value.trim().slice(0, 40);
+  if (!name) {
+    settingsMessage('Give this device a name', true);
+    settingsUi.nameInput.focus();
+    return;
+  }
+  const folderChanged = settingsUi.canEdit && settingsUi.input.value.trim() !== settingsUi.savedMusicDir;
+
+  settingsUi.save.disabled = true;
+  try {
+    // Check the folder first, so a bad folder doesn't half-save the settings.
+    let result = null;
+    if (folderChanged) {
+      settingsMessage('Checking folder…');
+      result = await postJson('/api/settings', { musicDir: settingsUi.input.value });
+    }
+    if (name !== me.name) renameDevice(name);
+    settingsUi.dialog.close();
+    if (result?.songCount === 0) {
+      alert(`Saved, but no music files were found in ${result.musicDir}.`);
+    }
+    // After a folder change, every open page (this one included) reloads its library.
+  } catch (err) {
+    settingsMessage(err.message, true);
+  } finally {
+    settingsUi.save.disabled = false;
+  }
+});
+
+// Start over with the library from the new music folder.
+function reloadLibrary() {
+  clientStop();
+  cache.status.clear();
+  cache.badges.clear();
+  cache.albums.length = 0;
+  songsByPath.clear();
+  summaryEl.className = '';
+  summaryEl.textContent = 'Loading library…';
+  libraryEl.replaceChildren();
+  if (target === 'host') pollHost();
+  loadLibrary();
 }
 
 // ---- Rendering ----

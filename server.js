@@ -1,24 +1,28 @@
 import express from 'express';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scanLibrary, AUDIO_EXTENSIONS } from './library.js';
+import { scanLibrary, findAudioFiles, AUDIO_EXTENSIONS } from './library.js';
 import { findFfmpeg, Transcoder } from './transcode.js';
 import { findFfplay, HostPlayer } from './hostplayer.js';
 import { CoverArt, imageType } from './art.js';
 import { DeviceHub } from './devices.js';
+import { Settings, isFromHost, listFolders } from './settings.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 3000;
-const MUSIC_DIR = process.env.MUSIC_DIR || 'C:/Music';
 const CACHE_DIR = process.env.CACHE_DIR || path.join(__dirname, 'cache');
+const settings = new Settings(path.join(__dirname, 'settings.json'));
 const FFMPEG = findFfmpeg();
-
 const FFPLAY = findFfplay(FFMPEG);
 
-const transcoder = new Transcoder({ musicDir: MUSIC_DIR, cacheDir: CACHE_DIR, ffmpegPath: FFMPEG });
-const hostPlayer = new HostPlayer({ musicDir: MUSIC_DIR, ffplayPath: FFPLAY });
-const coverArt = new CoverArt({ musicDir: MUSIC_DIR, cacheDir: CACHE_DIR });
+// The music folder: chosen on the settings page, else MUSIC_DIR, else C:\Music.
+let musicDir = path.resolve(settings.get('musicDir') || process.env.MUSIC_DIR || 'C:/Music');
+
+const transcoder = new Transcoder({ musicDir, cacheDir: CACHE_DIR, ffmpegPath: FFMPEG });
+const hostPlayer = new HostPlayer({ musicDir, ffplayPath: FFPLAY });
+const coverArt = new CoverArt({ musicDir, cacheDir: CACHE_DIR });
 const deviceHub = new DeviceHub();
 let albumsByFolder = new Map();   // album folder -> album, from the latest library scan
 
@@ -43,13 +47,15 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Music files
 app.use('/media', express.static(path.join(__dirname, 'media')));
 
-// Audio files from MUSIC_DIR, streamed to the browser's player.
-// Only audio extensions are served; express.static blocks paths outside MUSIC_DIR
+// Audio files from the music folder, streamed to the browser's player.
+// Only audio extensions are served; express.static blocks paths outside the folder
 // and supports range requests so seeking works.
+const makeMusicStatic = () => express.static(musicDir, { index: false, dotfiles: 'deny' });
+let musicStatic = makeMusicStatic();
 app.use('/music', (req, res, next) => {
   if (!AUDIO_EXTENSIONS.has(path.extname(req.path).toLowerCase())) return res.sendStatus(404);
-  next();
-}, express.static(MUSIC_DIR, { index: false, dotfiles: 'deny' }));
+  musicStatic(req, res, next);
+});
 
 // Songs in formats browsers can't play: converted to FLAC once, then served from the cache
 app.get('/stream/*file', transcoder.handler());
@@ -60,18 +66,18 @@ async function cacheStatuses(paths) {
   return statuses;
 }
 
-// Albums and songs found under MUSIC_DIR
+// Albums and songs found in the music folder
 app.get('/api/library', async (req, res) => {
   try {
-    const albums = await scanLibrary(MUSIC_DIR);
+    const albums = await scanLibrary(musicDir);
     for (const track of albums.flatMap(a => a.tracks)) {
       if (track.transcode) track.cacheStatus = await transcoder.status(track.path).catch(() => 'needed');
     }
     albumsByFolder = new Map(albums.map(a => [a.folder, a]));
     for (const album of albums) album.art = `/api/art?folder=${encodeURIComponent(album.folder)}`;
-    res.json({ root: MUSIC_DIR, albums });
+    res.json({ root: musicDir, albums });
   } catch (err) {
-    res.status(500).json({ error: `Could not read ${MUSIC_DIR}: ${err.message}` });
+    res.status(500).json({ error: `Could not read ${musicDir}: ${err.message}` });
   }
 });
 
@@ -80,7 +86,7 @@ app.get('/api/library', async (req, res) => {
 app.get('/api/art', async (req, res) => {
   try {
     if (!albumsByFolder.size) {
-      albumsByFolder = new Map((await scanLibrary(MUSIC_DIR)).map(a => [a.folder, a]));
+      albumsByFolder = new Map((await scanLibrary(musicDir)).map(a => [a.folder, a]));
     }
     const album = albumsByFolder.get(String(req.query.folder ?? ''));
     if (!album) return res.sendStatus(404);
@@ -115,7 +121,59 @@ app.post('/api/cache/remove', async (req, res) => {
   res.json({ ...result, statuses: await cacheStatuses(paths) });
 });
 
-// Playback through the host's own speakers
+// ---- Settings ----
+// Anyone can see them; only the host computer itself can change them or browse its folders.
+
+app.get('/api/settings', (req, res) => {
+  res.json({ musicDir, canEdit: isFromHost(req) });
+});
+
+app.get('/api/folders', async (req, res) => {
+  if (!isFromHost(req)) return res.status(403).json({ error: 'Folders can only be browsed on the host computer' });
+  try {
+    res.json(await listFolders(String(req.query.path ?? '')));
+  } catch (err) {
+    res.status(400).json({ error: `Can't open that folder: ${err.message}` });
+  }
+});
+
+app.post('/api/settings', async (req, res) => {
+  if (!isFromHost(req)) return res.status(403).json({ error: 'Settings can only be changed on the host computer' });
+
+  const requested = String(req.body?.musicDir ?? '').trim();
+  if (!requested) return res.status(400).json({ error: 'Choose a folder' });
+  const newDir = path.resolve(requested);
+
+  try {
+    if (!(await fs.stat(newDir)).isDirectory()) throw new Error('not a folder');
+  } catch {
+    return res.status(400).json({ error: `${newDir} doesn't exist or isn't a folder` });
+  }
+
+  let songCount;
+  try {
+    songCount = (await findAudioFiles(newDir)).length;
+  } catch (err) {
+    return res.status(400).json({ error: `Can't read ${newDir}: ${err.message}` });
+  }
+
+  await settings.set('musicDir', newDir);
+  if (newDir !== musicDir) {
+    hostPlayer.stop();          // its songs belong to the old folder
+    musicDir = newDir;
+    transcoder.root = newDir;
+    hostPlayer.root = newDir;
+    coverArt.root = newDir;
+    musicStatic = makeMusicStatic();
+    albumsByFolder = new Map();
+    console.log(`Music folder changed to ${newDir}`);
+    deviceHub.broadcast('library-changed', { root: newDir });
+  }
+  res.json({ musicDir, songCount, canEdit: true });
+});
+
+// ---- Playback through the host's own speakers ----
+
 app.get('/api/host/state', (req, res) => res.json(hostPlayer.state()));
 
 const hostAction = action => (req, res) => {
@@ -144,7 +202,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 
 app.listen(PORT, () => {
   console.log(`Audio Central running at http://localhost:${PORT}`);
-  console.log(`Music folder: ${MUSIC_DIR}`);
+  console.log(`Music folder: ${musicDir}`);
   console.log(`Conversion cache: ${CACHE_DIR}`);
   console.log(FFMPEG ? `ffmpeg: ${FFMPEG}` : 'ffmpeg not found: Apple Lossless songs will not play');
   console.log(FFPLAY ? `ffplay: ${FFPLAY}` : 'ffplay not found: playing on the host is unavailable');

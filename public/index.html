@@ -11,15 +11,14 @@
     ▶ Another device wants to play music here. Tap to start.
   </button>
   <main>
-    <h1>Audio Central</h1>
+    <header class="page-header">
+      <h1>Audio Central</h1>
+      <button type="button" id="open-settings" class="settings-btn">⚙ Settings</button>
+    </header>
     <p id="summary">Loading library…</p>
     <div id="target-switch" class="mode-switch" role="group" aria-label="Play music on">
       <span class="mode-label">Play on</span>
     </div>
-    <p class="device-line">
-      This device is <strong id="device-name"></strong>
-      <button type="button" id="rename-device" class="link-btn">Rename</button>
-    </p>
     <div id="library"></div>
   </main>
   <footer class="player">
@@ -38,6 +37,35 @@
       <button type="button" id="host-stop" class="host-btn" aria-label="Stop">■</button>
     </div>
   </footer>
+  <dialog id="settings-dialog" class="settings-dialog" aria-labelledby="settings-title">
+    <form id="settings-form">
+      <h2 id="settings-title">Settings</h2>
+      <div class="settings-field">
+        <label for="device-name-input">This device's name</label>
+        <input id="device-name-input" class="text-input" type="text" maxlength="40" autocomplete="off">
+        <p class="settings-note">Shown in the Play on list on your other devices.</p>
+      </div>
+      <label for="music-dir">Music folder</label>
+      <div class="folder-row">
+        <input id="music-dir" type="text" spellcheck="false" autocomplete="off">
+        <button type="button" id="browse-folders">Browse…</button>
+      </div>
+      <p id="settings-note" class="settings-note">Albums and songs are read from this folder and its subfolders.</p>
+      <div id="folder-browser" class="folder-browser" hidden>
+        <div class="folder-browser-bar">
+          <button type="button" id="folder-up">↑ Up</button>
+          <span id="folder-current" class="folder-current"></span>
+        </div>
+        <ul id="folder-list" class="folder-list"></ul>
+        <button type="button" id="folder-choose">Use this folder</button>
+      </div>
+      <p id="settings-message" class="settings-message" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" id="settings-cancel">Cancel</button>
+        <button type="submit" id="settings-save" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
   <script src="app.js"></script>
 </body>
 </html>
