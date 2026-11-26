@@ -2,8 +2,13 @@ const summaryEl = document.getElementById('summary');
 const libraryEl = document.getElementById('library');
 const audio = document.getElementById('audio');
 const nowPlayingEl = document.getElementById('now-playing');
-const modeButtons = document.querySelectorAll('.mode-switch button');
-const host = {
+const targetSwitch = document.getElementById('target-switch');
+const deviceNameEl = document.getElementById('device-name');
+const renameBtn = document.getElementById('rename-device');
+const tapBanner = document.getElementById('tap-banner');
+
+// Controls in the player bar for music playing somewhere else (the host or another device).
+const remote = {
   controls: document.getElementById('host-controls'),
   toggle: document.getElementById('host-toggle'),
   time: document.getElementById('host-time'),
@@ -11,27 +16,64 @@ const host = {
   seek: document.getElementById('host-seek'),
   volume: document.getElementById('host-volume'),
   stop: document.getElementById('host-stop'),
-  state: null,         // last state from the server
+  hostState: null,     // last state from the host player
+  hostAvailable: true,
   pollTimer: null,
   seeking: false,      // user is dragging the position slider
 };
 
-// Where music plays: 'client' (this browser) or 'host' (the server's speakers).
-// Remembered per browser.
-let mode = 'client';
-try {
-  if (localStorage.getItem('playMode') === 'host') mode = 'host';
-} catch {
-  // Storage unavailable: start on this device.
+function storageGet(store, key) {
+  try { return store.getItem(key); } catch { return null; }
+}
+function storageSet(store, key, value) {
+  try { store.setItem(key, value); } catch { /* not remembered; fine */ }
 }
 
-// What the browser is playing: the album's track list, the position in it, and each track's row.
+function randomId() {
+  return Array.from({ length: 4 }, () => Math.random().toString(36).slice(2, 8)).join('');
+}
+
+function guessDeviceName() {
+  const ua = navigator.userAgent;
+  const tablet = /iPad|Tablet/i.test(ua) || (/Android/i.test(ua) && !/Mobile/i.test(ua)) ||
+    (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const kind = tablet ? 'Tablet' : /iPhone|Android|Mobile/i.test(ua) ? 'Phone' : 'Computer';
+  const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : '';
+  return browser ? `${kind} · ${browser}` : kind;
+}
+
+// This page, as a device others can play to. The id is per tab; the name is per browser.
+const me = {
+  id: storageGet(sessionStorage, 'deviceId') || randomId(),
+  name: storageGet(localStorage, 'deviceName') || guessDeviceName(),
+  needsTap: false,     // the browser blocked playback until someone touches this page
+};
+storageSet(sessionStorage, 'deviceId', me.id);
+
+// Other open pages: id -> name, and id -> their latest playback state.
+const devices = new Map();
+const deviceStates = new Map();
+
+// Where music plays: 'client' (this page), 'host' (the server's speakers) or
+// 'device:<id>' (another open page). Remembered per browser; another device is
+// remembered by name, since its id changes when its page is reopened.
+let target = 'client';
+let pendingDeviceName = null;
+{
+  const saved = storageGet(localStorage, 'playTarget');
+  if (saved === 'host') target = 'host';
+  if (saved === 'device') pendingDeviceName = storageGet(localStorage, 'playTargetName');
+}
+
+const isDeviceTarget = t => t.startsWith('device:');
+const deviceIdOf = t => t.slice('device:'.length);
+
+// What this page is playing: the album's track list, the position in it, and each track's row.
 const player = { tracks: [], rows: [], index: -1 };
 
-// Every song's row, by path, so host playback can highlight the right one.
-const rowsByPath = new Map();
-// Every song's album cover URL, by path, for the player bar.
-const artByPath = new Map();
+// Every song's album entry by path: { tracks, rows, index, art }.
+const songsByPath = new Map();
 const nowPlayingArt = coverImageForPlayer();
 
 function coverImageForPlayer() {
@@ -141,16 +183,27 @@ async function removeAlbumFromCache(album) {
   }
 }
 
-// ---- Play buttons (shared by both modes) ----
+// ---- Play buttons (shared by every target) ----
+
+// Playback state of the current target when it isn't this page.
+function targetState() {
+  if (target === 'host') return remote.hostState;
+  if (isDeviceTarget(target)) return deviceStates.get(deviceIdOf(target)) || null;
+  return null;
+}
+
+function targetName() {
+  if (target === 'host') return 'Host';
+  if (isDeviceTarget(target)) return devices.get(deviceIdOf(target)) || 'other device';
+  return 'This device';
+}
 
 // The row that is playing right now, and whether it is actually playing (vs paused).
 function activeRow() {
-  if (mode === 'host') {
-    const s = host.state;
-    const entry = s?.track && rowsByPath.get(s.track.path);
-    return { row: entry ? entry.rows[entry.index] : null, isPlaying: Boolean(s?.playing) };
-  }
-  return { row: player.rows[player.index], isPlaying: !audio.paused };
+  if (target === 'client') return { row: player.rows[player.index], isPlaying: !audio.paused };
+  const s = targetState();
+  const entry = s?.track && songsByPath.get(s.track.path);
+  return { row: entry ? entry.rows[entry.index] : null, isPlaying: Boolean(s?.playing) };
 }
 
 function updateButtons() {
@@ -171,11 +224,26 @@ function updateButtons() {
 }
 
 function onPlayClick(tracks, rows, index) {
-  if (mode === 'host') hostPlayClick(tracks, index);
-  else clientPlayClick(tracks, rows, index);
+  if (target === 'client') clientPlayClick(tracks, rows, index);
+  else remotePlayClick(tracks, index);
 }
 
-// ---- Playing in this browser ----
+// ---- Playing on this page ----
+
+// Browsers block sound on a page nobody has touched yet. When a song is started
+// from another device, ask for a tap here.
+function tryPlay() {
+  audio.play().then(() => {
+    me.needsTap = false;
+    tapBanner.hidden = true;
+  }).catch(err => {
+    if (err.name === 'NotAllowedError') {
+      me.needsTap = true;
+      tapBanner.hidden = false;
+    }
+    reportState();
+  });
+}
 
 function clientPlayTrack(tracks, rows, index) {
   player.tracks = tracks;
@@ -186,22 +254,31 @@ function clientPlayTrack(tracks, rows, index) {
   if (track.transcode && cache.status.get(track.path) !== 'cached') {
     setStatus(track.path, 'converting');
     pollWhileConverting();
-    nowPlayingEl.textContent = `Converting ${track.title}…`;
-  } else {
+    if (target === 'client') nowPlayingEl.textContent = `Converting ${track.title}…`;
+  } else if (target === 'client') {
     nowPlayingEl.textContent = `${track.title} — ${track.artist}`;
   }
 
   audio.src = track.url;
-  audio.play().catch(() => {});
+  tryPlay();
   document.title = `${track.title} · Audio Central`;
+  reportState();
 }
 
 function clientPlayClick(tracks, rows, index) {
   const isCurrent = player.rows === rows && player.index === index;
   if (isCurrent) {
-    if (audio.paused) audio.play(); else audio.pause();
+    if (audio.paused) tryPlay(); else audio.pause();
   } else {
     clientPlayTrack(tracks, rows, index);
+  }
+}
+
+function clientNext() {
+  if (player.index + 1 < player.tracks.length) {
+    clientPlayTrack(player.tracks, player.rows, player.index + 1);
+  } else {
+    clientStop();
   }
 }
 
@@ -212,147 +289,311 @@ function clientStop() {
   player.tracks = [];
   player.rows = [];
   player.index = -1;
+  me.needsTap = false;
+  tapBanner.hidden = true;
+  if (target === 'client') nowPlayingEl.textContent = 'Nothing playing';
+  document.title = 'Audio Central';
+  updateButtons();
+  reportState();
 }
 
 audio.addEventListener('play', updateButtons);
-audio.addEventListener('pause', updateButtons);
+audio.addEventListener('pause', () => {
+  updateButtons();
+  reportState();
+});
 audio.addEventListener('playing', () => {
   const track = player.tracks[player.index];
   if (!track) return;
-  nowPlayingEl.textContent = `${track.title} — ${track.artist}`;
+  if (target === 'client') nowPlayingEl.textContent = `${track.title} — ${track.artist}`;
   if (track.transcode) setStatus(track.path, 'cached');
+  reportState();
 });
-audio.addEventListener('ended', () => {
-  if (player.index + 1 < player.tracks.length) {
-    clientPlayTrack(player.tracks, player.rows, player.index + 1);
-  } else {
-    player.index = -1;
-    updateButtons();
-    nowPlayingEl.textContent = 'Nothing playing';
-    document.title = 'Audio Central';
-  }
-});
+audio.addEventListener('ended', clientNext);
 audio.addEventListener('error', () => {
   const track = player.tracks[player.index];
-  if (!track) return;
-  nowPlayingEl.textContent = `Can't play "${track.title}"`;
+  if (!track || !audio.getAttribute('src')) return;
+  if (target === 'client') nowPlayingEl.textContent = `Can't play "${track.title}"`;
   if (track.transcode) setStatus(track.path, 'needed');
+  reportState();
+});
+audio.addEventListener('seeked', () => reportState());
+audio.addEventListener('volumechange', () => reportState());
+
+// While playing, tell other devices where we are about once a second.
+let lastTimeReport = 0;
+audio.addEventListener('timeupdate', () => {
+  if (Date.now() - lastTimeReport >= 1000) reportState();
 });
 
-// ---- Playing on the host ----
+tapBanner.addEventListener('click', tryPlay);
 
-async function hostCall(action, body) {
+// ---- Being played to from another device ----
+
+function localState() {
+  const track = player.tracks[player.index];
+  return {
+    track: track ? {
+      path: track.path,
+      title: track.title,
+      artist: track.artist,
+      duration: Number.isFinite(audio.duration) ? audio.duration : track.duration,
+    } : null,
+    playing: Boolean(track) && !audio.paused,
+    paused: Boolean(track) && audio.paused,
+    position: audio.currentTime || 0,
+    volume: Math.round(audio.volume * 100),
+    error: me.needsTap ? `${me.name} needs a tap on its screen to start playing` : null,
+  };
+}
+
+let reportTimer = null;
+function reportState() {
+  if (reportTimer) return;
+  reportTimer = setTimeout(() => {
+    reportTimer = null;
+    lastTimeReport = Date.now();
+    postJson(`/api/devices/${me.id}/state`, { state: localState() }).catch(() => {});
+  }, 100);
+}
+
+function handleCommand(cmd) {
+  switch (cmd.action) {
+    case 'play': {
+      const entry = songsByPath.get(cmd.path);
+      if (!entry) return;
+      // Show what's playing here, whatever this page was set to play on before.
+      if (target !== 'client') setTarget('client', { stopOther: false });
+      clientPlayTrack(entry.tracks, entry.rows, entry.index);
+      break;
+    }
+    case 'pause':
+      audio.pause();
+      break;
+    case 'resume':
+      if (player.tracks.length) tryPlay();
+      break;
+    case 'seek':
+      if (Number.isFinite(cmd.position)) audio.currentTime = cmd.position;
+      break;
+    case 'volume':
+      if (Number.isFinite(cmd.volume)) audio.volume = Math.max(0, Math.min(1, cmd.volume / 100));
+      break;
+    case 'next':
+      clientNext();
+      break;
+    case 'stop':
+      clientStop();
+      break;
+  }
+  reportState();
+}
+
+// ---- Controlling the host or another device ----
+
+async function remoteCall(action, args = {}) {
   try {
-    showHostState(await postJson(`/api/host/${action}`, body));
+    if (target === 'host') {
+      remote.hostState = await postJson(`/api/host/${action}`, args);
+    } else if (isDeviceTarget(target)) {
+      await postJson(`/api/devices/${deviceIdOf(target)}/command`, { action, ...args });
+    }
+    showRemoteState();
   } catch (err) {
-    nowPlayingEl.textContent = `Host: ${err.message}`;
+    nowPlayingEl.textContent = `${targetName()}: ${err.message}`;
   }
 }
 
-function hostPlayClick(tracks, index) {
-  const s = host.state;
+function remotePlayClick(tracks, index) {
+  const s = targetState();
   if (s?.track?.path === tracks[index].path) {
-    hostCall(s.playing ? 'pause' : 'resume');
-  } else {
+    remoteCall(s.playing ? 'pause' : 'resume');
+  } else if (target === 'host') {
     const queue = tracks.map(t => ({ path: t.path, title: t.title, artist: t.artist, duration: t.duration }));
-    hostCall('play', { queue, index });
+    remoteCall('play', { queue, index });
+  } else {
+    remoteCall('play', { path: tracks[index].path });
   }
 }
 
-function showHostState(s) {
-  host.state = s;
-  if (mode !== 'host') return;
+function showRemoteState() {
+  if (target === 'client') return;
+  const s = targetState() || {};
+  const name = targetName();
 
   if (s.error) {
     nowPlayingEl.textContent = s.error;
   } else if (s.track) {
-    nowPlayingEl.textContent = `${s.track.title} — ${s.track.artist} (on host${s.paused ? ', paused' : ''})`;
+    nowPlayingEl.textContent = `${s.track.title} — ${s.track.artist} (on ${name}${s.paused ? ', paused' : ''})`;
   } else {
-    nowPlayingEl.textContent = 'Nothing playing on host';
+    nowPlayingEl.textContent = `Nothing playing on ${name}`;
   }
   document.title = s.track ? `${s.track.title} · Audio Central` : 'Audio Central';
 
-  host.toggle.textContent = s.playing ? '❚❚' : '▶';
-  host.toggle.setAttribute('aria-label', s.playing ? 'Pause' : 'Play');
-  host.toggle.disabled = !s.track;
-  host.stop.disabled = !s.track;
-  host.seek.disabled = !s.track;
+  remote.toggle.textContent = s.playing ? '❚❚' : '▶';
+  remote.toggle.setAttribute('aria-label', s.playing ? 'Pause' : 'Play');
+  remote.toggle.disabled = !s.track;
+  remote.stop.disabled = !s.track;
+  remote.seek.disabled = !s.track;
 
   const duration = s.track?.duration || 0;
-  host.seek.max = Math.floor(duration);
-  if (!host.seeking) {
-    host.seek.value = Math.floor(s.position);
-    host.time.textContent = formatTime(s.position) || '0:00';
+  remote.seek.max = Math.floor(duration);
+  if (!remote.seeking) {
+    remote.seek.value = Math.floor(s.position || 0);
+    remote.time.textContent = formatTime(s.position) || '0:00';
   }
-  host.duration.textContent = formatTime(duration) || '0:00';
-  if (document.activeElement !== host.volume) host.volume.value = s.volume;
+  remote.duration.textContent = formatTime(duration) || '0:00';
+  if (document.activeElement !== remote.volume && s.volume != null) remote.volume.value = s.volume;
 
   updateButtons();
 }
 
 async function pollHost() {
   try {
-    const res = await fetch('/api/host/state');
-    showHostState(await res.json());
+    remote.hostState = await (await fetch('/api/host/state')).json();
+    showRemoteState();
   } catch {
     // Server unreachable; try again next tick.
   }
 }
 
 function startHostPolling() {
-  if (host.pollTimer) return;
+  if (remote.pollTimer) return;
   pollHost();
-  host.pollTimer = setInterval(pollHost, 1000);
+  remote.pollTimer = setInterval(pollHost, 1000);
 }
 
 function stopHostPolling() {
-  clearInterval(host.pollTimer);
-  host.pollTimer = null;
+  clearInterval(remote.pollTimer);
+  remote.pollTimer = null;
 }
 
-host.toggle.addEventListener('click', () => hostCall(host.state?.playing ? 'pause' : 'resume'));
-host.stop.addEventListener('click', () => hostCall('stop'));
-host.seek.addEventListener('input', () => {
-  host.seeking = true;
-  host.time.textContent = formatTime(Number(host.seek.value)) || '0:00';
+remote.toggle.addEventListener('click', () => remoteCall(targetState()?.playing ? 'pause' : 'resume'));
+remote.stop.addEventListener('click', () => remoteCall('stop'));
+remote.seek.addEventListener('input', () => {
+  remote.seeking = true;
+  remote.time.textContent = formatTime(Number(remote.seek.value)) || '0:00';
 });
-host.seek.addEventListener('change', async () => {
-  await hostCall('seek', { position: Number(host.seek.value) });
-  host.seeking = false;
+remote.seek.addEventListener('change', async () => {
+  await remoteCall('seek', { position: Number(remote.seek.value) });
+  remote.seeking = false;
 });
-host.volume.addEventListener('change', () => hostCall('volume', { volume: Number(host.volume.value) }));
+remote.volume.addEventListener('change', () => remoteCall('volume', { volume: Number(remote.volume.value) }));
 
-// ---- Switching between this device and the host ----
+// ---- Choosing where to play ----
 
-// Switching moves playback: whatever is playing in the other place stops.
-function setMode(newMode, { stopOther = true } = {}) {
-  if (newMode === 'host' && host.state && !host.state.available) return;
-  const changed = newMode !== mode;
-  mode = newMode;
-  try {
-    localStorage.setItem('playMode', mode);
-  } catch {
-    // Not remembered; fine.
+// Moving playback off this page stops it here, and leaving the host stops the host.
+// Leaving another device leaves it playing: someone may be listening there.
+function setTarget(newTarget, { stopOther = true } = {}) {
+  if (newTarget === 'host' && !remote.hostAvailable) return;
+  const old = target;
+  const changed = newTarget !== old;
+  target = newTarget;
+
+  if (isDeviceTarget(target)) {
+    storageSet(localStorage, 'playTarget', 'device');
+    storageSet(localStorage, 'playTargetName', devices.get(deviceIdOf(target)) || '');
+  } else {
+    storageSet(localStorage, 'playTarget', target);
   }
 
-  modeButtons.forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.mode === mode)));
-  audio.hidden = mode === 'host';
-  host.controls.hidden = mode !== 'host';
+  audio.hidden = target !== 'client';
+  remote.controls.hidden = target === 'client';
+  if (target === 'host') startHostPolling(); else stopHostPolling();
 
-  if (mode === 'host') {
-    if (changed && stopOther) clientStop();
-    startHostPolling();
-  } else {
-    stopHostPolling();
-    if (changed && stopOther && host.state?.track) postJson('/api/host/stop').catch(() => {});
+  if (changed && stopOther) {
+    if (old === 'client' && player.tracks.length) clientStop();
+    if (old === 'host' && remote.hostState?.track) postJson('/api/host/stop').catch(() => {});
+  }
+
+  if (target === 'client') {
     const track = player.tracks[player.index];
     nowPlayingEl.textContent = track ? `${track.title} — ${track.artist}` : 'Nothing playing';
     document.title = track ? `${track.title} · Audio Central` : 'Audio Central';
+  } else {
+    showRemoteState();
   }
+  renderTargets();
   updateButtons();
 }
 
-modeButtons.forEach(btn => btn.addEventListener('click', () => setMode(btn.dataset.mode)));
+function renderTargets() {
+  const buttons = [
+    { value: 'client', label: 'This device' },
+    { value: 'host', label: 'Host', disabled: !remote.hostAvailable, title: remote.hostAvailable ? '' : 'ffplay is not installed on the host' },
+  ];
+  for (const [id, name] of devices) {
+    if (id === me.id) continue;
+    const playing = deviceStates.get(id)?.playing;
+    buttons.push({ value: `device:${id}`, label: name, playing });
+  }
+
+  const nodes = [el('span', 'mode-label', 'Play on')];
+  for (const b of buttons) {
+    const btn = el('button', b.playing ? 'is-playing' : '', b.label);
+    btn.type = 'button';
+    btn.disabled = Boolean(b.disabled);
+    if (b.title) btn.title = b.title;
+    if (b.playing) btn.title = `${b.label} is playing`;
+    btn.setAttribute('aria-pressed', String(b.value === target));
+    btn.addEventListener('click', () => setTarget(b.value));
+    nodes.push(btn);
+  }
+  targetSwitch.replaceChildren(...nodes);
+  deviceNameEl.textContent = me.name;
+}
+
+renameBtn.addEventListener('click', async () => {
+  const name = prompt('Name this device (shown on your other devices):', me.name);
+  if (!name || !name.trim()) return;
+  me.name = name.trim().slice(0, 40);
+  storageSet(localStorage, 'deviceName', me.name);
+  renderTargets();
+  postJson(`/api/devices/${me.id}/name`, { name: me.name }).catch(() => {});
+});
+
+// ---- Live connection to the server ----
+
+function connectEvents() {
+  const url = `/api/events?id=${encodeURIComponent(me.id)}&name=${encodeURIComponent(me.name)}`;
+  const events = new EventSource(url);
+
+  events.addEventListener('hello', () => reportState());
+
+  events.addEventListener('devices', e => {
+    devices.clear();
+    for (const d of JSON.parse(e.data)) devices.set(d.id, d.name);
+    for (const id of deviceStates.keys()) if (!devices.has(id)) deviceStates.delete(id);
+
+    // Reconnect to the device chosen last time, matched by name.
+    if (pendingDeviceName) {
+      const match = [...devices].find(([id, name]) => id !== me.id && name === pendingDeviceName);
+      pendingDeviceName = null;
+      if (match) {
+        setTarget(`device:${match[0]}`, { stopOther: false });
+        return;
+      }
+    }
+
+    if (isDeviceTarget(target) && !devices.has(deviceIdOf(target))) {
+      setTarget('client', { stopOther: false });
+      nowPlayingEl.textContent = 'That device disconnected; playing on this device';
+      return;
+    }
+    renderTargets();
+    showRemoteState();
+  });
+
+  events.addEventListener('state', e => {
+    const { id, state } = JSON.parse(e.data);
+    if (id === me.id) return;
+    deviceStates.set(id, state);
+    if (target === `device:${id}`) showRemoteState();
+    renderTargets();
+  });
+
+  events.addEventListener('command', e => handleCommand(JSON.parse(e.data)));
+}
 
 // ---- Rendering ----
 
@@ -371,8 +612,8 @@ function coverImage(src, className) {
 
 // Cover of whatever is playing, in the player bar.
 function updateNowPlayingArt() {
-  const path = mode === 'host' ? host.state?.track?.path : player.tracks[player.index]?.path;
-  const src = path ? artByPath.get(path) : null;
+  const path = target === 'client' ? player.tracks[player.index]?.path : targetState()?.track?.path;
+  const src = path ? songsByPath.get(path)?.art : null;
   if (!src) {
     nowPlayingArt.hidden = true;
     nowPlayingArt.dataset.src = '';
@@ -442,8 +683,7 @@ function renderAlbum(album) {
     li.append(el('span', 'track-time', formatTime(track.duration)));
     list.append(li);
     rows.push(li);
-    rowsByPath.set(track.path, { rows, index });
-    artByPath.set(track.path, album.art);
+    songsByPath.set(track.path, { tracks: album.tracks, rows, index, art: album.art });
   });
   return details;
 }
@@ -469,22 +709,19 @@ async function loadLibrary() {
   }
 }
 
-// Find out whether the host can play music, then apply the remembered mode.
-async function initMode() {
+// Find out whether the host can play music, apply the remembered target, then
+// load the library and join the other devices.
+async function init() {
   try {
-    const s = await (await fetch('/api/host/state')).json();
-    host.state = s;
-    const hostBtn = document.querySelector('.mode-switch button[data-mode="host"]');
-    if (!s.available) {
-      hostBtn.disabled = true;
-      hostBtn.title = 'ffplay is not installed on the host';
-      if (mode === 'host') mode = 'client';
-    }
+    remote.hostState = await (await fetch('/api/host/state')).json();
+    remote.hostAvailable = Boolean(remote.hostState.available);
   } catch {
     // Server unreachable; the library load will report it.
   }
-  setMode(mode, { stopOther: false });
+  if (target === 'host' && !remote.hostAvailable) target = 'client';
+  setTarget(target, { stopOther: false });
+  await loadLibrary();
+  connectEvents();
 }
 
-initMode();
-loadLibrary();
+init();

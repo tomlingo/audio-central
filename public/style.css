@@ -364,3 +364,55 @@ main {
     height: 72px;
   }
 }
+
+/* Target switch: wraps when there are several devices */
+.mode-switch {
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+
+.mode-switch button.is-playing::after {
+  content: ' ♪';
+  color: #6cf;
+}
+
+.device-line {
+  color: #999;
+  font-size: 0.85rem;
+  margin: 0 0 1.25rem;
+}
+
+.device-line strong {
+  color: #ccc;
+  font-weight: 500;
+}
+
+.link-btn {
+  border: none;
+  background: none;
+  color: #6cf;
+  font: inherit;
+  padding: 0 0.25rem;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* Shown when another device started music here but the browser needs a tap first */
+.tap-banner {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: block;
+  width: 100%;
+  border: none;
+  padding: 1rem;
+  background: #2f4a5c;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tap-banner[hidden] {
+  display: none;
+}

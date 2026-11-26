@@ -7,14 +7,19 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <button type="button" id="tap-banner" class="tap-banner" hidden>
+    ▶ Another device wants to play music here. Tap to start.
+  </button>
   <main>
     <h1>Audio Central</h1>
     <p id="summary">Loading library…</p>
-    <div class="mode-switch" role="group" aria-label="Play music on">
+    <div id="target-switch" class="mode-switch" role="group" aria-label="Play music on">
       <span class="mode-label">Play on</span>
-      <button type="button" data-mode="client" aria-pressed="true">This device</button>
-      <button type="button" data-mode="host" aria-pressed="false">Host</button>
     </div>
+    <p class="device-line">
+      This device is <strong id="device-name"></strong>
+      <button type="button" id="rename-device" class="link-btn">Rename</button>
+    </p>
     <div id="library"></div>
   </main>
   <footer class="player">

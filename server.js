@@ -5,6 +5,7 @@ import { scanLibrary, AUDIO_EXTENSIONS } from './library.js';
 import { findFfmpeg, Transcoder } from './transcode.js';
 import { findFfplay, HostPlayer } from './hostplayer.js';
 import { CoverArt, imageType } from './art.js';
+import { DeviceHub } from './devices.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -18,9 +19,23 @@ const FFPLAY = findFfplay(FFMPEG);
 const transcoder = new Transcoder({ musicDir: MUSIC_DIR, cacheDir: CACHE_DIR, ffmpegPath: FFMPEG });
 const hostPlayer = new HostPlayer({ musicDir: MUSIC_DIR, ffplayPath: FFPLAY });
 const coverArt = new CoverArt({ musicDir: MUSIC_DIR, cacheDir: CACHE_DIR });
+const deviceHub = new DeviceHub();
 let albumsByFolder = new Map();   // album folder -> album, from the latest library scan
 
 app.use(express.json());
+
+// Open pages ("devices") that can be controlled from other devices
+app.get('/api/events', (req, res) => deviceHub.connect(req, res));
+app.post('/api/devices/:id/command', (req, res) => {
+  const ok = deviceHub.command(req.params.id, req.body || {});
+  ok ? res.json({ ok }) : res.status(404).json({ error: 'That device is no longer connected' });
+});
+app.post('/api/devices/:id/state', (req, res) => {
+  res.json({ ok: deviceHub.setState(req.params.id, req.body?.state ?? null) });
+});
+app.post('/api/devices/:id/name', (req, res) => {
+  res.json({ ok: deviceHub.rename(req.params.id, req.body?.name) });
+});
 
 // Web interface
 app.use(express.static(path.join(__dirname, 'public')));
