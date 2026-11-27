@@ -1850,3 +1850,24 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 .settings-help li + li {
   margin-top: 0.3rem;
 }
+
+/* Phones controlling another device: a volume slider in the full-screen player */
+.mobile-ui .player.expanded.remote-target .host-volume {
+  display: flex;
+  order: 3;
+  flex: 1 1 100%;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.mobile-ui .player.expanded.remote-target .host-volume input {
+  width: min(70%, 16rem);
+  height: 2rem;
+}
+
+
+.volume-note {
+  color: #aaa;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}

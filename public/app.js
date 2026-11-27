@@ -412,6 +412,7 @@ function localState() {
     error: me.needsTap ? `${me.name} needs a tap on its screen to start playing`
       : me.notice && Date.now() < me.notice.until ? me.notice.text : null,
     accepts: me.remotePolicy,
+    volumeFixed: volumeIsFixed(),
   };
 }
 
@@ -619,6 +620,32 @@ function renderControls(s) {
   }
   remote.duration.textContent = formatTime(duration) || '0:00';
   if (document.activeElement !== remote.volume && s.volume != null) remote.volume.value = s.volume;
+  // Playing somewhere else: phones show a volume slider for it in the full-screen player.
+  playerBar.classList.toggle('remote-target', target !== 'client');
+  // iPhones and iPads ignore volume set by a web page; say so instead of a slider that snaps back.
+  remote.volume.disabled = Boolean(s.volumeFixed);
+  const volumeLabel = remote.volume.closest('.host-volume');
+  volumeLabel.classList.toggle('fixed', Boolean(s.volumeFixed));
+  const note = s.volumeFixed
+    ? `Use the volume buttons on ${target === 'client' ? 'this device' : targetName()}`
+    : '';
+  volumeLabel.title = note;
+  const noteEl = document.getElementById('volume-note');
+  noteEl.textContent = note;
+  noteEl.hidden = !note;
+  remote.volume.hidden = Boolean(note);
+}
+
+// iPhones and iPads don't let a web page change the volume (audio.volume stays 1).
+let elementVolumeFixed = null;
+function volumeIsFixed() {
+  if (elementVolumeFixed === null) {
+    const before = audio.volume;
+    audio.volume = before === 1 ? 0.5 : 1;
+    elementVolumeFixed = audio.volume === before;
+    audio.volume = before;
+  }
+  return elementVolumeFixed;
 }
 
 // Keep the player bar in step with this page's own player.
