@@ -237,6 +237,11 @@ function updateButtons() {
 }
 
 function onPlayClick(tracks, rows, index, playlistId = null) {
+  // A new song (not pause/resume of the current one) opens the full-screen player on phones.
+  const isCurrent = target === 'client'
+    ? player.rows === rows && player.index === index
+    : targetState()?.track?.path === tracks[index].path;
+  if (!isCurrent) openFullPlayerSoon();
   if (target === 'client') clientPlayClick(tracks, rows, index, playlistId);
   else remotePlayClick(tracks, index, playlistId);
 }
@@ -443,6 +448,7 @@ async function remoteCall(action, args = {}) {
 // Unlike a song's ▶ button, this always starts over rather than pausing.
 function playAll(tracks, rows, playlistId = null) {
   if (!tracks.length) return;
+  openFullPlayerSoon();
   if (target === 'client') clientPlayTrack(tracks, rows, 0, playlistId);
   else remotePlay(tracks, 0, playlistId);
 }
@@ -488,7 +494,14 @@ function showRemoteState() {
 // device's): play/pause icon, position, length and volume.
 function renderControls(s) {
   // The bar is only shown while a song is loaded (playing or paused), or to show a problem.
-  document.querySelector('footer.player').hidden = !s.track && !s.error;
+  const bar = document.querySelector('footer.player');
+  bar.hidden = !s.track && !s.error;
+  if (bar.hidden) {
+    setFullPlayer(false);
+  } else if (fullPlayer.pending && s.track) {
+    fullPlayer.pending = false;
+    setFullPlayer(true);
+  }
   const toggleIcon = s.playing ? 'pause' : 'play';
   if (remote.toggle.dataset.icon !== toggleIcon) {
     remote.toggle.innerHTML = ICONS[toggleIcon];
@@ -605,9 +618,114 @@ remote.volume.addEventListener('change', () => {
 
 // The player bar's height changes with the screen; keep the page's last songs above it.
 const playerBar = document.querySelector('footer.player');
-new ResizeObserver(() => {
-  document.documentElement.style.setProperty('--player-height', `${playerBar.offsetHeight}px`);
-}).observe(playerBar);
+new ResizeObserver(() => updatePlayerHeight()).observe(playerBar);
+
+// ---- Full-screen player (phones) ----
+// Picking a song on a phone opens the player full screen. ⌄ (or the phone's Back)
+// shrinks it to the bar at the bottom; ⌃ on the bar opens it again.
+
+const mobileQuery = matchMedia('(max-width: 600px), (pointer: coarse) and (max-width: 1000px)');
+const fullPlayer = {
+  collapse: document.getElementById('player-collapse'),
+  from: document.getElementById('np-from'),
+  title: document.getElementById('np-title'),
+  sub: document.getElementById('np-sub'),
+  pending: false,   // open once the chosen song shows up in the player
+  pushed: false,    // a history entry was added, so Back closes the player
+};
+history.scrollRestoration = 'manual';
+// A reload while the full-screen player was open leaves its history entry behind.
+if (history.state?.fullPlayer) history.replaceState(null, '');
+
+function isFullPlayerOpen() {
+  return playerBar.classList.contains('expanded');
+}
+
+function updatePlayerHeight() {
+  document.documentElement.style.setProperty('--player-height', `${isFullPlayerOpen() ? 0 : playerBar.offsetHeight}px`);
+}
+
+// Safari on iPhone ignores overflow: hidden on the page, so the page under the
+// full-screen player would still scroll and bounce (and the address bar would
+// grow and shrink). Pinning the body in place stops that; its scroll position is
+// put back when the player closes.
+let lockedScrollY = 0;
+function lockPageScroll(lock) {
+  const body = document.body.style;
+  if (lock) {
+    lockedScrollY = window.scrollY;
+    Object.assign(body, { position: 'fixed', top: `-${lockedScrollY}px`, left: '0', right: '0', width: '100%' });
+  } else if (body.position === 'fixed') {
+    Object.assign(body, { position: '', top: '', left: '', right: '', width: '' });
+    window.scrollTo(0, lockedScrollY);
+  }
+}
+
+function setFullPlayer(open) {
+  open = open && mobileQuery.matches && !playerBar.hidden;
+  if (isFullPlayerOpen() === open) return;
+  playerBar.classList.toggle('expanded', open);
+  document.documentElement.classList.toggle('full-player-open', open);
+  lockPageScroll(open);
+  nowPlayingArt.tabIndex = open ? -1 : 0;   // the cover is only a picture in full screen
+  if (open) {
+    history.pushState({ fullPlayer: true }, '');
+    fullPlayer.pushed = true;
+    fullPlayer.collapse.focus({ preventScroll: true });
+  } else if (fullPlayer.pushed) {
+    fullPlayer.pushed = false;
+    if (history.state?.fullPlayer) history.back();
+  }
+  updatePlayerHeight();
+}
+
+// Called when a new song is picked from this page.
+function openFullPlayerSoon() {
+  if (mobileQuery.matches) fullPlayer.pending = true;
+}
+
+function applyMobileUi() {
+  document.documentElement.classList.toggle('mobile-ui', mobileQuery.matches);
+  if (!mobileQuery.matches) setFullPlayer(false);
+  if (typeof updateTitleJump === 'function' && document.readyState !== 'loading') updateTitleJump();
+}
+mobileQuery.addEventListener('change', applyMobileUi);
+applyMobileUi();
+
+window.addEventListener('popstate', () => {
+  if (!isFullPlayerOpen()) return;
+  fullPlayer.pushed = false;   // the entry is already gone
+  setFullPlayer(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && isFullPlayerOpen()) setFullPlayer(false);
+});
+fullPlayer.collapse.addEventListener('click', () => setFullPlayer(false));
+// "Playing from …" closes the full-screen player and shows the song in its list.
+fullPlayer.from.addEventListener('click', () => {
+  setFullPlayer(false);
+  requestAnimationFrame(() => requestAnimationFrame(showPlayingSong));
+});
+
+// Song title, "artist · album" and where it's playing from, for the full-screen view.
+function updateFullPlayerMeta() {
+  const track = target === 'client' ? player.tracks[player.index] : targetState()?.track;
+  const path = track?.path;
+  fullPlayer.title.textContent = track?.title ?? '';
+  fullPlayer.sub.textContent = [track?.artist, path && songsByPath.get(path)?.album].filter(Boolean).join(' · ');
+  const { source } = activeRow();
+  const name = source?.querySelector('.album-title')?.textContent;
+  fullPlayer.from.textContent = name
+    ? `Playing from ${source.classList.contains('playlist') ? 'playlist' : 'album'} · ${name} ›`
+    : '';
+  fullPlayer.from.hidden = !name;
+  const src = path ? songsByPath.get(path)?.art : null;
+  coverAccent(src).then(rgb => {
+    if (rgb) playerBar.style.setProperty('--accent-rgb', rgb.join(' '));
+    else playerBar.style.removeProperty('--accent-rgb');
+  });
+}
+
 
 // ---- Choosing where to play ----
 
@@ -1159,28 +1277,42 @@ function showPlayingSong() {
     row.addEventListener('animationend', () => row.classList.remove('flash'), { once: true });
   }
 }
-nowPlayingArt.addEventListener('click', showPlayingSong);
+nowPlayingArt.addEventListener('click', jumpToPlayingSong);
+
+// The cover and title on the bottom bar: on phones they open the full-screen
+// player (which has its own way back to the song); on computers they jump
+// straight to the song. In the full-screen player they are just for looking at.
+function jumpToPlayingSong() {
+  if (isFullPlayerOpen()) return;
+  if (mobileQuery.matches) setFullPlayer(true);
+  else showPlayingSong();
+}
 
 // The song title does the same, while a song is loaded.
 nowPlayingEl.addEventListener('click', () => {
-  if (nowPlayingEl.classList.contains('jump')) showPlayingSong();
+  if (nowPlayingEl.classList.contains('jump')) jumpToPlayingSong();
 });
 nowPlayingEl.addEventListener('keydown', event => {
   if (!nowPlayingEl.classList.contains('jump')) return;
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
-    showPlayingSong();
+    jumpToPlayingSong();
   }
 });
 
 // Make the title act as a button only when there is a song to jump to.
 function updateTitleJump() {
-  const canJump = Boolean(activeRow().source);
+  const mobile = mobileQuery.matches;
+  const track = target === 'client' ? player.tracks[player.index] : targetState()?.track;
+  const canJump = mobile ? Boolean(track) : Boolean(activeRow().source);
+  const label = mobile ? 'Open the full-screen player' : 'Show the playing song';
+  nowPlayingArt.title = label;
+  nowPlayingArt.setAttribute('aria-label', label);
   nowPlayingEl.classList.toggle('jump', canJump);
   if (canJump) {
     nowPlayingEl.setAttribute('role', 'button');
     nowPlayingEl.tabIndex = 0;
-    nowPlayingEl.title = 'Show the playing song';
+    nowPlayingEl.title = label;
   } else {
     nowPlayingEl.removeAttribute('role');
     nowPlayingEl.removeAttribute('tabindex');
@@ -1189,6 +1321,7 @@ function updateTitleJump() {
 }
 
 function updateNowPlayingArt() {
+  updateFullPlayerMeta();
   const path = target === 'client' ? player.tracks[player.index]?.path : targetState()?.track?.path;
   const src = path ? songsByPath.get(path)?.art : null;
   if (!src) {

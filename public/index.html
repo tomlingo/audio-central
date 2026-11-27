@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Audio Central</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -62,8 +62,17 @@
     </section>
   </main>
   <footer class="player" hidden>
+    <!-- Only shown in the full-screen player on phones -->
+    <div class="np-top">
+      <button type="button" id="player-collapse" class="host-btn np-collapse" aria-label="Close full-screen player" title="Close"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M5.3 8.8a1.2 1.2 0 0 1 1.7 0l5 5 5-5a1.2 1.2 0 1 1 1.7 1.7l-5.85 5.85a1.2 1.2 0 0 1-1.7 0L5.3 10.5a1.2 1.2 0 0 1 0-1.7Z"/></svg></button>
+      <button type="button" id="np-from" class="np-from" title="Show this song in its album or playlist"></button>
+    </div>
     <button type="button" id="now-playing-art" class="cover player-cover" hidden
             title="Show the playing song" aria-label="Show the playing song"><img alt=""></button>
+    <div class="np-meta">
+      <div id="np-title" class="np-title"></div>
+      <div id="np-sub" class="np-sub"></div>
+    </div>
     <div id="now-playing">Nothing playing</div>
     <audio id="audio" preload="none" hidden></audio>
     <!-- The same controls work for this page's own player, the host and other devices -->

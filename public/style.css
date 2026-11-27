@@ -1276,3 +1276,256 @@ html {
 .add-choice.undoable:hover .add-choice-meta {
   color: #f99;
 }
+
+/* ---- Full-screen player (phones) ---- */
+.np-top,
+.np-meta {
+  display: none;
+}
+
+html.full-player-open,
+html.full-player-open body {
+  overflow: hidden;
+}
+
+.player.expanded {
+  top: 0;
+  bottom: auto;
+  /* The visible screen height. On iPhones 100vh includes the area behind
+     Safari's toolbars, which made the player jump and scroll. */
+  height: 100vh;
+  height: 100dvh;
+  box-sizing: border-box;   /* padding inside that height, so it never overflows */
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) calc(1.25rem + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+  overflow-y: auto;
+  overscroll-behavior: contain;   /* no bounce that drags the page behind */
+  -webkit-overflow-scrolling: touch;
+  border-top: none;
+  background:
+    linear-gradient(to bottom, rgb(var(--accent-rgb, 120 120 120) / 0.35), transparent 70%),
+    #141414;
+}
+
+.player.expanded #now-playing {
+  display: none;
+}
+
+.player.expanded .np-top {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 1rem;
+  min-width: 0;
+}
+
+.np-collapse {
+  background: rgb(0 0 0 / 0.35);
+}
+
+/* "Playing from album · Vol 4 ›": tap to see the song in its list */
+.np-from {
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.35rem 0.6rem;
+  border: none;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.3);
+  color: #ddd;
+  font: inherit;
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.np-from:hover,
+.np-from:active {
+  background: rgb(0 0 0 / 0.5);
+  color: #fff;
+}
+
+.np-from[hidden] {
+  display: none;
+}
+
+/* Portrait: the cover fills the screen width and keeps its shape */
+.player.expanded .player-cover {
+  /* Full width and square-ish; on short screens (or with Safari's toolbars
+     showing) it gives up height so the controls always fit without scrolling,
+     and the picture shrinks keeping its shape. */
+  flex: 1 1 auto;
+  width: 100%;
+  height: auto;
+  max-height: 100vw;
+  min-height: 0;
+  border-radius: 0;
+  background: transparent;
+  outline: none;
+  cursor: default;
+  pointer-events: none;   /* just a picture in full screen */
+}
+
+.player.expanded .player-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Everything except the cover keeps its natural height */
+.player.expanded > :not(.player-cover) {
+  flex-shrink: 0;
+}
+
+.player.expanded .player-cover.no-art {
+  aspect-ratio: 1;
+}
+
+.player.expanded .player-cover.no-art::after {
+  font-size: 5rem;
+}
+
+.player.expanded .np-meta {
+  display: block;
+  padding: 1rem 1.25rem 0.25rem;
+  min-width: 0;
+}
+
+.np-title {
+  font-size: 1.35rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.np-sub {
+  margin-top: 0.25rem;
+  color: #aaa;
+  overflow-wrap: anywhere;
+}
+
+.player.expanded .host-controls {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  padding: 0.75rem 1.25rem 0;
+}
+
+.player.expanded .timeline {
+  order: 0;
+  flex: 1 1 100%;
+}
+
+.player.expanded .transport {
+  order: 1;
+  gap: 1.5rem;
+}
+
+/* Stop sits in the top-right corner, opposite ⌄, so play/pause is centred */
+.player.expanded #host-stop {
+  position: absolute;
+  top: 0.6rem;
+  right: 1rem;
+  width: 2.75rem;
+  height: 2.75rem;
+  background: rgb(0 0 0 / 0.35);
+}
+
+.player.expanded .np-top {
+  padding-right: 4.5rem;   /* room for Stop */
+}
+
+.player.expanded .host-btn {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.player.expanded .toggle-btn {
+  width: 4.75rem;
+  height: 4.75rem;
+  background: #f2f2f2;
+  color: #111;
+}
+
+.player.expanded .toggle-btn svg {
+  width: 36px;
+  height: 36px;
+}
+
+.player.expanded .host-volume {
+  display: none;
+}
+
+/* Landscape: cover on the left half, everything else on the right */
+@media (orientation: landscape) {
+  .player.expanded {
+    display: grid;
+    grid-template-columns: 50% 1fr;
+    grid-template-rows: auto auto 1fr;
+    grid-template-areas:
+      "cover top"
+      "cover meta"
+      "cover controls";
+    padding: 0;
+  }
+
+  .player.expanded .player-cover {
+    grid-area: cover;
+    align-self: center;
+    max-height: 100dvh;
+  }
+
+  .player.expanded .player-cover img {
+    max-height: 100dvh;
+  }
+
+  .player.expanded .np-top {
+    grid-area: top;
+  }
+
+  .player.expanded .np-meta {
+    grid-area: meta;
+  }
+
+  .player.expanded .host-controls {
+    grid-area: controls;
+    align-content: center;
+    padding-bottom: 1rem;
+  }
+
+  .player.expanded .host-btn {
+    width: 3rem;
+    height: 3rem;
+  }
+
+  .player.expanded .toggle-btn {
+    width: 4rem;
+    height: 4rem;
+  }
+}
+
+/* Landscape full screen: the safe-area padding is on the sides, and the cover
+   fits the visible height */
+@media (orientation: landscape) {
+  .player.expanded {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  .player.expanded .player-cover,
+  .player.expanded .player-cover img {
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+}
+
+/* The bar at the bottom keeps clear of the iPhone's home indicator */
+.player:not(.expanded) {
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
