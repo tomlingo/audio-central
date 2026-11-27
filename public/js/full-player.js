@@ -213,6 +213,15 @@ fullPlayer.from.addEventListener('click', async () => {
 function updateFullPlayerMeta() {
   const track = target === 'client' ? player.tracks[player.index] : targetState()?.track;
   const path = track?.path;
+  // A different song while full screen: slide the old cover out and the new one in.
+  if (path !== fullPlayer.shownPath) {
+    if (fullPlayer.shownPath && path && isFullPlayerOpen()) {
+      slideToNewSong(nowPlayingArt.dataset.src, fullPlayer.skipDirection ?? 1, fullPlayer.dragOffset ?? 0);
+    }
+    fullPlayer.shownPath = path;
+    fullPlayer.skipDirection = null;
+    fullPlayer.dragOffset = 0;
+  }
   fullPlayer.title.textContent = track?.title ?? '';
   fullPlayer.sub.textContent = [track?.artist, path && songsByPath.get(path)?.album].filter(Boolean).join(' · ');
   const { source } = activeRow();
@@ -229,3 +238,112 @@ function updateFullPlayerMeta() {
     else playerBar.style.removeProperty('--accent-rgb');
   });
 }
+
+// ---- Full-screen player: touch gestures and song changes ----
+// Swipe down to close it. Swipe left for the next song, right for the previous one.
+// The panel or cover follows the finger while dragging. Song changes slide across.
+
+// Slide the old cover out (from where a swipe left it) and the new one in.
+function slideToNewSong(oldSrc, direction, fromPx = 0) {
+  if (!motionAllowed()) return;
+  const wrap = nowPlayingArt;
+  const img = wrap.querySelector('img:not(.cover-ghost)');
+  const width = wrap.getBoundingClientRect().width || 300;
+  const ease = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+  if (oldSrc) {
+    const ghost = document.createElement('img');
+    ghost.className = 'cover-ghost';
+    ghost.alt = '';
+    ghost.src = oldSrc;
+    wrap.append(ghost);
+    ghost.animate(
+      [{ transform: `translateX(${fromPx}px)` }, { transform: `translateX(${-direction * width}px)` }],
+      { duration: 320, easing: ease, fill: 'forwards' },
+    ).finished.catch(() => {}).then(() => ghost.remove());
+  }
+  img.style.transform = '';
+  img.animate(
+    [{ transform: `translateX(${direction * width + fromPx}px)` }, { transform: 'translateX(0)' }],
+    { duration: 320, easing: ease },
+  );
+  playerBar.querySelector('.np-meta').animate(
+    [{ opacity: 0, transform: `translateX(${direction * 24}px)` }, { opacity: 1, transform: 'none' }],
+    { duration: 320, easing: ease },
+  );
+}
+
+// Put something dragged back where it belongs, smoothly.
+function settleBack(el, from) {
+  el.style.transform = '';
+  if (motionAllowed()) el.animate([{ transform: from }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+}
+
+(function wireFullPlayerGestures() {
+  let drag = null;   // { x, y, t, axis: null | 'down' | 'side', dx, dy }
+  const coverImg = () => nowPlayingArt.querySelector('img:not(.cover-ghost)');
+
+  playerBar.addEventListener('pointerdown', event => {
+    if (!isFullPlayerOpen() || event.pointerType === 'mouse' || !event.isPrimary) return;
+    // Buttons and sliders keep working as usual.
+    if (event.target.closest('button, input, a, select')) return;
+    drag = { x: event.clientX, y: event.clientY, t: performance.now(), axis: null, dx: 0, dy: 0, id: event.pointerId };
+  });
+
+  playerBar.addEventListener('pointermove', event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    drag.dx = event.clientX - drag.x;
+    drag.dy = event.clientY - drag.y;
+    if (!drag.axis) {
+      if (Math.abs(drag.dx) < 10 && Math.abs(drag.dy) < 10) return;
+      drag.axis = Math.abs(drag.dy) > Math.abs(drag.dx) ? (drag.dy > 0 ? 'down' : null) : 'side';
+      if (!drag.axis) { drag = null; return; }   // swiping up does nothing
+      playerBar.setPointerCapture?.(event.pointerId);
+    }
+    if (drag.axis === 'down') {
+      playerBar.style.transform = `translateY(${Math.max(0, drag.dy)}px)`;
+    } else {
+      // The cover follows the finger, with resistance where there's no song to go to.
+      const blocked = (drag.dx < 0 && remote.next.disabled) || (drag.dx > 0 && remote.prev.disabled);
+      coverImg().style.transform = `translateX(${blocked ? drag.dx * 0.25 : drag.dx}px)`;
+    }
+  });
+
+  const finish = event => {
+    if (!drag || event.pointerId !== drag.id) return;
+    const { axis, dx, dy, t } = drag;
+    drag = null;
+    const ms = Math.max(1, performance.now() - t);
+    if (axis === 'down') {
+      const flick = dy / ms > 0.6;
+      if (dy > 120 || (flick && dy > 30)) {
+        // Close from where the finger left it.
+        playerBar.style.setProperty('--drag-y', `${Math.max(0, dy)}px`);
+        playerBar.style.transform = '';
+        setFullPlayer(false).then(() => playerBar.style.removeProperty('--drag-y'));
+      } else {
+        settleBack(playerBar, `translateY(${Math.max(0, dy)}px)`);
+      }
+    } else if (axis === 'side') {
+      const img = coverImg();
+      const width = nowPlayingArt.getBoundingClientRect().width || 300;
+      const flick = Math.abs(dx) / ms > 0.5;
+      const direction = dx < 0 ? 1 : -1;   // swipe left = next, right = previous
+      if (Math.abs(dx) > width * 0.25 || (flick && Math.abs(dx) > 30)) {
+        fullPlayer.dragOffset = dx;
+        if (skip(direction)) {
+          // The song change slides it the rest of the way. If no new song comes (a
+          // swipe back a few seconds in restarts the song), slide the cover home.
+          setTimeout(() => {
+            fullPlayer.dragOffset = 0;
+            if (img.style.transform) settleBack(img, img.style.transform);
+          }, 700);
+          return;
+        }
+      }
+      fullPlayer.dragOffset = 0;
+      settleBack(img, img.style.transform || `translateX(${dx}px)`);
+    }
+  };
+  playerBar.addEventListener('pointerup', finish);
+  playerBar.addEventListener('pointercancel', finish);
+})();

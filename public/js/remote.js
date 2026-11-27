@@ -195,13 +195,15 @@ function updateSkipButtons() {
 }
 
 function skip(direction) {
-  if (direction > 0 && remote.next.disabled) return;
-  if (direction < 0 && remote.prev.disabled) return;
+  if (direction > 0 && remote.next.disabled) return false;
+  if (direction < 0 && remote.prev.disabled) return false;
+  fullPlayer.skipDirection = direction > 0 ? 1 : -1;
   if (target === 'client') {
     if (direction > 0) clientNext(); else clientPrevious();
   } else {
     remoteCall(direction > 0 ? 'next' : 'previous');
   }
+  return true;
 }
 
 remote.prev.addEventListener('click', () => skip(-1));
