@@ -555,6 +555,9 @@ async function remoteCall(action, args = {}) {
 function playAll(tracks, rows, playlistId = null) {
   if (!tracks.length) return;
   openFullPlayerSoon();
+  // In the carousel, playing a whole album or playlist shows it full screen on
+  // computers too.
+  if (isCarouselLayout()) fullPlayer.pending = true;
   if (target === 'client') clientPlayTrack(tracks, rows, 0, playlistId);
   else remotePlay(tracks, 0, playlistId);
 }
