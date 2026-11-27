@@ -28,6 +28,9 @@ playlists.js     Playlists, one JSON file each in cache/playlist
 art.js           Album covers (folder, embedded, or MusicBrainz)
 cdrip.js         Rips audio CDs to AAC or FLAC
 settings.js      settings.json (music folder, CD options)
-public/          Web interface (HTML, CSS, JS)
+public/          Web interface: index.html, style.css, and js/ with the page's
+                 code split by feature (core, playback, remote control, device
+                 picker, full-screen player, CD, settings, library, playlists,
+                 layouts, grid panel), loaded in order; main.js starts it
 TODO.md          Planned features
 ```

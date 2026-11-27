@@ -1,0 +1,374 @@
+// Audio Central: Opening albums, the carousel, the Albums / Playlists tabs, the layout switch.
+
+// ---- Opening albums and playlists ----
+// Only one album or playlist is open at a time. Opening grows it smoothly and fades
+// its songs in; closing shrinks it back. With reduced motion it just opens or closes.
+
+function openItems() {
+  return [...document.querySelectorAll('details.album[open]')];
+}
+
+function finishItemAnimation(details) {
+  if (!details._anim) return;
+  details._anim.cancel();
+  details._anim = null;
+}
+
+function setItemOpen(details, open, { animate = motionAllowed() } = {}) {
+  if (isGridLayout()) {
+    if (open) gridOpenItem(details, animate);
+    else gridCloseItem(details, animate);
+    return;
+  }
+  finishItemAnimation(details);
+  const wasClosing = details.classList.contains('closing');
+  if (!animate) {
+    details.classList.remove('closing', 'opening');
+    details.open = open;
+    return;
+  }
+  if (details.open === open && !wasClosing) return;
+
+  const grid = document.documentElement.classList.contains('layout-grid');
+  const cover = details.querySelector('.album-cover');
+  const startHeight = details.getBoundingClientRect().height;
+  const startCover = cover?.getBoundingClientRect();
+
+  // Measure where it ends up, with the cover already at its final size.
+  details.classList.add('measuring');
+  details.classList.remove('opening', 'closing');
+  if (open) details.open = true;
+  else details.classList.add('closing');
+  const border = details.offsetHeight - details.clientHeight;
+  const endHeight = open
+    ? details.getBoundingClientRect().height
+    : details.querySelector('summary').getBoundingClientRect().height + border;
+
+  // Put the cover back at its starting size, then let it glide to the new one
+  // while the album grows or shrinks.
+  if (cover && startCover) {
+    cover.style.width = `${startCover.width}px`;
+    cover.style.height = `${startCover.height}px`;
+  }
+  void details.offsetWidth;
+  details.classList.remove('measuring');
+  details.classList.add(open ? 'opening' : 'closing');
+  void details.offsetWidth;
+  if (cover) {
+    cover.style.width = '';
+    cover.style.height = '';
+  }
+
+  const anim = details.animate(
+    { height: [`${startHeight}px`, `${endHeight}px`] },
+    open
+      ? { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+      : { duration: 240, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
+  );
+  details._anim = anim;
+  anim.onfinish = () => {
+    details._anim = null;
+    details.classList.remove('opening', 'closing');
+    if (!open) {
+      details.open = false;
+      // In the grid it turns back into a tile; let that appear gently.
+      if (grid) details.animate({ opacity: [0, 1] }, { duration: 200, easing: 'ease-out' });
+    }
+  };
+}
+
+// Open one album or playlist and close any other.
+function openOnly(details, options) {
+  if (isGridLayout()) {
+    setItemOpen(details, true, options);   // closes or swaps the other one itself
+    return;
+  }
+  for (const other of openItems()) {
+    if (other !== details) setItemOpen(other, false, options);
+  }
+  setItemOpen(details, true, options);
+}
+
+// Clicking (or Enter / Space on) an album's heading. Buttons inside the heading
+// (play, add) stop the click themselves, so they never get here.
+document.addEventListener('click', event => {
+  const summary = event.target.closest('details.album > summary');
+  if (!summary) return;
+  event.preventDefault();   // we open and close it ourselves, with animation
+  const details = summary.parentElement;
+  if (isCarouselLayout()) {
+    const container = details.parentElement;
+    if (container._dragged) return;   // the end of a drag, not a click
+    if (!details.classList.contains('is-center')) {
+      focusCarouselOn(details);
+      return;
+    }
+  }
+  const isOpen = details.open && !details.classList.contains('closing');
+  if (isOpen) setItemOpen(details, false);
+  else openOnly(details);
+});
+
+
+// ---- Carousel layout ----
+// Albums (and playlists) in a row across the screen: the middle one large and facing
+// you, the others turned away to the sides. Move with the ‹ › buttons, the arrow keys,
+// a sideways swipe or Shift + mouse wheel, by dragging, or by clicking a side cover.
+
+function carouselContainers() {
+  return [libraryEl, document.getElementById('playlists')];
+}
+
+function carouselCards(container) {
+  return [...container.querySelectorAll(':scope > details.album')];
+}
+
+function focusCarouselOn(details) {
+  const container = details.parentElement;
+  const index = carouselCards(container).indexOf(details);
+  if (index >= 0) setCarouselFocus(container, index);
+}
+
+function setCarouselFocus(container, index) {
+  const count = carouselCards(container).length;
+  container._focus = Math.max(0, Math.min(index, count - 1));
+  layoutCarousel(container);
+}
+
+function moveCarousel(container, steps) {
+  if (container.classList.contains('carousel-up')) return;
+  setCarouselFocus(container, (container._focus ?? 0) + steps);
+}
+
+function layoutAllCarousels() {
+  for (const container of carouselContainers()) layoutCarousel(container);
+}
+
+function layoutCarousel(container) {
+  const cards = carouselCards(container);
+  if (!isCarouselLayout()) {
+    for (const card of cards) {
+      for (const prop of ['--x', '--rot', '--scale', '--depth']) card.style.removeProperty(prop);
+      card.style.zIndex = '';
+      card.classList.remove('is-center', 'is-far');
+    }
+    container._nav?.prev.remove();
+    container._nav?.next.remove();
+    container.removeAttribute('tabindex');
+    container.style.removeProperty('--card');
+    return;
+  }
+  if (!cards.length) {   // e.g. no playlists yet: just the message, no buttons
+    container._nav?.prev.remove();
+    container._nav?.next.remove();
+    return;
+  }
+  ensureCarouselControls(container);
+  sizeCarousel(container);
+  if (container._focus === undefined) {
+    // Start on what's playing, if it's in this carousel.
+    const playing = cards.findIndex(card => card.classList.contains('now-playing'));
+    container._focus = Math.max(0, playing);
+  }
+  container._focus = Math.max(0, Math.min(container._focus, cards.length - 1));
+  const focus = container._focus;
+  const width = cards[0]?.offsetWidth || 220;
+  cards.forEach((card, i) => {
+    const d = i - focus;
+    const distance = Math.abs(d);
+    const side = Math.sign(d);
+    const x = d === 0 ? 0 : side * (width * 0.7 + (distance - 1) * width * 0.34);
+    card.style.setProperty('--x', `${x}px`);
+    card.style.setProperty('--rot', `${d === 0 ? 0 : -side * 50}deg`);
+    card.style.setProperty('--scale', d === 0 ? '1' : '0.82');
+    card.style.setProperty('--depth', d === 0 ? '0px' : `${-80 - distance * 10}px`);
+    card.style.zIndex = String(100 - distance);
+    card.classList.toggle('is-center', d === 0);
+    card.classList.toggle('is-far', distance > 5);
+  });
+  container._nav.prev.disabled = focus <= 0;
+  container._nav.next.disabled = focus >= cards.length - 1;
+}
+
+// On computers the covers are as big as the window allows: the height left between
+// the top of the carousel and the player bar (with room for the title underneath),
+// but no wider than about a third of the window so the neighbours stay in view.
+function sizeCarousel(container) {
+  if (mobileQuery.matches || container.classList.contains('carousel-up')) {
+    if (mobileQuery.matches) container.style.removeProperty('--card');
+    return;
+  }
+  const top = container.getBoundingClientRect().top + window.scrollY;
+  const textSpace = 100;     // title, details and the gap above them
+  const playerSpace = 80;    // the player bar, whether or not it's showing yet
+  const fromHeight = window.innerHeight - top - textSpace - playerSpace;
+  const fromWidth = Math.min(window.innerWidth * 0.34, 600);
+  const size = Math.round(Math.max(220, Math.min(fromHeight, fromWidth)));
+  container.style.setProperty('--card', `${size}px`);
+}
+
+function ensureCarouselControls(container) {
+  if (!container._nav) {
+    const make = (cls, label, icon) => {
+      const btn = el('button', `carousel-nav ${cls}`);
+      btn.type = 'button';
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+      btn.innerHTML = icon;
+      return btn;
+    };
+    const chevron = d => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+    const prev = make('prev', 'Previous', chevron('M15.2 5.3a1.2 1.2 0 0 1 0 1.7l-5 5 5 5a1.2 1.2 0 1 1-1.7 1.7l-5.85-5.85a1.2 1.2 0 0 1 0-1.7L13.5 5.3a1.2 1.2 0 0 1 1.7 0Z'));
+    const next = make('next', 'Next', chevron('M8.8 18.7a1.2 1.2 0 0 1 0-1.7l5-5-5-5a1.2 1.2 0 1 1 1.7-1.7l5.85 5.85a1.2 1.2 0 0 1 0 1.7L10.5 18.7a1.2 1.2 0 0 1-1.7 0Z'));
+    prev.addEventListener('click', () => moveCarousel(container, -1));
+    next.addEventListener('click', () => moveCarousel(container, 1));
+    container._nav = { prev, next };
+    wireCarouselGestures(container);
+  }
+  // Drawing the albums again replaces the container's contents; put the buttons back.
+  if (!container._nav.prev.isConnected) container.append(container._nav.prev, container._nav.next);
+  container.tabIndex = 0;
+}
+
+function wireCarouselGestures(container) {
+  // Keys: ← → move, Enter opens the middle one.
+  container.addEventListener('keydown', event => {
+    if (!isCarouselLayout() || event.target !== container) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      moveCarousel(container, event.key === 'ArrowRight' ? 1 : -1);
+    } else if (event.key === 'Enter') {
+      const center = container.querySelector(':scope > details.album.is-center');
+      if (center) openOnly(center);
+    }
+  });
+
+  // Sideways scrolling (trackpads) or Shift + mouse wheel.
+  let wheel = 0;
+  let wheelTimer = null;
+  container.addEventListener('wheel', event => {
+    if (!isCarouselLayout()) return;
+    const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+    if (!sideways && !event.shiftKey) return;   // ordinary scrolling still scrolls the page
+    event.preventDefault();
+    wheel += sideways ? event.deltaX : event.deltaY;
+    if (Math.abs(wheel) >= 60) {
+      moveCarousel(container, Math.sign(wheel));
+      wheel = 0;
+    }
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => { wheel = 0; }, 200);
+  }, { passive: false });
+
+  // Dragging with the mouse or a finger.
+  let start = null;
+  container.addEventListener('pointerdown', event => {
+    if (!isCarouselLayout() || event.button !== 0 || event.target.closest('button')) return;
+    start = { x: event.clientX, focus: container._focus ?? 0 };
+    container._dragged = false;
+  });
+  container.addEventListener('pointermove', event => {
+    if (!start) return;
+    const width = carouselCards(container)[0]?.offsetWidth || 220;
+    const dx = event.clientX - start.x;
+    if (Math.abs(dx) > 12) container._dragged = true;
+    const steps = Math.round(-dx / (width * 0.45));
+    if (container._dragged && start.focus + steps !== container._focus) setCarouselFocus(container, start.focus + steps);
+  });
+  const end = () => {
+    start = null;
+    // Let the click that ends a drag see the flag, then clear it.
+    setTimeout(() => { container._dragged = false; }, 0);
+  };
+  container.addEventListener('pointerup', end);
+  container.addEventListener('pointercancel', end);
+  container.addEventListener('pointerleave', () => { if (start) end(); });
+}
+
+// ---- Albums / Playlists tabs ----
+// One section at a time. Each device remembers the tab it was on.
+
+const tabButtons = [...document.querySelectorAll('.section-tabs [role="tab"]')];
+const tabSections = {
+  albums: document.getElementById('albums-section'),
+  playlists: document.getElementById('playlists-section'),
+};
+let currentTab = storageGet(localStorage, 'tab') === 'playlists' ? 'playlists' : 'albums';
+
+function setTab(tab) {
+  if (!tabSections[tab]) return;
+  currentTab = tab;
+  for (const [name, section] of Object.entries(tabSections)) section.hidden = name !== tab;
+  for (const btn of tabButtons) {
+    const selected = btn.dataset.tab === tab;
+    btn.setAttribute('aria-selected', String(selected));
+    btn.tabIndex = selected ? 0 : -1;
+  }
+  storageSet(localStorage, 'tab', tab);
+  // Carousel cards are measured, which only works once their tab is showing.
+  if (isCarouselLayout()) layoutAllCarousels();
+}
+
+function setTabCount(tab, count, title = '') {
+  const label = document.getElementById(`${tab}-count`);
+  label.textContent = String(count);
+  label.closest('button').title = title;
+}
+
+for (const btn of tabButtons) {
+  btn.addEventListener('click', () => setTab(btn.dataset.tab));
+  // Arrow keys move between tabs, like other tab bars.
+  btn.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const next = tabButtons[(tabButtons.indexOf(btn) + (event.key === 'ArrowRight' ? 1 : -1) + tabButtons.length) % tabButtons.length];
+    setTab(next.dataset.tab);
+    next.focus();
+  });
+}
+
+// ---- Layout: list or grid of tiles ----
+// Each device remembers its choice. In the grid, an album or playlist that is opened
+// spans the full width to show its songs.
+
+const layoutButtons = [...document.querySelectorAll('#layout-switch button')];
+
+// The carousel needs a wide screen held sideways (computers, or a phone or tablet
+// turned on its side). Elsewhere a device that chose it shows the grid instead.
+const carouselQuery = matchMedia('(orientation: landscape) and (min-width: 600px)');
+let preferredLayout = ['grid', 'carousel'].includes(storageGet(localStorage, 'layout'))
+  ? storageGet(localStorage, 'layout') : 'list';
+
+function effectiveLayout() {
+  return preferredLayout === 'carousel' && !carouselQuery.matches ? 'grid' : preferredLayout;
+}
+
+function applyLayout() {
+  const layout = effectiveLayout();
+  const html = document.documentElement.classList;
+  const before = html.contains('layout-carousel') ? 'carousel' : html.contains('layout-grid') ? 'grid' : 'list';
+  if (before !== layout) {
+    // Songs go back into their album before the layout changes, then out again.
+    for (const details of document.querySelectorAll('details.album')) {
+      if (details._panel) detachPanel(details);
+    }
+  }
+  html.toggle('layout-grid', layout === 'grid');
+  html.toggle('layout-carousel', layout === 'carousel');
+  for (const btn of layoutButtons) {
+    if (btn.dataset.layout === 'carousel') btn.hidden = !carouselQuery.matches;
+    btn.setAttribute('aria-pressed', String(btn.dataset.layout === layout));
+  }
+  syncGridPanels();
+}
+
+function setLayout(layout) {
+  preferredLayout = layout;
+  storageSet(localStorage, 'layout', layout);
+  applyLayout();
+}
+
+for (const btn of layoutButtons) btn.addEventListener('click', () => setLayout(btn.dataset.layout));
+carouselQuery.addEventListener('change', applyLayout);
+
+// An opened tile moves to its own full-width row; keep it in view.

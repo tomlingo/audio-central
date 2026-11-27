@@ -1,0 +1,340 @@
+// Audio Central: Play buttons, playing on this page, and being played to from another device.
+
+// ---- Play buttons (shared by every target) ----
+
+// Playback state of the current target when it isn't this page.
+function targetState() {
+  if (target === 'host') return hostStateNow();
+  if (isDeviceTarget(target)) return deviceStates.get(deviceIdOf(target)) || null;
+  return null;
+}
+
+function targetName() {
+  if (target === 'host') return 'Host';
+  if (isDeviceTarget(target)) return devices.get(deviceIdOf(target)) || 'other device';
+  return 'This device';
+}
+
+// The row that is playing right now, and whether it is actually playing (vs paused).
+// What is playing on the current target: its song row, and the album or playlist
+// it is playing from (a playlist when it was started from one, else the song's album).
+// The album a song row belongs to. In the grid view an open album's rows sit in the
+// panel under its row, not inside the album itself.
+function albumOfRow(row) {
+  return row?.closest('details.album') ?? row?.closest('.grid-detail')?._details ?? null;
+}
+
+function activeRow() {
+  if (target === 'client') {
+    const row = player.rows[player.index] ?? null;
+    const view = player.playlistId && playlistState.views.get(player.playlistId);
+    return { row, source: view ? view.details : albumOfRow(row), isPlaying: !audio.paused };
+  }
+  const s = targetState();
+  const path = s?.track?.path;
+  const view = path && s.playlist && playlistState.views.get(s.playlist);
+  const index = view ? view.tracks.findIndex(t => t.path === path) : -1;
+  if (index >= 0) return { row: view.rows[index], source: view.details, isPlaying: Boolean(s.playing) };
+  const entry = path && songsByPath.get(path);
+  const row = entry ? entry.rows[entry.index] : null;
+  return { row, source: albumOfRow(row), isPlaying: Boolean(s?.playing) };
+}
+
+function updateButtons() {
+  updateNowPlayingArt();
+  updateTitleJump();
+  updateSkipButtons();
+  document.querySelectorAll('.tracks li.playing').forEach(li => li.classList.remove('playing'));
+  document.querySelectorAll('details.album.now-playing').forEach(d => d.classList.remove('now-playing'));
+  document.querySelectorAll('.play-btn').forEach(btn => {
+    btn.textContent = '▶';
+    btn.setAttribute('aria-label', `Play ${btn.dataset.title}`);
+  });
+  const { row, source, isPlaying } = activeRow();
+  source?.classList.add('now-playing');
+  applyAccent(source);
+  if (!row) return;
+  row.classList.add('playing');
+  if (isPlaying) {
+    const btn = row.querySelector('.play-btn');
+    btn.textContent = '❚❚';
+    btn.setAttribute('aria-label', `Pause ${btn.dataset.title}`);
+  }
+}
+
+function onPlayClick(tracks, rows, index, playlistId = null) {
+  // A new song (not pause/resume of the current one) opens the full-screen player on phones.
+  const isCurrent = target === 'client'
+    ? player.rows === rows && player.index === index
+    : targetState()?.track?.path === tracks[index].path;
+  if (!isCurrent) openFullPlayerSoon();
+  if (target === 'client') clientPlayClick(tracks, rows, index, playlistId);
+  else remotePlayClick(tracks, index, playlistId);
+}
+
+// ---- Playing on this page ----
+
+// Browsers block sound on a page nobody has touched yet. When a song is started
+// from another device, ask for a tap here.
+function tryPlay() {
+  audio.play().then(() => {
+    me.needsTap = false;
+    tapBanner.hidden = true;
+  }).catch(err => {
+    if (err.name === 'NotAllowedError') {
+      me.needsTap = true;
+      tapBanner.hidden = false;
+    }
+    reportState();
+  });
+}
+
+function clientPlayTrack(tracks, rows, index, playlistId = null) {
+  player.tracks = tracks;
+  player.rows = rows;
+  player.index = index;
+  player.playlistId = playlistId;
+  const track = tracks[index];
+
+  if (track.transcode && cache.status.get(track.path) !== 'cached') {
+    setStatus(track.path, 'converting');
+    if (target === 'client') nowPlayingEl.textContent = `Converting ${track.title}…`;
+  } else if (target === 'client') {
+    nowPlayingEl.textContent = `${track.title} — ${track.artist}`;
+  }
+
+  audio.src = track.url;
+  tryPlay();
+  document.title = `${track.title} · Audio Central`;
+  reportState();
+}
+
+function clientPlayClick(tracks, rows, index, playlistId = null) {
+  const isCurrent = player.rows === rows && player.index === index;
+  if (isCurrent) {
+    if (audio.paused) tryPlay(); else audio.pause();
+  } else {
+    clientPlayTrack(tracks, rows, index, playlistId);
+  }
+}
+
+function clientNext() {
+  if (player.index + 1 < player.tracks.length) {
+    clientPlayTrack(player.tracks, player.rows, player.index + 1, player.playlistId);
+  } else {
+    clientStop();
+  }
+}
+
+// Back to the previous song, or to the start of this one if it has been
+// playing for more than a few seconds (like most music players).
+function clientPrevious() {
+  if (!player.tracks.length) return;
+  const index = audio.currentTime <= 3 && player.index > 0 ? player.index - 1 : player.index;
+  clientPlayTrack(player.tracks, player.rows, index, player.playlistId);
+}
+
+function clientStop() {
+  audio.pause();
+  audio.removeAttribute('src');
+  audio.load();
+  player.tracks = [];
+  player.rows = [];
+  player.index = -1;
+  player.playlistId = null;
+  me.needsTap = false;
+  tapBanner.hidden = true;
+  if (target === 'client') nowPlayingEl.textContent = 'Nothing playing';
+  document.title = 'Audio Central';
+  updateButtons();
+  reportState();
+}
+
+audio.addEventListener('play', updateButtons);
+audio.addEventListener('pause', () => {
+  updateButtons();
+  reportState();
+});
+audio.addEventListener('playing', () => {
+  const track = player.tracks[player.index];
+  if (!track) return;
+  if (target === 'client') nowPlayingEl.textContent = `${track.title} — ${track.artist}`;
+  reportState();
+});
+audio.addEventListener('ended', clientNext);
+audio.addEventListener('error', () => {
+  const track = player.tracks[player.index];
+  if (!track || !audio.getAttribute('src')) return;
+  if (target === 'client') nowPlayingEl.textContent = `Can't play "${track.title}"`;
+  if (track.transcode) setStatus(track.path, 'needed');
+  reportState();
+});
+audio.addEventListener('seeked', () => reportState());
+audio.addEventListener('volumechange', () => reportState());
+
+// While playing, tell other devices where we are about once a second.
+let lastTimeReport = 0;
+audio.addEventListener('timeupdate', () => {
+  if (Date.now() - lastTimeReport >= 1000) reportState();
+});
+
+tapBanner.addEventListener('click', tryPlay);
+
+// Browsers only let a page start sound after it has been touched. On the first touch
+// or key press, play a moment of silence: from then on this page can start music by
+// itself, so other devices can play here without anyone tapping it.
+const SILENCE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQgAAAAAAAAAAAAAAA==';
+let audioUnlocked = false;
+function unlockAudio() {
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  if (audio.getAttribute('src')) return;   // already playing something real
+  audio.src = SILENCE;
+  audio.play().catch(() => {}).finally(() => {
+    if (audio.getAttribute('src') !== SILENCE) return;   // real music started meanwhile
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  });
+}
+for (const type of ['pointerdown', 'touchend', 'keydown']) {
+  document.addEventListener(type, unlockAudio, { capture: true, passive: true });
+}
+
+// ---- Being played to from another device ----
+
+function localState() {
+  const track = player.tracks[player.index];
+  return {
+    track: track ? {
+      path: track.path,
+      title: track.title,
+      artist: track.artist,
+      duration: Number.isFinite(audio.duration) ? audio.duration : track.duration,
+    } : null,
+    index: player.index,
+    queueLength: player.tracks.length,
+    playlist: player.playlistId,
+    playing: Boolean(track) && !audio.paused,
+    paused: Boolean(track) && audio.paused,
+    position: audio.currentTime || 0,
+    volume: Math.round(audio.volume * 100),
+    error: me.needsTap ? `${me.name} needs a tap on its screen to start playing`
+      : me.notice && Date.now() < me.notice.until ? me.notice.text : null,
+    accepts: me.remotePolicy,
+    volumeFixed: volumeIsFixed(),
+  };
+}
+
+let reportTimer = null;
+function reportState() {
+  if (reportTimer) return;
+  reportTimer = setTimeout(() => {
+    reportTimer = null;
+    lastTimeReport = Date.now();
+    postJson(`/api/devices/${me.id}/state`, { state: localState() }).catch(() => {});
+  }, 100);
+}
+
+// A message for the device that sent a command (shown in its player bar).
+function setNotice(text, ms = 8000) {
+  me.notice = { text, until: Date.now() + ms };
+  reportState();
+  setTimeout(reportState, ms + 100);
+}
+
+// Commands from other devices pass through this device's "Other devices playing
+// here" setting first.
+function handleCommand(cmd) {
+  const from = cmd.from ?? {};
+  if (me.remotePolicy === 'never') {
+    setNotice(`${me.name} doesn't let other devices play there`);
+    return;
+  }
+  if (me.remotePolicy === 'ask' && !me.trusted.has(from.id)) {
+    if (cmd.action === 'play') askToPlay(cmd);
+    else setNotice(`${me.name} hasn't allowed ${from.name || 'this device'} to control it`);
+    return;
+  }
+  runCommand(cmd);
+}
+
+const askUi = {
+  dialog: document.getElementById('remote-ask'),
+  text: document.getElementById('remote-ask-text'),
+  pending: null,
+  timer: null,
+};
+
+function askToPlay(cmd) {
+  askUi.pending = cmd;
+  const song = libraryTrack(cmd.path);
+  const what = song ? `“${[song.title, song.artist].filter(Boolean).join(' — ')}”` : 'music';
+  askUi.text.textContent = `${cmd.from?.name || 'Another device'} wants to play ${what} on this device.`;
+  askUi.dialog.returnValue = '';
+  if (!askUi.dialog.open) askUi.dialog.showModal();
+  setNotice(`Waiting for someone to allow it on ${me.name}`, 60000);
+  clearTimeout(askUi.timer);
+  askUi.timer = setTimeout(() => {   // nobody answered
+    if (askUi.dialog.open) askUi.dialog.close('timeout');
+  }, 60000);
+}
+
+askUi.dialog.addEventListener('close', () => {
+  clearTimeout(askUi.timer);
+  const cmd = askUi.pending;
+  askUi.pending = null;
+  if (!cmd) return;
+  const answer = askUi.dialog.returnValue;
+  if (answer === 'yes') {
+    if (cmd.from?.id) me.trusted.add(cmd.from.id);
+    me.notice = null;
+    runCommand(cmd);   // the tap on Allow also lets the browser start the sound
+  } else {
+    setNotice(answer === 'timeout' ? `No one answered on ${me.name}` : `${me.name} said not now`);
+  }
+});
+
+function runCommand(cmd) {
+  switch (cmd.action) {
+    case 'play': {
+      // Show what's playing here, whatever this page was set to play on before.
+      const view = cmd.playlist && playlistState.views.get(cmd.playlist);
+      const index = view ? view.tracks.findIndex(t => t.path === cmd.path) : -1;
+      if (index >= 0) {
+        if (target !== 'client') setTarget('client', { stopOther: false });
+        clientPlayTrack(view.tracks, view.rows, index, cmd.playlist);
+        break;
+      }
+      const entry = songsByPath.get(cmd.path);
+      if (!entry) return;
+      if (target !== 'client') setTarget('client', { stopOther: false });
+      clientPlayTrack(entry.tracks, entry.rows, entry.index);
+      break;
+    }
+    case 'pause':
+      audio.pause();
+      break;
+    case 'resume':
+      if (player.tracks.length) tryPlay();
+      break;
+    case 'seek':
+      if (Number.isFinite(cmd.position)) audio.currentTime = cmd.position;
+      break;
+    case 'volume':
+      if (Number.isFinite(cmd.volume)) audio.volume = Math.max(0, Math.min(1, cmd.volume / 100));
+      break;
+    case 'next':
+      clientNext();
+      break;
+    case 'previous':
+      clientPrevious();
+      break;
+    case 'stop':
+      clientStop();
+      break;
+  }
+  // Music started from another device: show it full screen if this device wants that.
+  if (cmd.action === 'play' && me.remoteFullScreen && player.tracks.length) fullPlayer.pending = true;
+  reportState();
+}
