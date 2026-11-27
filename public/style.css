@@ -895,13 +895,6 @@ main {
   margin-bottom: 0.75rem;
 }
 
-.section-title {
-  margin: 0;
-  font-size: 1.15rem;
-  font-weight: 600;
-  color: #ddd;
-}
-
 .section-btn {
   flex-shrink: 0;
   border: 1px solid #444;
@@ -1989,11 +1982,6 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   gap: 1rem;
 }
 
-.view-bar #summary {
-  margin: 1rem 0;
-  min-width: 0;
-}
-
 .layout-switch {
   display: inline-flex;
   flex-shrink: 0;
@@ -2664,4 +2652,29 @@ html:not(.mobile-ui).layout-carousel main {
    the keyboard for the first field); it doesn't need a focus ring. */
 #settings-title:focus {
   outline: none;
+}
+
+/* Short messages above the player bar */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--player-height, 0px) + 1rem);
+  z-index: 30;
+  max-width: min(32rem, calc(100vw - 2rem));
+  padding: 0.7rem 1rem;
+  border-radius: 10px;
+  background: #2a2a2a;
+  color: #eee;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+  transform: translateX(-50%);
+  animation: fade-in 0.2s ease-out;
+}
+
+.toast.error {
+  background: #4a2424;
+  color: #fdd;
+}
+
+.toast[hidden] {
+  display: none;
 }

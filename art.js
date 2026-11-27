@@ -16,6 +16,8 @@ const PREFERRED_NAMES = [/^cover\./i, /^folder\./i, /^front\./i, /^album\s*art.*
 
 // MusicBrainz asks clients to identify themselves and stay under 1 request per second.
 const USER_AGENT = 'AudioCentral/0.1 (self-hosted music player)';
+// Give up on an online lookup that hangs, so later ones aren't stuck behind it.
+const LOOKUP_TIMEOUT_MS = 15000;
 const LOOKUP_GAP_MS = 1100;
 const RETRY_NOT_FOUND_AFTER_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -123,7 +125,7 @@ export class CoverArt {
         console.log(`Cover art: none found online for ${artist} - ${album}`);
         return null;
       }
-      const res = await fetch(imageUrl, { headers: { 'User-Agent': USER_AGENT } });
+      const res = await fetch(imageUrl, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS), headers: { 'User-Agent': USER_AGENT } });
       const type = res.headers.get('content-type') || '';
       if (!res.ok || !type.startsWith('image/')) throw new Error(`image download failed (${res.status})`);
 
@@ -150,13 +152,13 @@ export class CoverArt {
     const query = `releasegroup:${quote(cleanAlbum)} AND artist:${quote(artist)}`;
     const url = `https://musicbrainz.org/ws/2/release-group/?fmt=json&limit=5&query=${encodeURIComponent(query)}`;
 
-    const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' } });
+    const res = await fetch(url, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS), headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' } });
     if (!res.ok) throw new Error(`MusicBrainz search failed (${res.status})`);
     const groups = ((await res.json())['release-groups'] || []).filter(g => g.score >= 90);
 
     for (const group of groups) {
       const art = `https://coverartarchive.org/release-group/${group.id}/front-500`;
-      const head = await fetch(art, { method: 'HEAD', headers: { 'User-Agent': USER_AGENT } });
+      const head = await fetch(art, { method: 'HEAD', signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS), headers: { 'User-Agent': USER_AGENT } });
       if (head.ok) return art;
     }
     return null;

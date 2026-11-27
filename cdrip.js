@@ -5,6 +5,8 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 
 const USER_AGENT = 'AudioCentral/0.1 (self-hosted music player)';
+// Give up on an online lookup that hangs, so later ones aren't stuck behind it.
+const LOOKUP_TIMEOUT_MS = 15000;
 const POLL_MS = 4000;
 const SECTORS_PER_SECOND = 75;
 
@@ -236,7 +238,7 @@ export class CdRipper {
       let res;
       for (const wait of [0, 1500, 3000, 6000]) {
         if (wait) await new Promise(r => setTimeout(r, wait));
-        res = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' } });
+        res = await fetch(url, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS), headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' } });
         if (res.status !== 503) break;
       }
       if (!res.ok) throw new Error(`MusicBrainz returned ${res.status}`);
@@ -445,7 +447,7 @@ export class CdRipper {
     if (this.disc.releaseGroupId) urls.push(`https://coverartarchive.org/release-group/${this.disc.releaseGroupId}/front-500`);
     for (const url of urls) {
       try {
-        const res = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
+        const res = await fetch(url, { signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS), headers: { 'User-Agent': USER_AGENT } });
         const type = res.headers.get('content-type') || '';
         if (!res.ok || !type.startsWith('image/jpeg')) continue;
         const file = path.join(folder, 'cover.jpg');

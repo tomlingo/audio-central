@@ -17,9 +17,12 @@ export class Settings {
     return this.values[key];
   }
 
+  // Write a copy and swap it in, so a crash mid-save can't leave a broken file.
   async set(key, value) {
     this.values[key] = value;
-    await fsp.writeFile(this.file, JSON.stringify(this.values, null, 2));
+    const temp = `${this.file}.tmp`;
+    await fsp.writeFile(temp, JSON.stringify(this.values, null, 2));
+    await fsp.rename(temp, this.file);
   }
 }
 

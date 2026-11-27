@@ -1415,9 +1415,10 @@ async function openSettings() {
   settingsUi.dialog.showModal();
   try {
     const s = await (await fetch('/api/settings')).json();
-    settingsUi.savedMusicDir = s.musicDir;
+    settingsUi.savedMusicDir = s.musicDir ?? '';
     settingsUi.canEdit = s.canEdit;
-    settingsUi.input.value = s.musicDir;
+    settingsUi.input.value = s.musicDir ?? '';
+    settingsUi.input.placeholder = s.canEdit ? '' : 'Set on the host computer';
     settingsUi.input.disabled = !s.canEdit;
     settingsUi.browse.disabled = !s.canEdit;
     settingsUi.note.textContent = s.canEdit
@@ -1456,6 +1457,19 @@ async function showFolder(folderPath) {
   } catch (err) {
     settingsMessage(err.message, true);
   }
+}
+
+// ---- Short messages ----
+// A note that appears above the player bar for a few seconds (instead of a pop-up box).
+
+let toastTimer = null;
+function showToast(text, { error = false, ms = 6000 } = {}) {
+  const toast = document.getElementById('toast');
+  toast.textContent = text;
+  toast.classList.toggle('error', error);
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, ms);
 }
 
 // ---- Converted songs (the AAC cache on the host) ----
@@ -1577,7 +1591,7 @@ settingsUi.form.addEventListener('submit', async event => {
     if (cdOptions) renderCd(await postJson('/api/cd/options', cdOptions));
     settingsUi.dialog.close();
     if (result?.songCount === 0) {
-      alert(`Saved, but no music files were found in ${result.musicDir}.`);
+      showToast(`Saved, but no music files were found in ${result.musicDir}.`, { error: true });
     }
     // After a folder change, every open page (this one included) reloads its library.
   } catch (err) {
@@ -2140,7 +2154,7 @@ async function removeFromPlaylist(list, position) {
     await api('PATCH', `/api/playlists/${list.id}`, { tracks });
     await loadPlaylists();
   } catch (err) {
-    alert(`Couldn't remove the song: ${err.message}`);
+    showToast(`Couldn't remove the song: ${err.message}`, { error: true });
   }
 }
 
@@ -2157,7 +2171,7 @@ async function deletePlaylist(list) {
     if (player.playlistId === list.id) player.playlistId = null;
     await loadPlaylists();
   } catch (err) {
-    alert(`Couldn't delete the playlist: ${err.message}`);
+    showToast(`Couldn't delete the playlist: ${err.message}`, { error: true });
   }
 }
 

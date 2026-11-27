@@ -45,6 +45,32 @@ const cdRipper = new CdRipper({
 
 app.use(express.json());
 
+// Changes (anything but reading) must come from Audio Central's own pages. Without
+// this, a web page on another site could make the browser send requests that need
+// no data (start a rip, eject, clear the cache, stop the host...) to this server.
+// Browsers say where a request comes from (Sec-Fetch-Site, Origin); tools like curl
+// send neither and are allowed.
+app.use((req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  const site = req.get('Sec-Fetch-Site');
+  if (site && site !== 'same-origin' && site !== 'none') {
+    return res.status(403).json({ error: 'Requests from other websites are not allowed' });
+  }
+  const origin = req.get('Origin');
+  if (origin && origin !== 'null') {
+    let host = '';
+    try {
+      host = new URL(origin).host;
+    } catch {
+      // unreadable Origin: treat as foreign
+    }
+    if (host !== req.get('Host')) {
+      return res.status(403).json({ error: 'Requests from other websites are not allowed' });
+    }
+  }
+  next();
+});
+
 // Open pages ("devices") that can be controlled from other devices
 app.get('/api/events', (req, res) => deviceHub.connect(req, res));
 app.post('/api/devices/:id/command', (req, res) => {
@@ -60,9 +86,6 @@ app.post('/api/devices/:id/name', (req, res) => {
 
 // Web interface
 app.use(express.static(path.join(__dirname, 'public')));
-
-// Music files
-app.use('/media', express.static(path.join(__dirname, 'media')));
 
 // Audio files from the music folder, streamed to the browser's player.
 // Only audio extensions are served; express.static blocks paths outside the folder
@@ -92,9 +115,10 @@ app.get('/api/library', async (req, res) => {
     }
     albumsByFolder = new Map(albums.map(a => [a.folder, a]));
     for (const album of albums) album.art = `/api/art?folder=${encodeURIComponent(album.folder)}`;
-    res.json({ root: musicDir, albums });
+    res.json({ albums });
   } catch (err) {
-    res.status(500).json({ error: `Could not read ${musicDir}: ${err.message}` });
+    console.error(`Could not read ${musicDir}: ${err.message}`);
+    res.status(500).json({ error: isFromHost(req) ? `Could not read ${musicDir}: ${err.message}` : "Couldn't read the music folder" });
   }
 });
 
@@ -182,7 +206,9 @@ app.delete('/api/playlists/:id', playlistRoute((b, p) => playlists.remove(p.id))
 // Anyone can see them; only the host computer itself can change them or browse its folders.
 
 app.get('/api/settings', (req, res) => {
-  res.json({ musicDir, canEdit: isFromHost(req), isHost: isFromHost(req) });
+  // Only the host computer is told where the music lives.
+  const host = isFromHost(req);
+  res.json({ musicDir: host ? musicDir : null, canEdit: host, isHost: host });
 });
 
 app.get('/api/folders', async (req, res) => {

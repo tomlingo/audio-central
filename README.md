@@ -13,10 +13,21 @@ Then open http://localhost:3000.
 
 Use `npm run dev` to restart the server automatically when files change.
 
+Your music is read from `C:\Music` (change it in Settings on the host computer, or
+set `MUSIC_DIR`). Converted songs and playlists are kept in `cache/`.
+
 ## Structure
 
 ```
-server.js        Express server
+server.js        Express server and API
+library.js       Reads albums and songs from the music folder
+transcode.js     Converts Apple Lossless to AAC for browsers (cached)
+hostplayer.js    Plays music through the host's speakers (ffplay)
+devices.js       Open pages that can control each other (live events)
+playlists.js     Playlists, one JSON file each in cache/playlist
+art.js           Album covers (folder, embedded, or MusicBrainz)
+cdrip.js         Rips audio CDs to AAC or FLAC
+settings.js      settings.json (music folder, CD options)
 public/          Web interface (HTML, CSS, JS)
-media/           Your music files (ignored by git)
+TODO.md          Planned features
 ```
