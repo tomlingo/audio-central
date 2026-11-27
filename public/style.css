@@ -1247,3 +1247,19 @@ button.player-cover:hover {
 html {
   scroll-padding-bottom: var(--player-height, 0px);
 }
+
+/* The song title in the player bar also jumps to the playing song */
+#now-playing.jump {
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+#now-playing.jump:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#now-playing.jump:focus-visible {
+  outline: 2px solid #888;
+  outline-offset: 2px;
+}

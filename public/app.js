@@ -216,6 +216,7 @@ function activeRow() {
 
 function updateButtons() {
   updateNowPlayingArt();
+  updateTitleJump();
   updateSkipButtons();
   document.querySelectorAll('.tracks li.playing').forEach(li => li.classList.remove('playing'));
   document.querySelectorAll('details.album.now-playing').forEach(d => d.classList.remove('now-playing'));
@@ -1160,6 +1161,33 @@ function showPlayingSong() {
 }
 nowPlayingArt.addEventListener('click', showPlayingSong);
 
+// The song title does the same, while a song is loaded.
+nowPlayingEl.addEventListener('click', () => {
+  if (nowPlayingEl.classList.contains('jump')) showPlayingSong();
+});
+nowPlayingEl.addEventListener('keydown', event => {
+  if (!nowPlayingEl.classList.contains('jump')) return;
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    showPlayingSong();
+  }
+});
+
+// Make the title act as a button only when there is a song to jump to.
+function updateTitleJump() {
+  const canJump = Boolean(activeRow().source);
+  nowPlayingEl.classList.toggle('jump', canJump);
+  if (canJump) {
+    nowPlayingEl.setAttribute('role', 'button');
+    nowPlayingEl.tabIndex = 0;
+    nowPlayingEl.title = 'Show the playing song';
+  } else {
+    nowPlayingEl.removeAttribute('role');
+    nowPlayingEl.removeAttribute('tabindex');
+    nowPlayingEl.removeAttribute('title');
+  }
+}
+
 function updateNowPlayingArt() {
   const path = target === 'client' ? player.tracks[player.index]?.path : targetState()?.track?.path;
   const src = path ? songsByPath.get(path)?.art : null;
@@ -1670,6 +1698,7 @@ const addUi = {
   list: document.getElementById('add-list'),
   message: document.getElementById('add-message'),
   newBtn: document.getElementById('add-new'),
+  done: document.getElementById('add-done'),
   tracks: [],
 };
 
@@ -1685,11 +1714,18 @@ function addToPlaylistButton(track, albumName) {
 }
 
 // tracks: the songs to add (one song, or a whole album). label says what they are.
+// The closing button says Cancel until something has been added, then Done.
+function setAddDone(added) {
+  addUi.done.textContent = added ? 'Done' : 'Cancel';
+  addUi.done.classList.toggle('primary', added);
+}
+
 function openAddDialog(tracks, label) {
   addUi.tracks = tracks;
   addUi.song.textContent = tracks.length > 1 ? `${label} (${songCount(tracks.length)})` : label;
   addUi.message.textContent = '';
   addUi.message.classList.remove('error');
+  setAddDone(false);
   renderAddList();
   addUi.dialog.showModal();
 }
@@ -1723,6 +1759,7 @@ async function addTo(list) {
     addUi.message.textContent = addUi.tracks.length > 1
       ? `Added ${songCount(added)} to ${list.name}.`
       : `Added to ${list.name}.`;
+    setAddDone(true);
     addUi.message.classList.remove('error');
     await loadPlaylists();
   } catch (err) {
@@ -1734,6 +1771,7 @@ async function addTo(list) {
 addUi.newBtn.addEventListener('click', async () => {
   const playlist = await newPlaylist(addUi.tracks);
   if (playlist) {
+    setAddDone(true);
     addUi.message.textContent = `Added to ${playlist.name}.`;
     addUi.message.classList.remove('error');
   }
