@@ -1788,23 +1788,13 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   border: none;
   border-radius: 16px 16px 0 0;
   padding-bottom: env(safe-area-inset-bottom);
-  animation: sheet-up 0.2s ease-out;
 }
 
 .output-dialog.sheet .output-row {
   padding: 0.85rem 0.6rem;
 }
 
-@keyframes sheet-up {
-  from { transform: translateY(100%); }
-  to { transform: none; }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .output-dialog.sheet {
-    animation: none;
-  }
-}
 
 /* Settings: "Other devices playing here" */
 .radio-col {
@@ -1912,4 +1902,80 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 .folder-icon {
   flex-shrink: 0;
   color: #c9a85a;
+}
+
+/* ---- Motion: panels slide in from the bottom and back down ---- */
+:root {
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@keyframes slide-up-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes slide-down-out {
+  from { transform: translateY(0); }
+  to { transform: translateY(100%); }
+}
+
+@keyframes drop-in {
+  from { opacity: 0; transform: translateY(-6px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Bottom bar */
+.player.bar-entering {
+  animation: slide-up-in 0.28s var(--ease-out);
+}
+
+.player.bar-leaving {
+  animation: slide-down-out 0.22s var(--ease-in) forwards;
+}
+
+/* Full-screen player */
+.player.expanded.fp-opening {
+  animation: slide-up-in 0.36s var(--ease-out);
+}
+
+.player.expanded.fp-closing {
+  animation: slide-down-out 0.28s var(--ease-in) forwards;
+}
+
+/* Its contents fade in just behind the slide, so it feels less like a wall */
+.player.expanded.fp-opening > :not(.np-backdrop) {
+  animation: fade-in 0.36s ease-out;
+}
+
+/* Device list: a sheet slides up on phones, a drop-down eases in on computers */
+.output-dialog.sheet-in {
+  animation: slide-up-in 0.26s var(--ease-out);
+}
+
+.output-dialog.sheet-in::backdrop,
+.output-dialog.drop-in::backdrop {
+  animation: fade-in 0.2s ease-out;
+}
+
+.output-dialog.drop-in {
+  animation: drop-in 0.16s var(--ease-out);
+  transform-origin: top right;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player.bar-entering,
+  .player.bar-leaving,
+  .player.expanded.fp-opening,
+  .player.expanded.fp-closing,
+  .player.expanded.fp-opening > *,
+  .output-dialog.sheet-in,
+  .output-dialog.drop-in {
+    animation: none;
+  }
 }

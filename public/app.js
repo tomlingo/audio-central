@@ -594,11 +594,9 @@ function showRemoteState() {
 // device's): play/pause icon, position, length and volume.
 function renderControls(s) {
   // The bar is only shown while a song is loaded (playing or paused), or to show a problem.
-  const bar = document.querySelector('footer.player');
-  bar.hidden = !s.track && !s.error;
-  if (bar.hidden) {
-    setFullPlayer(false);
-  } else if (fullPlayer.pending && s.track) {
+  const show = Boolean(s.track || s.error);
+  setBarVisible(show);
+  if (show && fullPlayer.pending && s.track) {
     fullPlayer.pending = false;
     setFullPlayer(true);
   }
@@ -874,6 +872,8 @@ async function openOutputPicker(anchor) {
   renderOutputList();
   outputUi.dialog.showModal();
   placeOutputDialog();
+  playAnimation(outputUi.dialog, outputUi.dialog.classList.contains('sheet') ? 'sheet-in' : 'drop-in')
+    .then(() => outputUi.dialog.classList.remove('sheet-in', 'drop-in'));
   // The host's state is only polled while it's the target; fetch it for the list.
   try {
     remote.hostState = { ...remote.hostState, ...await (await fetch('/api/host/state')).json() };
@@ -939,25 +939,118 @@ function lockPageScroll(lock) {
   }
 }
 
+// ---- Motion ----
+// Panels slide in from the bottom and back down when they go away. With "reduce
+// motion" turned on in the system settings they simply appear and disappear.
+
+function motionAllowed() {
+  return !matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// Adds an animation class and resolves when that animation ends (or straight away
+// when motion is reduced). The fallback timer covers an animation that never runs,
+// e.g. in a hidden tab.
+function playAnimation(el, className, maxMs = 600) {
+  if (!motionAllowed()) return Promise.resolve();
+  return new Promise(resolve => {
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      el.removeEventListener('animationend', onEnd);
+      resolve();
+    };
+    const onEnd = event => { if (event.target === el) finish(); };
+    el.classList.remove(className);
+    void el.offsetWidth;   // restart if it was already running
+    el.classList.add(className);
+    el.addEventListener('animationend', onEnd);
+    setTimeout(finish, maxMs);
+  });
+}
+
+// The bar at the bottom slides up when a song is loaded and down when it ends.
+let barWanted = false;
+function setBarVisible(show) {
+  barWanted = show;
+  const bar = playerBar;
+  if (show) {
+    if (bar.classList.contains('bar-leaving')) bar.classList.remove('bar-leaving');
+    if (bar.hidden) {
+      bar.hidden = false;
+      updatePlayerHeight();
+      playAnimation(bar, 'bar-entering').then(() => bar.classList.remove('bar-entering'));
+    }
+    return;
+  }
+  if (bar.hidden || bar.classList.contains('bar-leaving')) return;
+  if (isFullPlayerOpen()) {
+    // Let the full-screen player slide away first, then hide the bar.
+    setFullPlayer(false).then(() => { if (!barWanted) hideBarNow(); });
+    return;
+  }
+  bar.classList.add('bar-leaving');
+  playAnimation(bar, 'bar-leaving').then(() => {
+    if (!barWanted && bar.classList.contains('bar-leaving')) hideBarNow();
+  });
+}
+
+function hideBarNow() {
+  playerBar.classList.remove('bar-leaving', 'bar-entering');
+  playerBar.hidden = true;
+  updatePlayerHeight();
+}
+
+// Opens or closes the full-screen player. Returns a promise that resolves once it
+// has finished sliding away (or straight away when opening).
+let fullPlayerClosing = null;
 function setFullPlayer(open) {
   open = open && !playerBar.hidden;
-  if (isFullPlayerOpen() === open) return;
-  playerBar.classList.toggle('expanded', open);
-  document.documentElement.classList.toggle('full-player-open', open);
-  lockPageScroll(open);
-  nowPlayingArt.tabIndex = open ? -1 : 0;   // the cover is only a picture in full screen
+  const closing = playerBar.classList.contains('fp-closing');
+  const isOpen = isFullPlayerOpen() && !closing;
+  if (isOpen === open) return fullPlayerClosing ?? Promise.resolve();
+
   if (open) {
-    history.pushState({ fullPlayer: true }, '');
-    fullPlayer.pushed = true;
-    fullPlayer.collapse.focus({ preventScroll: true });
-  } else {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    if (fullPlayer.pushed) {
-      fullPlayer.pushed = false;
-      if (history.state?.fullPlayer) history.back();
+    if (closing) {
+      playerBar.classList.remove('fp-closing');   // changed our mind half way
+    } else {
+      playerBar.classList.add('expanded');
+      document.documentElement.classList.add('full-player-open');
+      lockPageScroll(true);
     }
+    nowPlayingArt.tabIndex = -1;   // the cover is only a picture in full screen
+    if (!fullPlayer.pushed) {
+      history.pushState({ fullPlayer: true }, '');
+      fullPlayer.pushed = true;
+    }
+    fullPlayer.collapse.focus({ preventScroll: true });
+    updatePlayerHeight();
+    playAnimation(playerBar, 'fp-opening').then(() => playerBar.classList.remove('fp-opening'));
+    fullPlayerClosing = null;
+    return Promise.resolve();
   }
-  updatePlayerHeight();
+
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  if (fullPlayer.pushed) {
+    fullPlayer.pushed = false;
+    if (history.state?.fullPlayer) history.back();
+  }
+  playerBar.classList.remove('fp-opening');
+  playerBar.classList.add('fp-closing');
+  fullPlayerClosing = playAnimation(playerBar, 'fp-closing').then(() => {
+    if (!playerBar.classList.contains('fp-closing')) return;   // reopened meanwhile
+    playerBar.classList.remove('fp-closing', 'expanded');
+    document.documentElement.classList.remove('full-player-open');
+    lockPageScroll(false);
+    nowPlayingArt.tabIndex = 0;
+    fullPlayerClosing = null;
+    updatePlayerHeight();
+    // The bar comes back up from the bottom.
+    if (!playerBar.hidden && barWanted) {
+      playAnimation(playerBar, 'bar-entering').then(() => playerBar.classList.remove('bar-entering'));
+    }
+  });
+  return fullPlayerClosing;
 }
 
 // Called when a new song is picked from this page.
@@ -1008,8 +1101,8 @@ document.addEventListener('fullscreenchange', () => {
 });
 fullPlayer.collapse.addEventListener('click', () => setFullPlayer(false));
 // "Playing from …" closes the full-screen player and shows the song in its list.
-fullPlayer.from.addEventListener('click', () => {
-  setFullPlayer(false);
+fullPlayer.from.addEventListener('click', async () => {
+  await setFullPlayer(false);
   requestAnimationFrame(() => requestAnimationFrame(showPlayingSong));
 });
 
