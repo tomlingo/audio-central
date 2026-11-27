@@ -7,12 +7,14 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
+    "setup": "node setup.js",
     "dev": "node --watch server.js",
     "test": "node --test \"test/*.test.js\""
   },
   "license": "UNLICENSED",
   "dependencies": {
     "express": "^5.3.0",
-    "music-metadata": "^13.0.1"
+    "music-metadata": "^13.0.1",
+    "node-forge": "^1.4.4"
   }
 }

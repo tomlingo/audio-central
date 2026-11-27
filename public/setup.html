@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Set up this device · Audio Central</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #121212;
+      --panel: #1c1c1c;
+      --line: #2e2e2e;
+      --text: #eee;
+      --muted: #aaa;
+      --good: #7fd18b;
+      --warn: #f0c36b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+    }
+    main { max-width: 40rem; margin: 0 auto; }
+    h1 { font-size: 1.5rem; margin: 0.5rem 0 0.25rem; }
+    h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
+    p { margin: 0.5rem 0; }
+    .lead, .note { color: var(--muted); }
+    .note { font-size: 0.9rem; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 1rem 1.1rem;
+      margin: 1rem 0;
+    }
+    .status { border-left: 4px solid var(--line); }
+    .status.good { border-left-color: var(--good); }
+    .status.warn { border-left-color: var(--warn); }
+    ol { padding-left: 1.3rem; margin: 0.5rem 0; }
+    li { margin: 0.4rem 0; }
+    .button {
+      display: inline-block;
+      border: none;
+      border-radius: 999px;
+      background: #f2f2f2;
+      color: #111;
+      font: inherit;
+      font-weight: 600;
+      padding: 0.6rem 1.2rem;
+      text-decoration: none;
+      cursor: pointer;
+      margin: 0.25rem 0.5rem 0.25rem 0;
+    }
+    .button.secondary { background: #333; color: var(--text); }
+    details { margin: 1rem 0; }
+    summary { cursor: pointer; color: var(--muted); }
+    code, .mono {
+      font-family: ui-monospace, Consolas, monospace;
+      font-size: 0.85rem;
+      overflow-wrap: anywhere;
+    }
+    b { color: #fff; }
+    a { color: #9cc3ff; }
+  </style>
+</head>
+<body>
+<main>
+  <p><a href="/">‹ Audio Central</a></p>
+  <h1>Set up this device for downloads</h1>
+  <p class="lead">To keep songs on this device for listening offline, Audio Central needs its secure
+    address. That only works once this device trusts Audio Central's home certificate.
+    You do this once per device, at home. Nothing is shared outside your home network.</p>
+
+  <div id="status" class="card status" role="status"><p>Checking…</p></div>
+
+  <div id="steps" hidden>
+    <div class="card">
+      <h2>1. Download the home certificate</h2>
+      <p><a class="button" id="download" href="/setup/audio-central-home-ca.crt">Download certificate</a></p>
+      <p class="note">Its fingerprint (to compare with the one shown on the server, if you like):<br>
+        <span id="fingerprint" class="mono"></span></p>
+    </div>
+
+    <div class="card" id="iphone-steps">
+      <h2>2. Install it on an iPhone or iPad</h2>
+      <ol>
+        <li>Open this page in <b>Safari</b> (other browsers can't install certificates).</li>
+        <li>Tap <b>Download certificate</b>, then <b>Allow</b>, then <b>Close</b>.</li>
+        <li>Open the <b>Settings</b> app and tap <b>Profile Downloaded</b> near the top
+          (or go to General › VPN &amp; Device Management). Tap <b>Install</b>, enter your passcode,
+          and tap <b>Install</b> again.</li>
+        <li>Go to Settings › General › About › <b>Certificate Trust Settings</b> and turn on
+          <b id="ca-name-ios">Audio Central home CA</b>. Tap <b>Continue</b>.</li>
+      </ol>
+    </div>
+
+    <div class="card" id="android-steps">
+      <h2>2. Install it on an Android phone or tablet</h2>
+      <ol>
+        <li>Tap <b>Download certificate</b>. It's saved to your Downloads.</li>
+        <li>Open the <b>Settings</b> app and search for <b>CA certificate</b>
+          (usually Security &amp; privacy › More security settings › Encryption &amp; credentials ›
+          Install a certificate › CA certificate).</li>
+        <li>Tap <b>Install anyway</b>, confirm with your screen lock, and choose
+          <b>audio-central-home-ca.crt</b> from Downloads.</li>
+      </ol>
+      <p class="note">Use Chrome for Audio Central on Android. It trusts certificates installed this way.</p>
+    </div>
+
+    <details id="other-steps">
+      <summary>Steps for other devices</summary>
+      <div id="other-slot"></div>
+    </details>
+
+    <div class="card">
+      <h2>3. Check and switch</h2>
+      <p>Once it's installed, check that this device trusts the secure address, then use that address
+        from now on.</p>
+      <p>
+        <button type="button" class="button secondary" id="check">Check again</button>
+        <a class="button" id="open-secure" href="#">Open the secure address</a>
+      </p>
+      <p class="note">Secure address: <span id="secure-address" class="mono"></span></p>
+    </div>
+  </div>
+</main>
+<script>
+  const statusBox = document.getElementById('status');
+  const steps = document.getElementById('steps');
+  let secureUrl = '';
+
+  function setStatus(kind, html) {
+    statusBox.className = `card status ${kind}`;
+    statusBox.innerHTML = html;
+  }
+
+  // Show this device's steps first; the others go under "Steps for other devices".
+  function arrangeSteps() {
+    const ua = navigator.userAgent;
+    const apple = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const android = /Android/.test(ua);
+    const slot = document.getElementById('other-slot');
+    const iphone = document.getElementById('iphone-steps');
+    const droid = document.getElementById('android-steps');
+    if (apple) slot.append(droid);
+    else if (android) slot.append(iphone);
+    else document.getElementById('other-steps').remove();   // a computer: show both
+  }
+
+  // Can this device open the secure address without a warning?
+  async function trustsSecureAddress() {
+    try {
+      const res = await fetch(`${secureUrl}/setup/check`, { cache: 'no-store' });
+      return res.ok;
+    } catch {
+      return false;   // untrusted certificate, or not reachable
+    }
+  }
+
+  async function check() {
+    if (location.protocol === 'https:') {
+      setStatus('good', '<p><b>All set.</b> This device is using the secure address.</p>'
+        + '<p><a class="button" href="/">Open Audio Central</a></p>');
+      steps.hidden = true;
+      return;
+    }
+    setStatus('', '<p>Checking…</p>');
+    if (await trustsSecureAddress()) {
+      setStatus('good', '<p><b>This device trusts the secure address.</b> Switch to it to keep songs for offline listening.</p>'
+        + `<p><a class="button" href="${secureUrl}/">Open the secure address</a></p>`);
+    } else {
+      setStatus('warn', '<p><b>Not set up yet.</b> Follow the steps below, then check again.</p>');
+    }
+  }
+
+  (async () => {
+    let info;
+    try {
+      info = await (await fetch('/setup/info', { cache: 'no-store' })).json();
+    } catch {
+      setStatus('warn', '<p>Couldn\'t reach Audio Central. Check that it is running and try again.</p>');
+      return;
+    }
+    if (!info.ready) {
+      setStatus('warn', '<p><b>The server isn\'t set up for the secure address yet.</b></p>'
+        + '<p>On the computer running Audio Central, run <code>npm run setup</code>, restart Audio Central, then reload this page.</p>');
+      return;
+    }
+    secureUrl = `https://${info.host}:${info.httpsPort}`;
+    document.getElementById('fingerprint').textContent = info.caFingerprint;
+    if (info.caName) document.getElementById('ca-name-ios').textContent = info.caName;
+    document.getElementById('secure-address').textContent = secureUrl;
+    document.getElementById('open-secure').href = `${secureUrl}/`;
+    arrangeSteps();
+    steps.hidden = false;
+    document.getElementById('check').addEventListener('click', check);
+    // Coming back from the Settings app: check by itself.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    check();
+  })();
+</script>
+</body>
+</html>

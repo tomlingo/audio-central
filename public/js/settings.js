@@ -305,3 +305,8 @@ function reloadLibrary() {
   if (target === 'host') pollHost();
   loadLibrary();
 }
+
+// On the secure address already: say so instead of asking to set it up.
+if (location.protocol === 'https:') {
+  document.getElementById('secure-note').textContent = 'This device is using the secure address, so it can keep songs for offline listening.';
+}

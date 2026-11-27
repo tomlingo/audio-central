@@ -1,4 +1,5 @@
 import express from 'express';
+import https from 'node:https';
 import fs from 'node:fs/promises';
 import { watch as watchFolder } from 'node:fs';
 import os from 'node:os';
@@ -13,6 +14,7 @@ import { Settings, isFromHost, listFolders } from './settings.js';
 import { CdRipper } from './cdrip.js';
 import { Playlists, moveOldPlaylists } from './playlists.js';
 import { sameOriginOnly } from './security.js';
+import { caCertDer, defaultNames, describeCert, ensureCerts, loadCerts } from './certs.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -21,6 +23,10 @@ const CACHE_DIR = process.env.CACHE_DIR || path.join(__dirname, 'cache');
 // Things worth keeping (playlists), apart from the cache, which can be cleared.
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const PLAYLIST_DIR = path.join(DATA_DIR, 'playlists');
+// The secure address (needed for offline downloads on phones). Set up with
+// `npm run setup`; until then only the plain address runs.
+const CERT_DIR = path.join(DATA_DIR, 'certs');
+const HTTPS_PORT = Number(process.env.HTTPS_PORT) || 3443;
 const settings = new Settings(process.env.SETTINGS_FILE || path.join(__dirname, 'settings.json'));
 const FFMPEG = findFfmpeg();
 const FFPLAY = findFfplay(FFMPEG);
@@ -108,6 +114,38 @@ app.post('/api/devices/:id/state', (req, res) => {
 });
 app.post('/api/devices/:id/name', (req, res) => {
   res.json({ ok: deviceHub.rename(req.params.id, req.body?.name) });
+});
+
+// ---- Setting up a phone for the secure address ----
+// The page that walks through installing the home certificate, the certificate
+// itself (public; the private key never leaves this computer), and a check the
+// page uses to see whether the phone trusts the secure address yet.
+app.get('/setup', (req, res) => res.sendFile(path.join(__dirname, 'public', 'setup.html')));
+app.get('/setup/info', (req, res) => {
+  const certs = loadCerts(CERT_DIR);
+  if (!certs) return res.json({ ready: false });
+  const server = describeCert(certs.cert);
+  res.json({
+    ready: true,
+    host: defaultNames().dns[1],   // <computer name>.local
+    httpsPort: HTTPS_PORT,
+    names: server.names,
+    expires: server.expires,
+    caName: describeCert(certs.caCert).name,
+    caFingerprint: describeCert(certs.caCert).fingerprint,
+  });
+});
+app.get('/setup/audio-central-home-ca.crt', (req, res) => {
+  const certs = loadCerts(CERT_DIR);
+  if (!certs) return res.status(404).send('Run "npm run setup" on the server first.');
+  res.set('Content-Type', 'application/x-x509-ca-cert');
+  res.set('Content-Disposition', 'attachment; filename="audio-central-home-ca.crt"');
+  res.send(caCertDer(certs.caCert));
+});
+app.get('/setup/check', (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  res.set('Cache-Control', 'no-store');
+  res.json({ secure: req.secure });
 });
 
 // Web interface
@@ -368,11 +406,41 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
 }
 
 watchMusicFolder();
+
+// The secure address. Its certificate is renewed here when it runs out soon or
+// the computer's names change (phones keep trusting it: the home CA stays the same).
+function refreshCerts() {
+  try {
+    const { renewed, reason } = ensureCerts(CERT_DIR);
+    if (renewed) console.log(`Made a new certificate for the secure address (${reason})`);
+    return renewed;
+  } catch (err) {
+    console.error(`Could not renew the secure address's certificate: ${err.message}`);
+    return false;
+  }
+}
+let httpsServer = null;
+refreshCerts();
+const certs = loadCerts(CERT_DIR);
+if (certs) {
+  httpsServer = https.createServer({ key: certs.key, cert: certs.cert }, app);
+  httpsServer.on('error', err => console.error(`Secure address unavailable: ${err.message}`));
+  httpsServer.listen(HTTPS_PORT);
+  // Check once a day, so a server left running never ends up with an expired certificate.
+  setInterval(() => {
+    if (!refreshCerts()) return;
+    const fresh = loadCerts(CERT_DIR);
+    if (fresh) httpsServer.setSecureContext({ key: fresh.key, cert: fresh.cert });
+  }, 24 * 60 * 60 * 1000).unref();
+}
+
 // Scan in the background at startup, so the first page load is quick too.
 library.get().catch(err => console.error(`Library scan failed: ${err.message}`));
 
 app.listen(PORT, () => {
   console.log(`Audio Central running at http://localhost:${PORT}`);
+  if (httpsServer) console.log(`Secure address: https://${defaultNames().dns[1]}:${HTTPS_PORT}`);
+  else console.log('No secure address yet: run "npm run setup" to allow offline downloads on phones');
   console.log(`Music folder: ${musicDir}`);
   console.log(`Conversion cache: ${CACHE_DIR}`);
   console.log(`Playlists: ${PLAYLIST_DIR}`);

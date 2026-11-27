@@ -19,6 +19,33 @@ set `MUSIC_DIR`). Playlists are kept in `data/playlists/` (back this folder up);
 `cache/` only holds things that can be rebuilt, like converted songs, and is safe
 to clear.
 
+## Secure address (for offline downloads on phones)
+
+Phones can only keep songs for offline listening on a secure (`https://`) address.
+Audio Central makes its own certificate for this, on your home network only: no
+outside service, and nothing is exposed to the internet.
+
+```bash
+npm run setup
+```
+
+This creates a home certificate authority and a certificate for this computer's
+names (its network name, the same name with `.local`, and its home-network
+addresses), in `data/certs/`. Restart Audio Central and it also serves
+`https://<computer-name>.local:3443` (set `HTTPS_PORT` to change the port). Then, on
+each phone, open `http://<computer-name>.local:3000/setup` and follow the steps to
+install the home certificate (iPhone, iPad and Android are covered; once per
+device), and use the secure address from then on.
+
+- Run `npm run setup` again any time: the home certificate authority is kept, so
+  phones never need redoing. Add another name with `npm run setup -- --name music.home`.
+- The server certificate lasts about two years (Apple's limit) and is renewed
+  automatically when the server starts or has been running a day, as is a
+  certificate for a renamed computer.
+- Keep `data/certs/ca.key` private: anyone with it could make certificates your
+  phones trust. Back up `data/certs/` with your playlists; if it's lost, run setup
+  again and reinstall the certificate on each phone.
+
 ## Structure
 
 ```
@@ -32,6 +59,7 @@ art.js           Album covers (folder, embedded, or MusicBrainz)
 cdrip.js         Rips audio CDs to AAC or FLAC
 settings.js      settings.json (music folder, CD options)
 security.js      Refuses changes sent from other websites
+certs.js         Home certificates for the secure address (npm run setup: setup.js)
 test/            Automated tests (npm test)
 public/          Web interface: index.html, style.css, and js/ with the page's
                  code split by feature (core, playback, remote control, device

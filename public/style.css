@@ -897,6 +897,11 @@ main {
   cursor: pointer;
 }
 
+a.section-btn {
+  display: inline-block;
+  text-decoration: none;
+}
+
 .section-btn:hover {
   background: #2a2a2a;
 }
