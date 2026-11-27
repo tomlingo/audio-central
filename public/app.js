@@ -2434,10 +2434,175 @@ document.addEventListener('click', event => {
   if (!summary) return;
   event.preventDefault();   // we open and close it ourselves, with animation
   const details = summary.parentElement;
+  if (isCarouselLayout()) {
+    const container = details.parentElement;
+    if (container._dragged) return;   // the end of a drag, not a click
+    if (!details.classList.contains('is-center')) {
+      focusCarouselOn(details);
+      return;
+    }
+  }
   const isOpen = details.open && !details.classList.contains('closing');
   if (isOpen) setItemOpen(details, false);
   else openOnly(details);
 });
+
+
+// ---- Carousel layout ----
+// Albums (and playlists) in a row across the screen: the middle one large and facing
+// you, the others turned away to the sides. Move with the ‹ › buttons, the arrow keys,
+// a sideways swipe or Shift + mouse wheel, by dragging, or by clicking a side cover.
+
+function carouselContainers() {
+  return [libraryEl, document.getElementById('playlists')];
+}
+
+function carouselCards(container) {
+  return [...container.querySelectorAll(':scope > details.album')];
+}
+
+function focusCarouselOn(details) {
+  const container = details.parentElement;
+  const index = carouselCards(container).indexOf(details);
+  if (index >= 0) setCarouselFocus(container, index);
+}
+
+function setCarouselFocus(container, index) {
+  const count = carouselCards(container).length;
+  container._focus = Math.max(0, Math.min(index, count - 1));
+  layoutCarousel(container);
+}
+
+function moveCarousel(container, steps) {
+  if (container.classList.contains('carousel-up')) return;
+  setCarouselFocus(container, (container._focus ?? 0) + steps);
+}
+
+function layoutAllCarousels() {
+  for (const container of carouselContainers()) layoutCarousel(container);
+}
+
+function layoutCarousel(container) {
+  const cards = carouselCards(container);
+  if (!isCarouselLayout()) {
+    for (const card of cards) {
+      for (const prop of ['--x', '--rot', '--scale', '--depth']) card.style.removeProperty(prop);
+      card.style.zIndex = '';
+      card.classList.remove('is-center', 'is-far');
+    }
+    container._nav?.prev.remove();
+    container._nav?.next.remove();
+    container.removeAttribute('tabindex');
+    return;
+  }
+  if (!cards.length) {   // e.g. no playlists yet: just the message, no buttons
+    container._nav?.prev.remove();
+    container._nav?.next.remove();
+    return;
+  }
+  ensureCarouselControls(container);
+  if (container._focus === undefined) {
+    // Start on what's playing, if it's in this carousel.
+    const playing = cards.findIndex(card => card.classList.contains('now-playing'));
+    container._focus = Math.max(0, playing);
+  }
+  container._focus = Math.max(0, Math.min(container._focus, cards.length - 1));
+  const focus = container._focus;
+  const width = cards[0]?.offsetWidth || 220;
+  cards.forEach((card, i) => {
+    const d = i - focus;
+    const distance = Math.abs(d);
+    const side = Math.sign(d);
+    const x = d === 0 ? 0 : side * (width * 0.7 + (distance - 1) * width * 0.34);
+    card.style.setProperty('--x', `${x}px`);
+    card.style.setProperty('--rot', `${d === 0 ? 0 : -side * 50}deg`);
+    card.style.setProperty('--scale', d === 0 ? '1' : '0.82');
+    card.style.setProperty('--depth', d === 0 ? '0px' : `${-80 - distance * 10}px`);
+    card.style.zIndex = String(100 - distance);
+    card.classList.toggle('is-center', d === 0);
+    card.classList.toggle('is-far', distance > 5);
+  });
+  container._nav.prev.disabled = focus <= 0;
+  container._nav.next.disabled = focus >= cards.length - 1;
+}
+
+function ensureCarouselControls(container) {
+  if (!container._nav) {
+    const make = (cls, label, icon) => {
+      const btn = el('button', `carousel-nav ${cls}`);
+      btn.type = 'button';
+      btn.title = label;
+      btn.setAttribute('aria-label', label);
+      btn.innerHTML = icon;
+      return btn;
+    };
+    const chevron = d => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="${d}"/></svg>`;
+    const prev = make('prev', 'Previous', chevron('M15.2 5.3a1.2 1.2 0 0 1 0 1.7l-5 5 5 5a1.2 1.2 0 1 1-1.7 1.7l-5.85-5.85a1.2 1.2 0 0 1 0-1.7L13.5 5.3a1.2 1.2 0 0 1 1.7 0Z'));
+    const next = make('next', 'Next', chevron('M8.8 18.7a1.2 1.2 0 0 1 0-1.7l5-5-5-5a1.2 1.2 0 1 1 1.7-1.7l5.85 5.85a1.2 1.2 0 0 1 0 1.7L10.5 18.7a1.2 1.2 0 0 1-1.7 0Z'));
+    prev.addEventListener('click', () => moveCarousel(container, -1));
+    next.addEventListener('click', () => moveCarousel(container, 1));
+    container._nav = { prev, next };
+    wireCarouselGestures(container);
+  }
+  // Drawing the albums again replaces the container's contents; put the buttons back.
+  if (!container._nav.prev.isConnected) container.append(container._nav.prev, container._nav.next);
+  container.tabIndex = 0;
+}
+
+function wireCarouselGestures(container) {
+  // Keys: ← → move, Enter opens the middle one.
+  container.addEventListener('keydown', event => {
+    if (!isCarouselLayout() || event.target !== container) return;
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      moveCarousel(container, event.key === 'ArrowRight' ? 1 : -1);
+    } else if (event.key === 'Enter') {
+      const center = container.querySelector(':scope > details.album.is-center');
+      if (center) openOnly(center);
+    }
+  });
+
+  // Sideways scrolling (trackpads) or Shift + mouse wheel.
+  let wheel = 0;
+  let wheelTimer = null;
+  container.addEventListener('wheel', event => {
+    if (!isCarouselLayout()) return;
+    const sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+    if (!sideways && !event.shiftKey) return;   // ordinary scrolling still scrolls the page
+    event.preventDefault();
+    wheel += sideways ? event.deltaX : event.deltaY;
+    if (Math.abs(wheel) >= 60) {
+      moveCarousel(container, Math.sign(wheel));
+      wheel = 0;
+    }
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => { wheel = 0; }, 200);
+  }, { passive: false });
+
+  // Dragging with the mouse or a finger.
+  let start = null;
+  container.addEventListener('pointerdown', event => {
+    if (!isCarouselLayout() || event.button !== 0 || event.target.closest('button')) return;
+    start = { x: event.clientX, focus: container._focus ?? 0 };
+    container._dragged = false;
+  });
+  container.addEventListener('pointermove', event => {
+    if (!start) return;
+    const width = carouselCards(container)[0]?.offsetWidth || 220;
+    const dx = event.clientX - start.x;
+    if (Math.abs(dx) > 12) container._dragged = true;
+    const steps = Math.round(-dx / (width * 0.45));
+    if (container._dragged && start.focus + steps !== container._focus) setCarouselFocus(container, start.focus + steps);
+  });
+  const end = () => {
+    start = null;
+    // Let the click that ends a drag see the flag, then clear it.
+    setTimeout(() => { container._dragged = false; }, 0);
+  };
+  container.addEventListener('pointerup', end);
+  container.addEventListener('pointercancel', end);
+  container.addEventListener('pointerleave', () => { if (start) end(); });
+}
 
 // ---- Layout: list or grid of tiles ----
 // Each device remembers its choice. In the grid, an album or playlist that is opened
@@ -2445,16 +2610,44 @@ document.addEventListener('click', event => {
 
 const layoutButtons = [...document.querySelectorAll('#layout-switch button')];
 
-function setLayout(layout) {
-  const grid = layout === 'grid';
-  document.documentElement.classList.toggle('layout-grid', grid);
-  for (const btn of layoutButtons) btn.setAttribute('aria-pressed', String(btn.dataset.layout === layout));
-  storageSet(localStorage, 'layout', grid ? 'grid' : 'list');
+// The carousel needs a wide screen held sideways (computers, or a phone or tablet
+// turned on its side). Elsewhere a device that chose it shows the grid instead.
+const carouselQuery = matchMedia('(orientation: landscape) and (min-width: 600px)');
+let preferredLayout = ['grid', 'carousel'].includes(storageGet(localStorage, 'layout'))
+  ? storageGet(localStorage, 'layout') : 'list';
+
+function effectiveLayout() {
+  return preferredLayout === 'carousel' && !carouselQuery.matches ? 'grid' : preferredLayout;
+}
+
+function applyLayout() {
+  const layout = effectiveLayout();
+  const html = document.documentElement.classList;
+  const before = html.contains('layout-carousel') ? 'carousel' : html.contains('layout-grid') ? 'grid' : 'list';
+  if (before !== layout) {
+    // Songs go back into their album before the layout changes, then out again.
+    for (const details of document.querySelectorAll('details.album')) {
+      if (details._panel) detachPanel(details);
+    }
+  }
+  html.toggle('layout-grid', layout === 'grid');
+  html.toggle('layout-carousel', layout === 'carousel');
+  for (const btn of layoutButtons) {
+    if (btn.dataset.layout === 'carousel') btn.hidden = !carouselQuery.matches;
+    btn.setAttribute('aria-pressed', String(btn.dataset.layout === layout));
+  }
   syncGridPanels();
 }
 
+function setLayout(layout) {
+  preferredLayout = layout;
+  storageSet(localStorage, 'layout', layout);
+  applyLayout();
+}
+
 for (const btn of layoutButtons) btn.addEventListener('click', () => setLayout(btn.dataset.layout));
-setLayout(storageGet(localStorage, 'layout') === 'grid' ? 'grid' : 'list');
+carouselQuery.addEventListener('change', applyLayout);
+applyLayout();
 
 // An opened tile moves to its own full-width row; keep it in view.
 
@@ -2463,8 +2656,15 @@ setLayout(storageGet(localStorage, 'layout') === 'grid' ? 'grid' : 'list');
 // row, so the tiles below just move down and keep their order. The song rows are
 // moved into the panel and back, so playback and highlighting keep working.
 
+// Layouts where an opened album's songs go in a separate panel: the grid (under the
+// tile's row) and the carousel (under the carousel, which slides up out of the way).
 function isGridLayout() {
-  return document.documentElement.classList.contains('layout-grid');
+  const html = document.documentElement.classList;
+  return html.contains('layout-grid') || html.contains('layout-carousel');
+}
+
+function isCarouselLayout() {
+  return document.documentElement.classList.contains('layout-carousel');
 }
 
 function itemContent(details) {
@@ -2520,6 +2720,11 @@ function gridColumns(container) {
 function placePanel(details) {
   const panel = details._panel;
   if (!panel) return;
+  if (isCarouselLayout()) {
+    panel._columns = null;
+    if (panel.previousElementSibling !== details.parentElement) details.parentElement.after(panel);
+    return;
+  }
   panel._columns = gridColumns(details.parentElement);
   panel.remove();
   const top = details.offsetTop;
@@ -2559,6 +2764,7 @@ async function gridCloseItem(details, animate) {
     return;
   }
   details.classList.add('closing');
+  if (isCarouselLayout()) details.parentElement.classList.remove('carousel-up');
   if (animate) await animatePanelOut(panel);
   if (!details.classList.contains('closing')) return;   // reopened meanwhile
   details.classList.remove('closing');
@@ -2570,8 +2776,14 @@ function gridOpenItem(details, animate) {
   details.classList.remove('closing');
   if (details.open && details._panel) return;
   const current = openItems().find(d => d !== details);
+  const carousel = isCarouselLayout();
   const sameRow = current?._panel && current.parentElement === details.parentElement &&
-    current.offsetTop === details.offsetTop;
+    (carousel || current.offsetTop === details.offsetTop);
+  if (carousel) {
+    // Bring it to the middle, and slide its carousel up to make room for the songs.
+    focusCarouselOn(details);
+    details.parentElement.classList.add('carousel-up');
+  }
 
   if (sameRow) {
     // Another album in the same row: swap what the panel shows, without collapsing.
@@ -2607,6 +2819,11 @@ function syncGridPanels() {
   for (const panel of document.querySelectorAll('.grid-detail')) {
     if (!panel._details?.isConnected || panel._details._panel !== panel) panel.remove();
   }
+  for (const container of carouselContainers()) {
+    const hasOpen = Boolean(container.querySelector(':scope > details.album[open]'));
+    container.classList.toggle('carousel-up', isCarouselLayout() && hasOpen);
+  }
+  layoutAllCarousels();
   if (!grid) return;
   for (const details of openItems()) {
     if (!details._panel) buildPanel(details);
@@ -2621,6 +2838,10 @@ let panelResizeTimer = null;
 window.addEventListener('resize', () => {
   clearTimeout(panelResizeTimer);
   panelResizeTimer = setTimeout(() => {
+    if (isCarouselLayout()) {
+      layoutAllCarousels();
+      return;
+    }
     if (!isGridLayout()) return;
     for (const details of openItems()) {
       const panel = details._panel;
