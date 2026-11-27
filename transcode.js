@@ -23,7 +23,11 @@ export function findFfmpeg() {
   return null;
 }
 
-// Converts songs browsers can't play (Apple Lossless) into FLAC files kept in a
+// AAC settings for the cache: 256 kbps sounds the same as the original to nearly
+// everyone and is about a sixth the size of FLAC.
+const AAC_ARGS = ['-map', '0:a:0', '-c:a', 'aac', '-b:a', '256k'];   // audio only, skip cover art
+
+// Converts songs browsers can't play (Apple Lossless) into AAC files kept in a
 // cache folder. A cached copy is a normal file, so the browser can seek in it.
 //
 // Status of a song: 'needed' (not converted), 'converting', or 'cached'.
@@ -35,9 +39,12 @@ export class Transcoder {
     this.jobs = new Map(); // cache file path -> Promise of that file once converted
 
     fs.mkdirSync(this.cacheDir, { recursive: true });
-    // Clear half-written files left by a server that stopped mid-conversion.
+    // Clear half-written files left by a server that stopped mid-conversion, and
+    // FLAC copies from before the cache switched to AAC.
     for (const name of fs.readdirSync(this.cacheDir)) {
-      if (name.endsWith('.part')) fs.rmSync(path.join(this.cacheDir, name), { force: true });
+      if (name.endsWith('.part') || name.endsWith('.flac')) {
+        fs.rmSync(path.join(this.cacheDir, name), { force: true });
+      }
     }
   }
 
@@ -55,7 +62,7 @@ export class Transcoder {
     const stat = await fsp.stat(source);
     const key = `${path.relative(this.root, source)}|${stat.size}|${stat.mtimeMs}`;
     const hash = crypto.createHash('sha1').update(key).digest('hex');
-    return path.join(this.cacheDir, `${hash}.flac`);
+    return path.join(this.cacheDir, `${hash}.m4a`);
   }
 
   async status(relPath) {
@@ -85,9 +92,9 @@ export class Transcoder {
       const ffmpeg = spawn(this.ffmpegPath, [
         '-hide_banner', '-loglevel', 'error', '-y',
         '-i', source,
-        '-map', '0:a:0',      // audio only, skip embedded cover art
-        '-c:a', 'flac',
-        '-f', 'flac',
+        ...AAC_ARGS,
+        '-movflags', '+faststart',   // index at the front, so playback can start right away
+        '-f', 'mp4',
         partial,
       ]);
       let errors = '';
@@ -105,35 +112,80 @@ export class Transcoder {
     });
   }
 
-  // Deletes cached copies of the given songs. Songs still converting are left alone.
-  async remove(relPaths) {
-    let removed = 0;
-    const failed = [];
-    for (const relPath of relPaths) {
-      const cached = await this.cachePath(relPath).catch(() => null);
-      if (!cached || this.jobs.has(cached) || !fs.existsSync(cached)) continue;
-      try {
-        await fsp.rm(cached);
-        removed++;
-      } catch (err) {
-        failed.push({ path: relPath, error: err.message });
-      }
+  // Converted songs in the cache folder (not the CD ripper's or cover art's files).
+  async cachedFiles() {
+    const names = (await fsp.readdir(this.cacheDir)).filter(n => /^[0-9a-f]{40}\.m4a$/.test(n));
+    const files = [];
+    for (const name of names) {
+      const file = path.join(this.cacheDir, name);
+      const stat = await fsp.stat(file).catch(() => null);
+      if (stat) files.push({ file, size: stat.size });
     }
-    return { removed, failed };
+    return files;
   }
 
-  // Express handler for /stream/*file: converts on first play, then serves the
-  // cached FLAC (with range support, so seeking works).
+  // How many songs are cached and how much space they take.
+  async summary() {
+    const files = await this.cachedFiles();
+    return { songs: files.length, bytes: files.reduce((n, f) => n + f.size, 0) };
+  }
+
+  // Deletes every converted song. Songs converting right now finish normally.
+  async clear() {
+    let removed = 0;
+    let bytes = 0;
+    let failed = 0;
+    for (const { file, size } of await this.cachedFiles()) {
+      try {
+        await fsp.rm(file);
+        removed++;
+        bytes += size;
+      } catch {
+        failed++;
+      }
+    }
+    return { removed, bytes, failed };
+  }
+
+  // Plays a song while it is being converted: ffmpeg encodes to AAC on the fly
+  // and the browser plays it as it arrives. Seeking needs the cached copy.
+  streamLive(source, req, res) {
+    const ffmpeg = spawn(this.ffmpegPath, [
+      '-hide_banner', '-loglevel', 'error',
+      '-i', source,
+      ...AAC_ARGS,
+      '-f', 'adts',   // raw AAC frames, which play while still downloading
+      'pipe:1',
+    ]);
+    ffmpeg.on('error', err => {
+      console.error(`Live conversion failed: ${err.message}`);
+      if (!res.headersSent) res.status(500).send('Conversion failed');
+    });
+    res.set({ 'Content-Type': 'audio/aac', 'Cache-Control': 'no-store' });
+    ffmpeg.stdout.pipe(res);
+    // Stop encoding when the listener skips ahead or closes the page.
+    res.on('close', () => ffmpeg.kill());
+  }
+
+  // Express handler for /stream/*file. A cached song is served as a file (with
+  // range support, so seeking works). Otherwise it's converted into the cache in
+  // the background while a live conversion plays straight away.
   handler() {
     return async (req, res) => {
       const relPath = [].concat(req.params.file).join('/');
       try {
-        const cached = await this.ensure(relPath);
-        res.sendFile(cached, { headers: { 'Content-Type': 'audio/flac' } });
+        const cached = await this.cachePath(relPath);
+        if (!cached) return res.sendStatus(404);
+        if (fs.existsSync(cached)) {
+          return res.sendFile(cached, { headers: { 'Content-Type': 'audio/mp4' } });
+        }
+        if (!this.ffmpegPath) return res.status(500).send('ffmpeg is not installed');
+        this.ensure(relPath).catch(err => console.error(`Conversion failed for ${relPath}: ${err.message}`));
+        this.streamLive(this.sourcePath(relPath), req, res);
       } catch (err) {
         if (err.code === 'ENOENT' || err.status === 404) return res.sendStatus(404);
         console.error(`Conversion failed for ${relPath}: ${err.message}`);
-        res.status(500).send('Conversion failed');
+        if (!res.headersSent) res.status(500).send('Conversion failed');
       }
     };
   }

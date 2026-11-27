@@ -71,7 +71,7 @@ app.use('/music', (req, res, next) => {
   musicStatic(req, res, next);
 });
 
-// Songs in formats browsers can't play: converted to FLAC once, then served from the cache
+// Songs in formats browsers can't play: converted to AAC once, then served from the cache
 app.get('/stream/*file', transcoder.handler());
 
 async function cacheStatuses(paths) {
@@ -128,11 +128,24 @@ app.post('/api/cache/status', async (req, res) => {
   res.json({ statuses: await cacheStatuses(paths) });
 });
 
-// Delete cached copies of the given songs
-app.post('/api/cache/remove', async (req, res) => {
-  const paths = Array.isArray(req.body?.paths) ? req.body.paths : [];
-  const result = await transcoder.remove(paths);
-  res.json({ ...result, statuses: await cacheStatuses(paths) });
+// How much the conversion cache holds: { songs, bytes }
+app.get('/api/cache', async (req, res) => {
+  try {
+    res.json(await transcoder.summary());
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Delete every converted song. Open pages refresh their status badges.
+app.post('/api/cache/clear', async (req, res) => {
+  try {
+    const result = await transcoder.clear();
+    deviceHub.broadcast('library-updated', {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // ---- Settings ----

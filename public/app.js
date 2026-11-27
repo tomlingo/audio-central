@@ -82,11 +82,10 @@ function coverImageForPlayer() {
   return wrap;
 }
 
-// Conversion cache: status per song path, the badge showing it, and per-album remove buttons.
+// Conversion cache: status per song path and the badge showing it.
 const cache = {
   status: new Map(),   // path -> 'needed' | 'converting' | 'cached'
   badges: new Map(),   // path -> badge element
-  albums: [],          // { tracks, button }
   pollTimer: null,
 };
 
@@ -124,26 +123,33 @@ async function postJson(url, body = {}) {
 // ---- Conversion cache status ----
 
 function setStatus(path, status) {
+  const was = cache.status.get(path);
   cache.status.set(path, status);
+  if (was === 'converting' && status === 'cached') switchToCachedCopy(path);
   const badge = cache.badges.get(path);
   if (badge) {
     badge.className = `cache-badge ${status}`;
     badge.textContent = STATUS_LABELS[status];
     badge.title = {
-      needed: 'Apple Lossless: converted to FLAC the first time you play it in the browser',
-      converting: 'Converting to FLAC…',
+      needed: 'Apple Lossless: converted to AAC 256 kbps the first time you play it in the browser',
+      converting: 'Converting to AAC… (it plays meanwhile, but seeking waits until it is done)',
       cached: 'Converted copy is cached',
     }[status];
   }
-  updateRemoveButtons();
 }
 
-function updateRemoveButtons() {
-  for (const album of cache.albums) {
-    const cachedCount = album.tracks.filter(t => cache.status.get(t.path) === 'cached').length;
-    album.button.hidden = cachedCount === 0;
-    album.button.textContent = `Remove from cache (${cachedCount})`;
-  }
+// A song that started while converting plays from a live stream that can't seek.
+// Once its cached copy is ready, carry on from the same spot using that instead.
+function switchToCachedCopy(path) {
+  const track = player.tracks[player.index];
+  if (!track || track.path !== path || !audio.getAttribute('src')) return;
+  const position = audio.currentTime;
+  const wasPlaying = !audio.paused;
+  // The player doesn't preload, so the new copy loads when play() is called (now,
+  // or when a paused listener presses play) and then jumps to the old spot.
+  audio.addEventListener('loadedmetadata', () => { audio.currentTime = position; }, { once: true });
+  audio.src = track.url;
+  if (wasPlaying) tryPlay();
 }
 
 // While anything is converting, check on it every second.
@@ -163,22 +169,6 @@ function pollWhileConverting() {
       // Try again next tick.
     }
   }, 1000);
-}
-
-async function removeAlbumFromCache(album) {
-  const paths = album.tracks.filter(t => cache.status.get(t.path) === 'cached').map(t => t.path);
-  album.button.disabled = true;
-  try {
-    const result = await postJson('/api/cache/remove', { paths });
-    for (const [p, s] of Object.entries(result.statuses)) setStatus(p, s);
-    if (result.failed.length) {
-      alert(`Couldn't remove ${result.failed.length} cached song(s). If one is playing, stop it and try again.`);
-    }
-  } catch (err) {
-    alert(`Couldn't remove from cache: ${err.message}`);
-  } finally {
-    album.button.disabled = false;
-  }
 }
 
 // ---- Play buttons (shared by every target) ----
@@ -304,7 +294,6 @@ audio.addEventListener('playing', () => {
   const track = player.tracks[player.index];
   if (!track) return;
   if (target === 'client') nowPlayingEl.textContent = `${track.title} — ${track.artist}`;
-  if (track.transcode) setStatus(track.path, 'cached');
   reportState();
 });
 audio.addEventListener('ended', clientNext);
@@ -399,6 +388,19 @@ async function remoteCall(action, args = {}) {
     showRemoteState();
   } catch (err) {
     nowPlayingEl.textContent = `${targetName()}: ${err.message}`;
+  }
+}
+
+// Start an album from its first song on whatever "Play on" is set to.
+// Unlike a song's ▶ button, this always starts over rather than pausing.
+function playAll(tracks, rows) {
+  if (target === 'client') {
+    clientPlayTrack(tracks, rows, 0);
+  } else if (target === 'host') {
+    const queue = tracks.map(t => ({ path: t.path, title: t.title, artist: t.artist, duration: t.duration }));
+    remoteCall('play', { queue, index: 0 });
+  } else {
+    remoteCall('play', { path: tracks[0].path });
   }
 }
 
@@ -766,6 +768,7 @@ async function openSettings() {
   settingsUi.browser.hidden = true;
   settingsUi.nameInput.value = me.name;
   showCdSettings(cdUi.state);
+  showCacheSummary();
   settingsUi.dialog.showModal();
   try {
     const s = await (await fetch('/api/settings')).json();
@@ -809,6 +812,66 @@ async function showFolder(folderPath) {
     settingsMessage(err.message, true);
   }
 }
+
+// ---- Converted songs (the AAC cache on the host) ----
+
+const cacheUi = {
+  summary: document.getElementById('cache-summary'),
+  clear: document.getElementById('cache-clear'),
+  confirm: document.getElementById('confirm-clear'),
+  confirmText: document.getElementById('confirm-clear-text'),
+  info: null,
+};
+
+function formatBytes(bytes) {
+  if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
+  if (bytes >= 1e6) return `${Math.round(bytes / 1e6)} MB`;
+  return `${Math.round(bytes / 1e3)} KB`;
+}
+
+function songCount(n) {
+  return `${n} ${n === 1 ? 'song' : 'songs'}`;
+}
+
+async function showCacheSummary() {
+  cacheUi.clear.disabled = true;
+  try {
+    const res = await fetch('/api/cache');
+    const info = await res.json();
+    if (!res.ok) throw new Error(info.error || res.statusText);
+    cacheUi.info = info;
+    cacheUi.summary.textContent = info.songs
+      ? `${songCount(info.songs)} · ${formatBytes(info.bytes)}`
+      : 'Nothing cached';
+    cacheUi.clear.disabled = info.songs === 0;
+  } catch (err) {
+    cacheUi.summary.textContent = `Couldn't check: ${err.message}`;
+  }
+}
+
+cacheUi.clear.addEventListener('click', () => {
+  const { songs, bytes } = cacheUi.info;
+  cacheUi.confirmText.textContent =
+    `This deletes ${songCount(songs)} (${formatBytes(bytes)}) converted to AAC. ` +
+    'Your original files are not touched. Songs are converted again the next time they play in a browser.';
+  cacheUi.confirm.returnValue = '';
+  cacheUi.confirm.showModal();
+});
+
+cacheUi.confirm.addEventListener('close', async () => {
+  if (cacheUi.confirm.returnValue !== 'clear') return;
+  cacheUi.clear.disabled = true;
+  cacheUi.summary.textContent = 'Clearing…';
+  try {
+    const result = await postJson('/api/cache/clear');
+    settingsMessage(result.failed
+      ? `Cleared ${songCount(result.removed)}. ${songCount(result.failed)} couldn't be deleted; try again later.`
+      : `Cleared ${songCount(result.removed)} (${formatBytes(result.bytes)}).`, Boolean(result.failed));
+  } catch (err) {
+    settingsMessage(`Couldn't clear converted songs: ${err.message}`, true);
+  }
+  showCacheSummary();
+});
 
 document.getElementById('open-settings').addEventListener('click', openSettings);
 settingsUi.cancel.addEventListener('click', () => settingsUi.dialog.close());
@@ -885,7 +948,6 @@ function readCdSettings() {
 async function refreshLibrary() {
   const playingPath = player.tracks[player.index]?.path;
   cache.badges.clear();
-  cache.albums.length = 0;
   songsByPath.clear();
   await loadLibrary();
   const entry = playingPath && songsByPath.get(playingPath);
@@ -902,7 +964,6 @@ function reloadLibrary() {
   clientStop();
   cache.status.clear();
   cache.badges.clear();
-  cache.albums.length = 0;
   songsByPath.clear();
   summaryEl.className = '';
   summaryEl.textContent = 'Loading library…';
@@ -965,23 +1026,28 @@ function renderAlbum(album) {
   heading.append(metaRow);
   summary.append(heading);
 
+  const rows = [];
+  const actions = el('div', 'album-actions');
+  const playAllBtn = el('button', 'play-all-btn', '▶ Play all');
+  playAllBtn.type = 'button';
+  playAllBtn.setAttribute('aria-label', `Play all of ${album.album}`);
+  playAllBtn.addEventListener('click', event => {
+    event.preventDefault();   // don't open/close the album
+    event.stopPropagation();
+    playAll(album.tracks, rows);
+  });
+  actions.append(playAllBtn);
+
   if (album.tracks.some(t => t.transcode)) {
-    const removeBtn = el('button', 'remove-cache-btn');
-    removeBtn.type = 'button';
-    removeBtn.hidden = true;
-    const entry = { tracks: album.tracks, button: removeBtn };
-    removeBtn.addEventListener('click', event => {
-      event.preventDefault();   // don't open/close the album
-      event.stopPropagation();
-      removeAlbumFromCache(entry);
-    });
-    cache.albums.push(entry);
-    summary.append(removeBtn);
+    const note = el('div', 'transcode-note', 'Streams as AAC');
+    note.title = 'Browsers can’t play Apple Lossless, so these songs are converted to AAC 256 kbps ' +
+      'the first time they play in a browser. Playing on the host uses the original files.';
+    heading.append(note);   // sits under the format label
   }
+  summary.append(actions);
   details.append(summary);
 
   const discs = new Set(album.tracks.map(t => t.disc ?? 1));
-  const rows = [];
   let currentDisc = null;
   let list = null;
 
