@@ -24,8 +24,16 @@ const FFPLAY = findFfplay(FFMPEG);
 // The music folder: chosen on the settings page, else MUSIC_DIR, else C:\Music.
 let musicDir = path.resolve(settings.get('musicDir') || process.env.MUSIC_DIR || 'C:/Music');
 
-const transcoder = new Transcoder({ musicDir, cacheDir: CACHE_DIR, ffmpegPath: FFMPEG });
-const hostPlayer = new HostPlayer({ musicDir, ffplayPath: FFPLAY, name: os.hostname() });
+// Both tell open pages about changes as they happen (see the 'host-state' and
+// 'cache-status' events), so pages don't need to keep asking.
+const transcoder = new Transcoder({
+  musicDir, cacheDir: CACHE_DIR, ffmpegPath: FFMPEG,
+  onStatus: (songPath, status) => deviceHub.broadcast('cache-status', { path: songPath, status }),
+});
+const hostPlayer = new HostPlayer({
+  musicDir, ffplayPath: FFPLAY, name: os.hostname(),
+  onChange: state => deviceHub.broadcast('host-state', state),
+});
 const coverArt = new CoverArt({ musicDir, cacheDir: CACHE_DIR });
 const deviceHub = new DeviceHub();
 const playlists = new Playlists(path.join(CACHE_DIR, 'playlist'));

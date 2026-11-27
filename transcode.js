@@ -32,7 +32,10 @@ const AAC_ARGS = ['-map', '0:a:0', '-c:a', 'aac', '-b:a', '256k'];   // audio on
 //
 // Status of a song: 'needed' (not converted), 'converting', or 'cached'.
 export class Transcoder {
-  constructor({ musicDir, cacheDir, ffmpegPath }) {
+  // onStatus(path, status) is called when a song starts converting and when it's
+  // done ('cached') or failed ('needed'); path is relative to the music folder.
+  constructor({ musicDir, cacheDir, ffmpegPath, onStatus = () => {} }) {
+    this.onStatus = onStatus;
     this.root = path.resolve(musicDir);
     this.cacheDir = path.resolve(cacheDir);
     this.ffmpegPath = ffmpegPath;
@@ -78,9 +81,13 @@ export class Transcoder {
     if (!cached) throw Object.assign(new Error('Not found'), { status: 404 });
     if (fs.existsSync(cached)) return cached;
     if (!this.jobs.has(cached)) {
-      const job = this.convert(this.sourcePath(relPath), cached)
+      const source = this.sourcePath(relPath);
+      const songPath = path.relative(this.root, source);
+      const job = this.convert(source, cached)
         .finally(() => this.jobs.delete(cached));
       this.jobs.set(cached, job);
+      this.onStatus(songPath, 'converting');
+      job.then(() => this.onStatus(songPath, 'cached'), () => this.onStatus(songPath, 'needed'));
     }
     return this.jobs.get(cached);
   }

@@ -17,7 +17,11 @@ export function findFfplay(ffmpegPath) {
 // changes stop it and start it again at the right position. The queue lives on the
 // server, so an album keeps playing through even if the browser is closed.
 export class HostPlayer {
-  constructor({ musicDir, ffplayPath, name = '' }) {
+  // onChange(state) is called whenever playback changes (several changes at once
+  // are reported once), so pages can be told instead of asking every second.
+  constructor({ musicDir, ffplayPath, name = '', onChange = () => {} }) {
+    this.onChange = onChange;
+    this.changePending = false;
     this.name = name;       // the computer's name, shown in the device picker
     this.root = path.resolve(musicDir);
     this.ffplayPath = ffplayPath;
@@ -85,11 +89,21 @@ export class HostPlayer {
     this.start(0);
   }
 
+  changed() {
+    if (this.changePending) return;
+    this.changePending = true;
+    queueMicrotask(() => {
+      this.changePending = false;
+      this.onChange(this.state());
+    });
+  }
+
   pause() {
     if (!this.proc) return;
     this.offset = this.position();
     this.kill();
     this.paused = true;
+    this.changed();
   }
 
   resume() {
@@ -101,12 +115,16 @@ export class HostPlayer {
     const max = this.current.duration ?? Infinity;
     const pos = Math.max(0, Math.min(Number(seconds) || 0, max));
     if (this.proc) this.start(pos);
-    else this.offset = pos;
+    else {
+      this.offset = pos;
+      this.changed();
+    }
   }
 
   setVolume(volume) {
     this.volume = Math.max(0, Math.min(100, Math.round(Number(volume))));
     if (this.proc) this.start(this.position());
+    else this.changed();
   }
 
   next() {
@@ -132,6 +150,7 @@ export class HostPlayer {
     this.index = -1;
     this.offset = 0;
     this.paused = false;
+    this.changed();
   }
 
   kill() {
@@ -165,6 +184,7 @@ export class HostPlayer {
     proc.on('error', err => {
       this.error = `Could not start ffplay: ${err.message}`;
       if (this.proc === proc) this.proc = null;
+      this.changed();
     });
     proc.on('exit', code => {
       if (proc.stoppedOnPurpose || this.proc !== proc) return;
@@ -173,10 +193,12 @@ export class HostPlayer {
         this.next();         // song finished: on to the next one in the album
       } else {
         this.error = `Couldn't play "${track.title}" on the host`;
+        this.changed();
       }
     });
 
     this.proc = proc;
     this.startedAt = Date.now();
+    this.changed();
   }
 }

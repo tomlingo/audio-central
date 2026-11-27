@@ -23,7 +23,7 @@ const remote = {
   next: document.getElementById('skip-next'),
   hostState: null,     // last state from the host player
   hostAvailable: true,
-  pollTimer: null,
+  clockTimer: null,   // moves the host's clock along between its updates
   seeking: false,      // user is dragging the position slider
 };
 
@@ -110,7 +110,6 @@ function coverImageForPlayer() {
 const cache = {
   status: new Map(),   // path -> 'needed' | 'converting' | 'cached'
   badges: new Map(),   // path -> badge element
-  pollTimer: null,
 };
 
 const STATUS_LABELS = {
@@ -177,29 +176,25 @@ function switchToCachedCopy(path) {
 }
 
 // While anything is converting, check on it every second.
-function pollWhileConverting() {
-  if (cache.pollTimer) return;
-  cache.pollTimer = setInterval(async () => {
-    const converting = [...cache.status].filter(([, s]) => s === 'converting').map(([p]) => p);
-    if (!converting.length) {
-      clearInterval(cache.pollTimer);
-      cache.pollTimer = null;
-      return;
-    }
-    try {
-      const { statuses } = await postJson('/api/cache/status', { paths: converting });
-      for (const [p, s] of Object.entries(statuses)) setStatus(p, s);
-    } catch {
-      // Try again next tick.
-    }
-  }, 1000);
+// The server says when a conversion starts and ends ('cache-status' events). After
+// the connection to it drops and comes back, check anything still shown as
+// converting, in case it finished meanwhile.
+async function checkConverting() {
+  const converting = [...cache.status].filter(([, s]) => s === 'converting').map(([p]) => p);
+  if (!converting.length) return;
+  try {
+    const { statuses } = await postJson('/api/cache/status', { paths: converting });
+    for (const [p, s] of Object.entries(statuses)) setStatus(p, s);
+  } catch {
+    // The next event or reconnect will catch up.
+  }
 }
 
 // ---- Play buttons (shared by every target) ----
 
 // Playback state of the current target when it isn't this page.
 function targetState() {
-  if (target === 'host') return remote.hostState;
+  if (target === 'host') return hostStateNow();
   if (isDeviceTarget(target)) return deviceStates.get(deviceIdOf(target)) || null;
   return null;
 }
@@ -293,7 +288,6 @@ function clientPlayTrack(tracks, rows, index, playlistId = null) {
 
   if (track.transcode && cache.status.get(track.path) !== 'cached') {
     setStatus(track.path, 'converting');
-    pollWhileConverting();
     if (target === 'client') nowPlayingEl.textContent = `Converting ${track.title}…`;
   } else if (target === 'client') {
     nowPlayingEl.textContent = `${track.title} — ${track.artist}`;
@@ -540,7 +534,7 @@ function runCommand(cmd) {
 async function remoteCall(action, args = {}) {
   try {
     if (target === 'host') {
-      remote.hostState = await postJson(`/api/host/${action}`, args);
+      setHostState(await postJson(`/api/host/${action}`, args));
     } else if (isDeviceTarget(target)) {
       await postJson(`/api/devices/${deviceIdOf(target)}/command`, { action, ...args, from: { id: me.id, name: me.name } });
     }
@@ -663,24 +657,44 @@ for (const name of ['play', 'pause', 'playing', 'timeupdate', 'durationchange', 
   audio.addEventListener(name, renderLocalControls);
 }
 
+// The host's playback state arrives as 'host-state' events whenever it changes.
+// Between events the position is worked out here, so the clock and slider move
+// smoothly without asking the server.
+function setHostState(state) {
+  remote.hostState = state;
+  remote.hostStateAt = performance.now();
+}
+
+// The host's state with the position brought up to now.
+function hostStateNow() {
+  const s = remote.hostState;
+  if (!s?.playing || !s.track) return s;
+  const position = s.position + (performance.now() - remote.hostStateAt) / 1000;
+  return { ...s, position: s.track.duration ? Math.min(position, s.track.duration) : position };
+}
+
+// Fetch it once (when choosing the host, or after the connection comes back).
 async function pollHost() {
   try {
-    remote.hostState = await (await fetch('/api/host/state')).json();
-    showRemoteState();
+    setHostState(await (await fetch('/api/host/state')).json());
+    if (target === 'host') showRemoteState();
   } catch {
-    // Server unreachable; try again next tick.
+    // Server unreachable; events will catch up when it's back.
   }
 }
 
-function startHostPolling() {
-  if (remote.pollTimer) return;
+// While the host is the target and playing, move the clock along locally.
+function startHostClock() {
+  if (remote.clockTimer) return;
   pollHost();
-  remote.pollTimer = setInterval(pollHost, 1000);
+  remote.clockTimer = setInterval(() => {
+    if (target === 'host' && remote.hostState?.playing) renderControls(hostStateNow());
+  }, 500);
 }
 
-function stopHostPolling() {
-  clearInterval(remote.pollTimer);
-  remote.pollTimer = null;
+function stopHostClock() {
+  clearInterval(remote.clockTimer);
+  remote.clockTimer = null;
 }
 
 remote.toggle.addEventListener('click', () => {
@@ -885,7 +899,7 @@ async function openOutputPicker(anchor) {
     .then(() => outputUi.dialog.classList.remove('sheet-in', 'drop-in'));
   // The host's state is only polled while it's the target; fetch it for the list.
   try {
-    remote.hostState = { ...remote.hostState, ...await (await fetch('/api/host/state')).json() };
+    setHostState({ ...remote.hostState, ...await (await fetch('/api/host/state')).json() });
     if (outputUi.dialog.open) {
       renderOutputList();
       placeOutputDialog();
@@ -1154,7 +1168,7 @@ function setTarget(newTarget, { stopOther = true } = {}) {
     storageSet(localStorage, 'playTarget', target);
   }
 
-  if (target === 'host') startHostPolling(); else stopHostPolling();
+  if (target === 'host') startHostClock(); else stopHostClock();
 
   if (changed && stopOther) {
     if (old === 'client' && player.tracks.length) clientStop();
@@ -1187,7 +1201,21 @@ function connectEvents() {
   const url = `/api/events?id=${encodeURIComponent(me.id)}&name=${encodeURIComponent(me.name)}&kind=${me.kind}`;
   const events = new EventSource(url);
 
-  events.addEventListener('hello', () => reportState());
+  // (Re)connected: catch up on anything missed while the connection was down.
+  events.addEventListener('hello', () => {
+    reportState();
+    pollHost();
+    checkConverting();
+  });
+  events.addEventListener('host-state', e => {
+    setHostState(JSON.parse(e.data));
+    if (target === 'host') showRemoteState();
+    if (outputUi.dialog.open) renderOutputList();
+  });
+  events.addEventListener('cache-status', e => {
+    const { path, status } = JSON.parse(e.data);
+    if (cache.status.has(path)) setStatus(path, status);
+  });
 
   events.addEventListener('devices', e => {
     devices.clear();
@@ -1889,7 +1917,6 @@ async function loadLibrary() {
     for (const track of data.albums.flatMap(a => a.tracks)) {
       if (track.transcode) setStatus(track.path, track.cacheStatus || 'needed');
     }
-    pollWhileConverting();
     if (playlistState.loaded) renderPlaylists();
     syncGridPanels();
     updateButtons();
@@ -2987,7 +3014,7 @@ window.addEventListener('resize', () => {
 // load the library and join the other devices.
 async function init() {
   try {
-    remote.hostState = await (await fetch('/api/host/state')).json();
+    setHostState(await (await fetch('/api/host/state')).json());
     remote.hostAvailable = Boolean(remote.hostState.available);
   } catch {
     // Server unreachable; the library load will report it.
