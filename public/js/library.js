@@ -42,16 +42,21 @@ function showPlayingSong() {
     row.addEventListener('animationend', () => row.classList.remove('flash'), { once: true });
   }
 }
-nowPlayingArt.addEventListener('click', jumpToPlayingSong);
+nowPlayingArt.addEventListener('click', openFullPlayerFromBar);
 
-// The cover and title on the bottom bar open the full-screen player, which has
-// "Playing from … ›" to get back to the song. In the full-screen player they are
-// just for looking at.
-function jumpToPlayingSong() {
+// The cover on the bottom bar opens the full-screen player. (In the full-screen
+// player the cover is just for looking at.)
+function openFullPlayerFromBar() {
   if (!isFullPlayerOpen()) setFullPlayer(true);
 }
 
-// The song title does the same, while a song is loaded.
+// The song title on the bottom bar shows the song in its album or playlist,
+// like "Playing from … ›" in the full-screen player.
+function jumpToPlayingSong() {
+  if (!isFullPlayerOpen()) showPlayingSong();
+}
+
+// Clicking the title, or Enter / Space on it, while there's a song to show.
 nowPlayingEl.addEventListener('click', () => {
   if (nowPlayingEl.classList.contains('jump')) jumpToPlayingSong();
 });
@@ -65,11 +70,10 @@ nowPlayingEl.addEventListener('keydown', event => {
 
 // Make the title act as a button only when there is a song to jump to.
 function updateTitleJump() {
-  const track = target === 'client' ? player.tracks[player.index] : targetState()?.track;
-  const canJump = Boolean(track);
-  const label = 'Open the full-screen player';
-  nowPlayingArt.title = label;
-  nowPlayingArt.setAttribute('aria-label', label);
+  const canJump = Boolean(activeRow().source);
+  const label = 'Show the playing song';
+  nowPlayingArt.title = 'Open the full-screen player';
+  nowPlayingArt.setAttribute('aria-label', 'Open the full-screen player');
   nowPlayingEl.classList.toggle('jump', canJump);
   if (canJump) {
     nowPlayingEl.setAttribute('role', 'button');
