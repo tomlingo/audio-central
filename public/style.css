@@ -2773,3 +2773,57 @@ html:not(.mobile-ui) .player.expanded.idle .player-cover {
     transition-delay: 0s;
   }
 }
+
+/* ---- Downloads ---- */
+.download-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.download-control [hidden] {
+  display: none;
+}
+
+/* A small arrow (or tick, once downloaded) before "Download" */
+.download-btn::before {
+  content: "";
+  display: inline-block;
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 0.35em;
+  vertical-align: -0.1em;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a1.5 1.5 0 0 1 1.5 1.5v9.4l3-3a1.5 1.5 0 1 1 2.1 2.1l-5.5 5.5a1.5 1.5 0 0 1-2.1 0L5.4 13a1.5 1.5 0 1 1 2.1-2.1l3 3V4.5A1.5 1.5 0 0 1 12 3Zm-7 17h14a1.5 1.5 0 0 1 0 3H5a1.5 1.5 0 0 1 0-3Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a1.5 1.5 0 0 1 1.5 1.5v9.4l3-3a1.5 1.5 0 1 1 2.1 2.1l-5.5 5.5a1.5 1.5 0 0 1-2.1 0L5.4 13a1.5 1.5 0 1 1 2.1-2.1l3 3V4.5A1.5 1.5 0 0 1 12 3Zm-7 17h14a1.5 1.5 0 0 1 0 3H5a1.5 1.5 0 0 1 0-3Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.download-btn.done::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20.1 5.9a1.5 1.5 0 0 1 0 2.1l-10 10a1.5 1.5 0 0 1-2.1 0l-4.5-4.5a1.5 1.5 0 1 1 2.1-2.1L9 14.8l9-8.9a1.5 1.5 0 0 1 2.1 0Z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20.1 5.9a1.5 1.5 0 0 1 0 2.1l-10 10a1.5 1.5 0 0 1-2.1 0l-4.5-4.5a1.5 1.5 0 1 1 2.1-2.1L9 14.8l9-8.9a1.5 1.5 0 0 1 2.1 0Z'/%3E%3C/svg%3E");
+}
+
+.download-btn.done,
+.download-btn.done:disabled {
+  color: #8fcf98;
+  border-color: rgb(143 207 152 / 0.4);
+  opacity: 1;
+  cursor: default;
+}
+
+.download-btn:disabled:not(.done) {
+  cursor: progress;
+}
+
+/* Downloaded songs: a small arrow before the song's length */
+.tracks li.downloaded .track-time::before {
+  content: "";
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-right: 0.4em;
+  vertical-align: -0.05em;
+  background: #8fcf98;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a1.5 1.5 0 0 1 1.5 1.5v9.4l3-3a1.5 1.5 0 1 1 2.1 2.1l-5.5 5.5a1.5 1.5 0 0 1-2.1 0L5.4 13a1.5 1.5 0 1 1 2.1-2.1l3 3V4.5A1.5 1.5 0 0 1 12 3Zm-7 17h14a1.5 1.5 0 0 1 0 3H5a1.5 1.5 0 0 1 0-3Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a1.5 1.5 0 0 1 1.5 1.5v9.4l3-3a1.5 1.5 0 1 1 2.1 2.1l-5.5 5.5a1.5 1.5 0 0 1-2.1 0L5.4 13a1.5 1.5 0 1 1 2.1-2.1l3 3V4.5A1.5 1.5 0 0 1 12 3Zm-7 17h14a1.5 1.5 0 0 1 0 3H5a1.5 1.5 0 0 1 0-3Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}

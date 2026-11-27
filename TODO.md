@@ -5,36 +5,26 @@
 Download songs, albums and playlists to a phone and play them with no connection
 to the server (for example away from home).
 
-**First decide: a secure (HTTPS) address for the phones.** Offline storage, service
-workers and installing to the home screen only work over HTTPS (or on the host at
-`localhost`). Phones currently use plain `http://192.168…:3000`, where browsers turn
-these off. Options:
+**Done:** the secure home address (`npm run setup`, the /setup page for phones and
+computers); installable app (manifest, icons, service worker); Download / Remove
+download for albums and playlists, with progress and a mark on downloaded songs;
+downloaded songs (Apple Lossless as AAC) play and seek offline; the app, library and
+playlists open offline.
 
-- **Tailscale** (recommended): free app on the host and phones; Audio Central gets a
-  trusted address like `https://<host>.<tailnet>.ts.net`, and works away from home too.
-- **Own certificate on the home network:** a local certificate on the host, with its
-  root installed once on each phone (iPhone: install profile + turn on full trust).
+**Still to do**
 
-**Plan**
-
-1. Make Audio Central installable: web app manifest, app icons (including an
-   iPhone home-screen icon), service worker.
-2. Service worker: app files and the library/playlist lists network-first with an
-   offline fallback; downloaded songs served from storage, with Range support so
-   seeking works (Safari needs it).
-3. Downloads stored in the browser's Cache Storage under each song's play URL.
-   Apple Lossless songs download as their AAC copy (server converts first if needed).
-   Ask the browser to keep the storage (`navigator.storage.persist()`).
-4. UI: "Download" for albums and playlists, progress, a downloaded mark on songs,
-   "Remove download". Settings: space used and "Remove all downloads".
-5. Offline mode: an "Offline" badge, songs that aren't downloaded greyed out,
-   device picker limited to this device.
-
-Start with stage 1: download one album and play it offline.
+1. Settings: space used by downloads, and "Remove all downloads".
+2. Offline mode: an "Offline" badge, songs that aren't downloaded greyed out (and
+   skipped when playing through), device picker limited to this device, and no
+   reconnecting noise while away.
+3. Remove a removed album's cover from storage too; keep playlist downloads when an
+   album's download is removed (songs are shared between them today).
+4. Optional: a "Downloaded" filter to show only what's on this device.
 
 **Limits to expect (mostly iPhone):** downloads stop if the app is closed; storage
-is generous but can be cleared if the phone runs very low on space; no CarPlay or
-Android Auto without a native app.
+is generous but can be cleared if the phone runs very low on space; an iPhone's
+home-screen app has its own storage, separate from Safari; no CarPlay or Android
+Auto without a native app.
 
 ## Play on several devices at once (groups)
 

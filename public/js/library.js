@@ -159,7 +159,10 @@ function renderAlbum(album) {
   addAlbum.addEventListener('click', () => {
     openAddDialog(album.tracks.map(t => trackSnapshot(t, album.album)), `${album.album} — ${album.artist}`);
   });
-  tools.append(addAlbum);
+  tools.append(
+    downloadControl({ key: `album:${album.folder}`, tracks: () => album.tracks, art: album.art, name: album.album }),
+    addAlbum,
+  );
   details.append(tools);
 
   const discs = new Set(album.tracks.map(t => t.disc ?? 1));
@@ -216,6 +219,7 @@ async function loadLibrary() {
     if (playlistState.loaded) renderPlaylists();
     syncGridPanels();
     updateButtons();
+    refreshDownloads();
   } catch (err) {
     summaryEl.textContent = `Could not load library: ${err.message}`;
     summaryEl.className = 'error';

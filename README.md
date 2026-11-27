@@ -43,6 +43,10 @@ address from then on.
 - The server certificate lasts about two years (Apple's limit) and is renewed
   automatically when the server starts or has been running a day, as is a
   certificate for a renamed computer.
+- On the secure address, albums and playlists have a **Download** button: their
+  songs are kept on that device and play with no connection to the server. On an
+  iPhone, add Audio Central to the home screen (Share › Add to Home Screen) and
+  download from there: the home-screen app keeps its own storage, separate from Safari.
 - Keep `data/certs/ca.key` private: anyone with it could make certificates your
   phones trust. Back up `data/certs/` with your playlists; if it's lost, run setup
   again and reinstall the certificate on each phone.
@@ -63,8 +67,10 @@ security.js      Refuses changes sent from other websites
 certs.js         Home certificates for the secure address (npm run setup: setup.js)
 test/            Automated tests (npm test)
 public/          Web interface: index.html, style.css, and js/ with the page's
-                 code split by feature (core, playback, remote control, device
-                 picker, full-screen player, CD, settings, library, playlists,
-                 layouts, grid panel), loaded in order; main.js starts it
+                 code split by feature (core, downloads, playback, remote control,
+                 device picker, full-screen player, CD, settings, library,
+                 playlists, layouts, grid panel), loaded in order; main.js starts it.
+                 sw.js (service worker: offline app and downloaded songs),
+                 manifest.webmanifest and icons/ make it installable
 TODO.md          Planned features
 ```

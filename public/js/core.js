@@ -12,6 +12,13 @@ const nowPlayingEl = document.getElementById('now-playing');
 const tapBanner = document.getElementById('tap-banner');
 
 // Icons for the play/pause button in the player bar.
+// A request that gives up after a few seconds. Away from home (say on mobile
+// data) the server can't be reached, and requests may hang instead of failing;
+// these must not hold up the page.
+function fetchQuick(url, ms = 3000) {
+  return fetch(url, { signal: AbortSignal.timeout(ms) });
+}
+
 const ICONS = {
   play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6.8 5.6v12.8a1 1 0 0 0 1.53.85l10.2-6.4a1 1 0 0 0 0-1.7L8.33 4.75A1 1 0 0 0 6.8 5.6Z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',

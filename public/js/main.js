@@ -1,19 +1,23 @@
 // Audio Central: Start-up.
 
-// Find out whether the host can play music, apply the remembered target, then
-// load the library and join the other devices.
+// Load the library and playlists, find out whether the host can play music
+// (applying the remembered target), then join the other devices. The library
+// doesn't wait for the rest: away from home the server can't be reached, and the
+// saved library with its downloaded songs should show straight away.
 async function init() {
-  try {
-    setHostState(await (await fetch('/api/host/state')).json());
-    remote.hostAvailable = Boolean(remote.hostState.available);
-  } catch {
-    // Server unreachable; the library load will report it.
-  }
-  if (target === 'host' && !remote.hostAvailable) target = 'client';
-  setTarget(target, { stopOther: false });
-  await loadCd();
-  await loadLibrary();
-  await loadPlaylists();
+  await loadDownloads();
+  const library = loadLibrary().then(loadPlaylists);
+  const host = (async () => {
+    try {
+      setHostState(await (await fetchQuick('/api/host/state')).json());
+      remote.hostAvailable = Boolean(remote.hostState.available);
+    } catch {
+      remote.hostAvailable = false;   // can't reach the server, so not the host either
+    }
+    if (target === 'host' && !remote.hostAvailable) target = 'client';
+    setTarget(target, { stopOther: false });
+  })();
+  await Promise.all([library, host, loadCd()]);
   connectEvents();
 }
 

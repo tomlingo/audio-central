@@ -96,7 +96,7 @@ function clientPlayTrack(tracks, rows, index, playlistId = null) {
   player.playlistId = playlistId;
   const track = tracks[index];
 
-  if (track.transcode && cache.status.get(track.path) !== 'cached') {
+  if (track.transcode && cache.status.get(track.path) !== 'cached' && !isDownloaded(track)) {
     setStatus(track.path, 'converting');
     if (target === 'client') nowPlayingEl.textContent = `Converting ${track.title}…`;
   } else if (target === 'client') {

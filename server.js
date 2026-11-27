@@ -164,6 +164,26 @@ app.use('/music', (req, res, next) => {
 // Songs in formats browsers can't play: converted to AAC once, then served from the cache
 app.get('/stream/*file', transcoder.handler());
 
+// A whole song, for keeping on a device to listen offline. Apple Lossless songs
+// come as their AAC copy (converted first if needed), like when they play.
+app.get('/api/download/*file', async (req, res) => {
+  const relPath = [].concat(req.params.file).join('/');
+  try {
+    // Only songs in the library (library paths use this system's separator).
+    const track = (await library.get()).flatMap(a => a.tracks).find(t => t.path.split(path.sep).join('/') === relPath);
+    if (!track) return res.sendStatus(404);
+    if (track.transcode) {
+      if (!FFMPEG) return res.status(500).send('ffmpeg is not installed');
+      const file = await transcoder.ensure(track.path);
+      return res.sendFile(file, { headers: { 'Content-Type': 'audio/mp4', 'Cache-Control': 'no-store' } });
+    }
+    res.sendFile(path.join(musicDir, track.path), { headers: { 'Cache-Control': 'no-store' }, dotfiles: 'deny' });
+  } catch (err) {
+    console.error(`Download failed for ${relPath}: ${err.message}`);
+    if (!res.headersSent) res.status(500).send('Download failed');
+  }
+});
+
 async function cacheStatuses(paths) {
   const statuses = {};
   for (const p of paths) statuses[p] = await transcoder.status(p).catch(() => 'needed');
