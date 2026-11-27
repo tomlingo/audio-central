@@ -2678,3 +2678,16 @@ html:not(.mobile-ui).layout-carousel main {
 .toast[hidden] {
   display: none;
 }
+
+/* Settings: Rescan library */
+.rescan-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin: 0.25rem 0 0.5rem;
+}
+
+.rescan-row .settings-note {
+  margin: 0;
+}

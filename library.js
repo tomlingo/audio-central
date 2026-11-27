@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import path from 'node:path';
 import { parseFile } from 'music-metadata';
 
@@ -122,25 +123,55 @@ function guessFromPath(filePath, root) {
   return { artist, album, title: title.trim(), track, disc };
 }
 
-export async function scanLibrary(root) {
+// The parts of a file's tags the library uses, small enough to keep for every song.
+function compactInfo(meta) {
+  const c = meta.common;
+  const f = meta.format;
+  return {
+    tags: {
+      albumartist: c.albumartist, artist: c.artist, album: c.album, year: c.year,
+      title: c.title, track: { no: c.track?.no ?? null }, disk: { no: c.disk?.no ?? null },
+    },
+    format: {
+      duration: f.duration ?? null, codec: f.codec ?? '', lossless: f.lossless,
+      bitrate: f.bitrate, bitsPerSample: f.bitsPerSample, sampleRate: f.sampleRate,
+      codecProfile: f.codecProfile,
+    },
+  };
+}
+
+// Reads every song's tags, except songs whose size and modified time match what
+// tagCache remembers (absolute path -> { size, mtimeMs, info }). The cache is
+// updated, and songs that are gone are dropped from it.
+export async function scanLibrary(root, tagCache = new Map()) {
   const files = await findAudioFiles(root);
   const albums = new Map();
+  const seen = new Set();
 
   for (const filePath of files) {
     const guess = guessFromPath(filePath, root);
-    let tags = {};
-    let duration = null;
-    let codec = '';
-    let format = null;
+    let info = null;
     try {
-      const meta = await parseFile(filePath, { skipCovers: true });
-      tags = meta.common;
-      duration = meta.format.duration ?? null;
-      codec = meta.format.codec ?? '';
-      format = meta.format;
+      const stat = await fs.stat(filePath);
+      const cached = tagCache.get(filePath);
+      if (cached && cached.size === stat.size && cached.mtimeMs === stat.mtimeMs) {
+        info = cached.info;
+      } else {
+        try {
+          info = compactInfo(await parseFile(filePath, { skipCovers: true }));
+        } catch {
+          info = null;   // unreadable tags: rely on the path guess
+        }
+        tagCache.set(filePath, { size: stat.size, mtimeMs: stat.mtimeMs, info });
+      }
+      seen.add(filePath);
     } catch {
-      // Unreadable tags: rely on the path guess.
+      continue;   // vanished while scanning
     }
+    const tags = info?.tags ?? {};
+    const format = info?.format ?? null;
+    const duration = format?.duration ?? null;
+    const codec = format?.codec ?? '';
 
     const artist = tags.albumartist || tags.artist || guess.artist;
     const album = tags.album || guess.album;
@@ -171,6 +202,10 @@ export async function scanLibrary(root) {
     });
   }
 
+  for (const key of tagCache.keys()) {
+    if (!seen.has(key) && key.startsWith(root)) tagCache.delete(key);
+  }
+
   const result = [...albums.values()];
   for (const a of result) {
     a.format = describeAlbumFormat(a.tracks);
@@ -178,4 +213,67 @@ export async function scanLibrary(root) {
   }
   result.sort((x, y) => x.artist.localeCompare(y.artist) || x.album.localeCompare(y.album));
   return result;
+}
+
+// The library, kept in memory so pages load it instantly. Each song's tags are
+// remembered (and saved to a file between runs), so a rescan only reads songs that
+// were added or changed. Several requests for a scan at once share one scan.
+export class LibraryIndex {
+  constructor({ root, file }) {
+    this.root = root;
+    this.file = file;
+    this.tags = new Map();
+    this.albums = null;
+    this.scanning = null;
+    this.again = false;
+    try {
+      const saved = JSON.parse(fsSync.readFileSync(file, 'utf8'));
+      if (saved.version === 1) this.tags = new Map(Object.entries(saved.files));
+    } catch {
+      // No saved index yet (or it's unreadable): the first scan reads everything.
+    }
+  }
+
+  setRoot(root) {
+    this.root = root;
+    this.albums = null;
+  }
+
+  // The albums, scanning first if there's no up-to-date list yet.
+  get() {
+    return this.albums ? Promise.resolve(this.albums) : this.rescan();
+  }
+
+  // Scan again. Resolves to { albums, changed }.
+  async refresh() {
+    const before = this.albums ? JSON.stringify(this.albums) : null;
+    const albums = await this.rescan();
+    return { albums, changed: before !== JSON.stringify(albums) };
+  }
+
+  rescan() {
+    if (this.scanning) {
+      this.again = true;   // something changed during this scan: scan once more after
+      return this.scanning;
+    }
+    this.scanning = (async () => {
+      try {
+        do {
+          this.again = false;
+          this.albums = await scanLibrary(this.root, this.tags);
+        } while (this.again);
+        this.save().catch(err => console.error(`Couldn't save the library index: ${err.message}`));
+        return this.albums;
+      } finally {
+        this.scanning = null;
+      }
+    })();
+    return this.scanning;
+  }
+
+  async save() {
+    const temp = `${this.file}.tmp`;
+    await fs.writeFile(temp, JSON.stringify({ version: 1, files: Object.fromEntries(this.tags) }));
+    await fs.rename(temp, this.file);
+  }
 }

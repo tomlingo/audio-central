@@ -1548,6 +1548,20 @@ cacheUi.clear.addEventListener('click', async () => {
   showCacheSummary();
 });
 
+document.getElementById('rescan-library').addEventListener('click', async event => {
+  const btn = event.currentTarget;
+  btn.disabled = true;
+  settingsMessage('Rescanning…');
+  try {
+    const r = await postJson('/api/library/rescan');
+    settingsMessage(`${r.changed ? 'Updated' : 'No changes'}: ${r.albums} albums, ${r.songs} songs.`);
+  } catch (err) {
+    settingsMessage(`Couldn't rescan: ${err.message}`, true);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 document.getElementById('open-settings').addEventListener('click', openSettings);
 settingsUi.cancel.addEventListener('click', () => settingsUi.dialog.close());
 settingsUi.browse.addEventListener('click', () => {
@@ -1630,9 +1644,18 @@ function readCdSettings() {
 // Reload the album list but keep playing: re-point the player at the new rows.
 async function refreshLibrary() {
   const playingPath = player.tracks[player.index]?.path;
+  // Keep the album that's open open after it's drawn again.
+  const openFolder = libraryEl.querySelector(':scope > details.album[open]')?.dataset.folder;
   cache.badges.clear();
   songsByPath.clear();
   await loadLibrary();
+  if (openFolder !== undefined) {
+    const again = [...libraryEl.querySelectorAll(':scope > details.album')].find(d => d.dataset.folder === openFolder);
+    if (again) {
+      setItemOpen(again, true, { animate: false });
+      syncGridPanels();
+    }
+  }
   // Songs from a playlist are re-pointed when the playlists are drawn again.
   const entry = !player.playlistId && playingPath && songsByPath.get(playingPath);
   if (entry) {
@@ -1779,6 +1802,7 @@ function playAllButton(name, onClick) {
 
 function renderAlbum(album) {
   const details = el('details', 'album');
+  details.dataset.folder = album.folder;
   if (album.art) details.dataset.art = album.art;
   const summary = el('summary');
   summary.append(coverImage(album.art, 'album-cover'));

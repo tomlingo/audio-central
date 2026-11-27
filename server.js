@@ -1,9 +1,10 @@
 import express from 'express';
 import fs from 'node:fs/promises';
+import { watch as watchFolder } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scanLibrary, findAudioFiles, AUDIO_EXTENSIONS } from './library.js';
+import { LibraryIndex, findAudioFiles, AUDIO_EXTENSIONS } from './library.js';
 import { findFfmpeg, Transcoder } from './transcode.js';
 import { findFfplay, HostPlayer } from './hostplayer.js';
 import { CoverArt, imageType } from './art.js';
@@ -16,7 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 3000;
 const CACHE_DIR = process.env.CACHE_DIR || path.join(__dirname, 'cache');
-const settings = new Settings(path.join(__dirname, 'settings.json'));
+const settings = new Settings(process.env.SETTINGS_FILE || path.join(__dirname, 'settings.json'));
 const FFMPEG = findFfmpeg();
 const FFPLAY = findFfplay(FFMPEG);
 
@@ -28,7 +29,42 @@ const hostPlayer = new HostPlayer({ musicDir, ffplayPath: FFPLAY, name: os.hostn
 const coverArt = new CoverArt({ musicDir, cacheDir: CACHE_DIR });
 const deviceHub = new DeviceHub();
 const playlists = new Playlists(path.join(CACHE_DIR, 'playlist'));
+const library = new LibraryIndex({ root: musicDir, file: path.join(CACHE_DIR, 'library-index.json') });
 let albumsByFolder = new Map();   // album folder -> album, from the latest library scan
+
+// Scan again and, if anything changed, tell open pages to refresh (without stopping
+// playback).
+async function rescanLibrary() {
+  const { changed } = await library.refresh();
+  albumsByFolder = new Map();
+  if (changed) deviceHub.broadcast('library-updated', {});
+  return changed;
+}
+
+// Watch the music folder: songs added, removed or replaced (in Explorer, by another
+// program...) show up on every page a moment later. Cover images, the CD ripper's
+// half-written files and other non-audio files don't count. While a CD is ripping,
+// the rip itself rescans when it's done.
+let musicWatcher = null;
+let rescanTimer = null;
+function watchMusicFolder() {
+  musicWatcher?.close();
+  musicWatcher = null;
+  try {
+    musicWatcher = watchFolder(musicDir, { recursive: true }, (event, name) => {
+      const ext = path.extname(String(name ?? '')).toLowerCase();
+      if (name && ext && !AUDIO_EXTENSIONS.has(ext)) return;   // folders have no extension
+      clearTimeout(rescanTimer);
+      rescanTimer = setTimeout(() => {
+        if (cdRipper.status === 'ripping') return;
+        rescanLibrary().catch(err => console.error(`Library rescan failed: ${err.message}`));
+      }, 2000);
+    });
+    musicWatcher.on('error', () => {});
+  } catch (err) {
+    console.warn(`Not watching ${musicDir} for changes: ${err.message}`);
+  }
+}
 
 // Rips audio CDs put in the host's drive into the music folder.
 const cdRipper = new CdRipper({
@@ -38,8 +74,8 @@ const cdRipper = new CdRipper({
   tempDir: CACHE_DIR,
   onChange: state => deviceHub.broadcast('cd', state),
   onRipped: () => {
-    albumsByFolder = new Map();
-    deviceHub.broadcast('library-updated', {});   // pages refresh without stopping playback
+    // Pages refresh without stopping playback.
+    rescanLibrary().catch(err => console.error(`Library rescan failed: ${err.message}`));
   },
 });
 
@@ -109,16 +145,32 @@ async function cacheStatuses(paths) {
 // Albums and songs found in the music folder
 app.get('/api/library', async (req, res) => {
   try {
-    const albums = await scanLibrary(musicDir);
+    const scanned = await library.get();
+    albumsByFolder = new Map(scanned.map(a => [a.folder, a]));
+    // A copy, so the conversion status and cover link aren't stored in the index.
+    const albums = scanned.map(a => ({
+      ...a,
+      art: `/api/art?folder=${encodeURIComponent(a.folder)}`,
+      tracks: a.tracks.map(t => ({ ...t })),
+    }));
     for (const track of albums.flatMap(a => a.tracks)) {
       if (track.transcode) track.cacheStatus = await transcoder.status(track.path).catch(() => 'needed');
     }
-    albumsByFolder = new Map(albums.map(a => [a.folder, a]));
-    for (const album of albums) album.art = `/api/art?folder=${encodeURIComponent(album.folder)}`;
     res.json({ albums });
   } catch (err) {
     console.error(`Could not read ${musicDir}: ${err.message}`);
     res.status(500).json({ error: isFromHost(req) ? `Could not read ${musicDir}: ${err.message}` : "Couldn't read the music folder" });
+  }
+});
+
+// Scan the music folder again now (normally changes are picked up automatically).
+app.post('/api/library/rescan', async (req, res) => {
+  try {
+    const changed = await rescanLibrary();
+    const albums = await library.get();
+    res.json({ changed, albums: albums.length, songs: albums.reduce((n, a) => n + a.tracks.length, 0) });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 
@@ -127,7 +179,7 @@ app.get('/api/library', async (req, res) => {
 app.get('/api/art', async (req, res) => {
   try {
     if (!albumsByFolder.size) {
-      albumsByFolder = new Map((await scanLibrary(musicDir)).map(a => [a.folder, a]));
+      albumsByFolder = new Map((await library.get()).map(a => [a.folder, a]));
     }
     const album = albumsByFolder.get(String(req.query.folder ?? ''));
     if (!album) return res.sendStatus(404);
@@ -248,6 +300,8 @@ app.post('/api/settings', async (req, res) => {
     hostPlayer.root = newDir;
     coverArt.root = newDir;
     musicStatic = makeMusicStatic();
+    library.setRoot(newDir);
+    watchMusicFolder();
     albumsByFolder = new Map();
     console.log(`Music folder changed to ${newDir}`);
     deviceHub.broadcast('library-changed', { root: newDir });
@@ -322,6 +376,10 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     process.exit(0);
   });
 }
+
+watchMusicFolder();
+// Scan in the background at startup, so the first page load is quick too.
+library.get().catch(err => console.error(`Library scan failed: ${err.message}`));
 
 app.listen(PORT, () => {
   console.log(`Audio Central running at http://localhost:${PORT}`);
