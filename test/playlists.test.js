@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Playlists } from '../playlists.js';
+import path from 'node:path';
+import { Playlists, moveOldPlaylists } from '../playlists.js';
 import { tempDir } from './helpers.js';
 
 const song = (p, title = p) => ({ path: p, title, artist: 'Artist', album: 'Album' });
@@ -70,4 +71,39 @@ test('a damaged playlist file does not hide the others', async () => {
   await lists.create('Good');
   fs.writeFileSync(`${dir}/ffffffffffff.json`, '{ not json');
   assert.deepEqual((await lists.list()).map(p => p.name), ['Good']);
+});
+
+test('playlists in the old cache folder are moved to the new one', async () => {
+  const cache = tempDir();
+  const old = path.join(cache, 'playlist');
+  const data = path.join(tempDir(), 'playlists');
+  const lists = new Playlists(old);
+  const a = await lists.create('Metal', [song('A/1.mp3')]);
+  const b = await lists.create('Old');
+
+  assert.equal(moveOldPlaylists(old, data), 2);
+  assert.equal(fs.existsSync(old), false);                   // the emptied folder is removed
+  const moved = await new Playlists(data).list();
+  assert.deepEqual(moved.map(p => p.name), ['Metal', 'Old']);
+  assert.deepEqual(moved[0].tracks.map(t => t.path), ['A/1.mp3']);
+  assert.ok(moved.some(p => p.id === a.id) && moved.some(p => p.id === b.id));
+});
+
+test('moving never overwrites a playlist already in the new folder', async () => {
+  const old = path.join(tempDir(), 'playlist');
+  const data = path.join(tempDir(), 'playlists');
+  fs.mkdirSync(old, { recursive: true });
+  fs.mkdirSync(data, { recursive: true });
+  fs.writeFileSync(path.join(old, 'aaaaaaaaaaaa.json'), '{"old":true}');
+  fs.writeFileSync(path.join(data, 'aaaaaaaaaaaa.json'), '{"new":true}');
+  fs.writeFileSync(path.join(old, 'notes.txt'), 'not a playlist');
+
+  assert.equal(moveOldPlaylists(old, data), 0);
+  assert.equal(fs.readFileSync(path.join(data, 'aaaaaaaaaaaa.json'), 'utf8'), '{"new":true}');
+  // the old copy and the unrelated file stay put, so nothing is lost
+  assert.deepEqual(fs.readdirSync(old).sort(), ['aaaaaaaaaaaa.json', 'notes.txt']);
+});
+
+test('with no old folder, there is nothing to move', () => {
+  assert.equal(moveOldPlaylists(path.join(tempDir(), 'missing'), path.join(tempDir(), 'playlists')), 0);
 });

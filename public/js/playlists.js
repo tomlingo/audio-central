@@ -1,7 +1,7 @@
 // Audio Central: Playlists: drawing, naming, adding and removing songs.
 
 // ---- Playlists ----
-// Kept on the host in cache/playlist. Songs are found in the library by path, so a
+// Kept on the host in data/playlists. Songs are found in the library by path, so a
 // playlist plays the same files (and uses the same AAC cache) as the albums.
 
 const playlistsEl = document.getElementById('playlists');

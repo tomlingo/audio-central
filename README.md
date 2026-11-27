@@ -15,7 +15,9 @@ Use `npm run dev` to restart the server automatically when files change, and
 `npm test` to run the tests (in `test/`; they use throwaway folders, never your music).
 
 Your music is read from `C:\Music` (change it in Settings on the host computer, or
-set `MUSIC_DIR`). Converted songs and playlists are kept in `cache/`.
+set `MUSIC_DIR`). Playlists are kept in `data/playlists/` (back this folder up);
+`cache/` only holds things that can be rebuilt, like converted songs, and is safe
+to clear.
 
 ## Structure
 
@@ -25,7 +27,7 @@ library.js       Reads albums and songs from the music folder
 transcode.js     Converts Apple Lossless to AAC for browsers (cached)
 hostplayer.js    Plays music through the host's speakers (ffplay)
 devices.js       Open pages that can control each other (live events)
-playlists.js     Playlists, one JSON file each in cache/playlist
+playlists.js     Playlists, one JSON file each in data/playlists
 art.js           Album covers (folder, embedded, or MusicBrainz)
 cdrip.js         Rips audio CDs to AAC or FLAC
 settings.js      settings.json (music folder, CD options)

@@ -21,6 +21,35 @@ function cleanTrack(t) {
   return { path: p, title: text(t.title), artist: text(t.artist), album: text(t.album) };
 }
 
+// Playlists used to be kept in cache/playlist, a folder whose name suggests it's
+// safe to delete. Move any found there into the new folder (once, at start-up);
+// a playlist already in the new folder is never overwritten.
+export function moveOldPlaylists(fromDir, toDir) {
+  if (!fs.existsSync(fromDir)) return 0;
+  fs.mkdirSync(toDir, { recursive: true });
+  let moved = 0;
+  for (const name of fs.readdirSync(fromDir)) {
+    if (!/^[0-9a-f]{12}\.json$/.test(name)) continue;
+    const from = path.join(fromDir, name);
+    const to = path.join(toDir, name);
+    if (fs.existsSync(to)) continue;
+    try {
+      fs.renameSync(from, to);
+    } catch (err) {
+      if (err.code !== 'EXDEV') throw err;   // different drive: copy, then remove
+      fs.copyFileSync(from, to);
+      fs.rmSync(from);
+    }
+    moved++;
+  }
+  try {
+    fs.rmdirSync(fromDir);   // only succeeds if nothing is left in it
+  } catch {
+    // something else is still in there: leave it
+  }
+  return moved;
+}
+
 // Playlists, one JSON file each in a folder:
 //   { id, name, created, updated, tracks: [{ path, title, artist, album }] }
 export class Playlists {

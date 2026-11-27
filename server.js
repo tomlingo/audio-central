@@ -11,13 +11,16 @@ import { CoverArt, imageType } from './art.js';
 import { DeviceHub } from './devices.js';
 import { Settings, isFromHost, listFolders } from './settings.js';
 import { CdRipper } from './cdrip.js';
-import { Playlists } from './playlists.js';
+import { Playlists, moveOldPlaylists } from './playlists.js';
 import { sameOriginOnly } from './security.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 3000;
 const CACHE_DIR = process.env.CACHE_DIR || path.join(__dirname, 'cache');
+// Things worth keeping (playlists), apart from the cache, which can be cleared.
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const PLAYLIST_DIR = path.join(DATA_DIR, 'playlists');
 const settings = new Settings(process.env.SETTINGS_FILE || path.join(__dirname, 'settings.json'));
 const FFMPEG = findFfmpeg();
 const FFPLAY = findFfplay(FFMPEG);
@@ -37,7 +40,9 @@ const hostPlayer = new HostPlayer({
 });
 const coverArt = new CoverArt({ musicDir, cacheDir: CACHE_DIR });
 const deviceHub = new DeviceHub();
-const playlists = new Playlists(path.join(CACHE_DIR, 'playlist'));
+const movedPlaylists = moveOldPlaylists(path.join(CACHE_DIR, 'playlist'), PLAYLIST_DIR);
+if (movedPlaylists) console.log(`Moved ${movedPlaylists} playlist(s) from ${path.join(CACHE_DIR, 'playlist')} to ${PLAYLIST_DIR}`);
+const playlists = new Playlists(PLAYLIST_DIR);
 const library = new LibraryIndex({ root: musicDir, file: path.join(CACHE_DIR, 'library-index.json') });
 let albumsByFolder = new Map();   // album folder -> album, from the latest library scan
 
@@ -213,7 +218,7 @@ app.post('/api/cache/clear', async (req, res) => {
 });
 
 // ---- Playlists ----
-// Stored as JSON files in cache/playlist. Every change tells open pages to redraw them.
+// Stored as JSON files in data/playlists. Every change tells open pages to redraw them.
 
 function playlistRoute(fn) {
   return async (req, res) => {
@@ -370,6 +375,7 @@ app.listen(PORT, () => {
   console.log(`Audio Central running at http://localhost:${PORT}`);
   console.log(`Music folder: ${musicDir}`);
   console.log(`Conversion cache: ${CACHE_DIR}`);
+  console.log(`Playlists: ${PLAYLIST_DIR}`);
   console.log(FFMPEG ? `ffmpeg: ${FFMPEG}` : 'ffmpeg not found: Apple Lossless songs will not play');
   console.log(FFPLAY ? `ffplay: ${FFPLAY}` : 'ffplay not found: playing on the host is unavailable');
 });
