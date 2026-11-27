@@ -790,29 +790,79 @@ main {
 }
 
 /* Play all button in the album heading */
-.play-all-btn {
+/* Round icon buttons in album and playlist headers */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  border: 1px solid #3a7;
-  border-radius: 6px;
-  background: transparent;
-  color: #8fd4a8;
-  font-size: 0.8rem;
-  padding: 0.35rem 0.7rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
   cursor: pointer;
-  white-space: nowrap;
 }
 
-.play-all-btn:hover {
-  background: #3a7;
-  color: #fff;
+.icon-btn svg {
+  fill: currentColor;
+}
+
+/* The big play button that plays a whole album or playlist */
+/* The circle is drawn by ::before so it can grow on hover while the icon,
+   which sits on top of it, stays exactly where it is. */
+.play-all-btn {
+  position: relative;
+  width: 3rem;
+  height: 3rem;
+  background: transparent;
+  color: #f2f2f2;
+}
+
+.play-all-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: #2a2a2a;
+  border: 1px solid #4a4a4a;
+  transition: transform 0.12s, background 0.12s, border-color 0.12s;
+}
+
+.play-all-btn svg {
+  position: relative;   /* above the circle */
+  width: 24px;
+  height: 24px;
+}
+
+.play-all-btn:hover:not(:disabled)::before {
+  background: #383838;
+  border-color: #666;
+  transform: scale(1.08);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .play-all-btn::before {
+    transition: none;
+  }
+}
+
+/* Buttons at the top of an open album, e.g. "+ Add album to playlist" */
+.album-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0 1rem 0.4rem;
 }
 
 /* Play all stays at the right of every album, in the same place. */
 .album-actions {
   display: flex;
+  align-items: center;
+  gap: 0.6rem;
   flex-shrink: 0;
   margin-left: auto;
 }
+
 
 .album-meta > span {
   min-width: 0;
@@ -881,4 +931,169 @@ main {
 
 .host-btn svg {
   fill: currentColor;
+}
+
+/* ---- Playlists and Albums sections ---- */
+.library-section {
+  margin-top: 1.5rem;
+}
+
+.section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.section-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #ddd;
+}
+
+.section-btn {
+  flex-shrink: 0;
+  border: 1px solid #444;
+  border-radius: 6px;
+  background: transparent;
+  color: #ddd;
+  font-size: 0.85rem;
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+}
+
+.section-btn:hover {
+  background: #2a2a2a;
+}
+
+.section-btn.danger {
+  border-color: #6b3434;
+  color: #f99;
+}
+
+.section-btn.danger:hover {
+  background: #a33;
+  border-color: #a33;
+  color: #fff;
+}
+
+.section-empty {
+  color: #888;
+  margin: 0 0 1rem;
+}
+
+.section-empty.error {
+  color: #f88;
+}
+
+.play-all-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Small round buttons at the end of a song row: + (add to playlist) and ✕ (remove) */
+.row-btn {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: #888;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.row-btn:hover {
+  border-color: #444;
+  background: #2a2a2a;
+  color: #eee;
+}
+
+.remove-btn {
+  font-size: 0.8rem;
+}
+
+.remove-btn:hover {
+  color: #f99;
+}
+
+/* Playlist songs show the artist and album under the title */
+.track-sub {
+  display: block;
+  color: #888;
+  font-size: 0.8rem;
+}
+
+.tracks li.missing {
+  opacity: 0.5;
+}
+
+.play-btn.placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: #666;
+  cursor: default;
+}
+
+.playlist-empty {
+  color: #888;
+  margin: 0;
+  padding: 0.5rem 1rem;
+}
+
+.playlist-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem 0.9rem;
+}
+
+/* Add to playlist dialog */
+.add-song {
+  color: #ccc;
+  margin-top: 0;
+}
+
+.add-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.settings-dialog button.add-choice {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  text-align: left;
+}
+
+.add-choice-name {
+  overflow-wrap: anywhere;
+}
+
+.add-choice-meta {
+  flex-shrink: 0;
+  color: #888;
+  font-size: 0.8rem;
+}
+
+.settings-dialog button.add-choice.added:disabled {
+  opacity: 1;
+}
+
+.add-choice.added .add-choice-meta {
+  color: #8fd4a8;
 }

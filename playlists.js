@@ -1,0 +1,123 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+
+const MAX_NAME = 80;
+const ID_PATTERN = /^[0-9a-f]{12}$/;
+
+function cleanName(name) {
+  const text = String(name ?? '').trim().replace(/\s+/g, ' ').slice(0, MAX_NAME);
+  if (!text) throw Object.assign(new Error('A playlist needs a name'), { status: 400 });
+  return text;
+}
+
+// One song in a playlist. The path (relative to the music folder) is what plays;
+// title, artist and album are kept so a song that has gone missing can still be shown.
+function cleanTrack(t) {
+  const p = String(t?.path ?? '').trim();
+  if (!p || path.isAbsolute(p) || p.split(/[\\/]/).includes('..')) return null;
+  const text = v => String(v ?? '').slice(0, 200);
+  return { path: p, title: text(t.title), artist: text(t.artist), album: text(t.album) };
+}
+
+// Playlists, one JSON file each in a folder:
+//   { id, name, created, updated, tracks: [{ path, title, artist, album }] }
+export class Playlists {
+  constructor(dir) {
+    this.dir = path.resolve(dir);
+    fs.mkdirSync(this.dir, { recursive: true });
+    this.queue = Promise.resolve();   // changes run one at a time
+  }
+
+  file(id) {
+    if (!ID_PATTERN.test(String(id))) throw Object.assign(new Error('No such playlist'), { status: 404 });
+    return path.join(this.dir, `${id}.json`);
+  }
+
+  // Runs a change after any earlier ones finish, so two edits can't overwrite each other.
+  change(fn) {
+    const run = this.queue.then(fn);
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
+  async read(id) {
+    try {
+      return JSON.parse(await fsp.readFile(this.file(id), 'utf8'));
+    } catch (err) {
+      if (err.code === 'ENOENT') throw Object.assign(new Error('No such playlist'), { status: 404 });
+      throw err;
+    }
+  }
+
+  // Write to a temporary file first, so a crash never leaves half a playlist.
+  async write(playlist) {
+    const file = this.file(playlist.id);
+    await fsp.writeFile(`${file}.tmp`, JSON.stringify(playlist, null, 2));
+    await fsp.rename(`${file}.tmp`, file);
+    return playlist;
+  }
+
+  // Every playlist, alphabetically. Unreadable files are skipped.
+  async list() {
+    const names = (await fsp.readdir(this.dir)).filter(n => /^[0-9a-f]{12}\.json$/.test(n));
+    const lists = [];
+    for (const name of names) {
+      try {
+        lists.push(JSON.parse(await fsp.readFile(path.join(this.dir, name), 'utf8')));
+      } catch {
+        // Skip a damaged file rather than hiding every playlist.
+      }
+    }
+    return lists.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  }
+
+  create(name, tracks = []) {
+    return this.change(async () => {
+      const now = new Date().toISOString();
+      return this.write({
+        id: crypto.randomBytes(6).toString('hex'),
+        name: cleanName(name),
+        created: now,
+        updated: now,
+        tracks: tracks.map(cleanTrack).filter(Boolean),
+      });
+    });
+  }
+
+  // Rename, and/or replace the song list (used to remove or reorder songs).
+  update(id, { name, tracks } = {}) {
+    return this.change(async () => {
+      const playlist = await this.read(id);
+      if (name !== undefined) playlist.name = cleanName(name);
+      if (Array.isArray(tracks)) playlist.tracks = tracks.map(cleanTrack).filter(Boolean);
+      playlist.updated = new Date().toISOString();
+      return this.write(playlist);
+    });
+  }
+
+  // Add songs to the end. Songs already in the playlist are not added twice.
+  addTracks(id, tracks) {
+    return this.change(async () => {
+      const playlist = await this.read(id);
+      const have = new Set(playlist.tracks.map(t => t.path));
+      let added = 0;
+      for (const track of (Array.isArray(tracks) ? tracks : []).map(cleanTrack).filter(Boolean)) {
+        if (have.has(track.path)) continue;
+        have.add(track.path);
+        playlist.tracks.push(track);
+        added++;
+      }
+      playlist.updated = new Date().toISOString();
+      await this.write(playlist);
+      return { playlist, added };
+    });
+  }
+
+  remove(id) {
+    return this.change(async () => {
+      await fsp.rm(this.file(id));
+    });
+  }
+}

@@ -47,7 +47,19 @@
         <ol id="cd-track-list"></ol>
       </details>
     </section>
-    <div id="library"></div>
+    <section class="library-section" aria-labelledby="playlists-title">
+      <div class="section-head">
+        <h2 id="playlists-title" class="section-title">Playlists</h2>
+        <button type="button" id="new-playlist" class="section-btn">+ New playlist</button>
+      </div>
+      <div id="playlists"></div>
+    </section>
+    <section class="library-section" aria-labelledby="albums-title">
+      <div class="section-head">
+        <h2 id="albums-title" class="section-title">Albums</h2>
+      </div>
+      <div id="library"></div>
+    </section>
   </main>
   <footer class="player">
     <div id="now-playing-art" class="cover player-cover" hidden><img alt=""></div>
@@ -62,7 +74,7 @@
     </div>
     <audio id="audio" controls preload="none"></audio>
     <div id="host-controls" class="host-controls" hidden>
-      <button type="button" id="host-toggle" class="host-btn" aria-label="Play"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M8 5.6v12.8a1 1 0 0 0 1.53.85l10.2-6.4a1 1 0 0 0 0-1.7L9.53 4.75A1 1 0 0 0 8 5.6Z"/></svg></button>
+      <button type="button" id="host-toggle" class="host-btn" aria-label="Play"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6.8 5.6v12.8a1 1 0 0 0 1.53.85l10.2-6.4a1 1 0 0 0 0-1.7L8.33 4.75A1 1 0 0 0 6.8 5.6Z"/></svg></button>
       <span id="host-time" class="host-time">0:00</span>
       <input type="range" id="host-seek" class="host-seek" min="0" max="0" step="1" value="0" aria-label="Position">
       <span id="host-duration" class="host-time">0:00</span>
@@ -119,13 +131,40 @@
       </div>
     </form>
   </dialog>
-  <dialog id="confirm-clear" class="settings-dialog confirm-dialog" aria-labelledby="confirm-clear-title">
+  <!-- Asks "are you sure?" before something that can't be undone -->
+  <dialog id="confirm-dialog" class="settings-dialog confirm-dialog" aria-labelledby="confirm-title">
     <form method="dialog">
-      <h2 id="confirm-clear-title">Clear converted songs?</h2>
-      <p id="confirm-clear-text"></p>
+      <h2 id="confirm-title"></h2>
+      <p id="confirm-text"></p>
       <div class="dialog-actions">
         <button type="submit" value="cancel" autofocus>Cancel</button>
-        <button type="submit" value="clear" class="danger">Clear</button>
+        <button type="submit" value="ok" id="confirm-ok" class="danger"></button>
+      </div>
+    </form>
+  </dialog>
+  <!-- Name a new playlist, or rename one -->
+  <dialog id="name-dialog" class="settings-dialog confirm-dialog" aria-labelledby="name-title">
+    <form id="name-form" method="dialog">
+      <h2 id="name-title">New playlist</h2>
+      <label for="name-input">Name</label>
+      <input id="name-input" class="text-input" type="text" maxlength="80" autocomplete="off" required>
+      <p id="name-message" class="settings-message" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" id="name-cancel">Cancel</button>
+        <button type="submit" id="name-save" class="primary">Create</button>
+      </div>
+    </form>
+  </dialog>
+  <!-- Pick the playlist a song goes into -->
+  <dialog id="add-dialog" class="settings-dialog confirm-dialog" aria-labelledby="add-title">
+    <form method="dialog">
+      <h2 id="add-title">Add to playlist</h2>
+      <p id="add-song" class="add-song"></p>
+      <ul id="add-list" class="add-list"></ul>
+      <p id="add-message" class="settings-message" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" id="add-new">+ New playlist</button>
+        <button type="submit" value="done" class="primary">Done</button>
       </div>
     </form>
   </dialog>

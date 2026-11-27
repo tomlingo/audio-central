@@ -7,7 +7,7 @@ const tapBanner = document.getElementById('tap-banner');
 
 // Icons for the play/pause button in the player bar.
 const ICONS = {
-  play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M8 5.6v12.8a1 1 0 0 0 1.53.85l10.2-6.4a1 1 0 0 0 0-1.7L9.53 4.75A1 1 0 0 0 8 5.6Z"/></svg>',
+  play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6.8 5.6v12.8a1 1 0 0 0 1.53.85l10.2-6.4a1 1 0 0 0 0-1.7L8.33 4.75A1 1 0 0 0 6.8 5.6Z"/></svg>',
   pause: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
 };
 
@@ -76,7 +76,8 @@ const isDeviceTarget = t => t.startsWith('device:');
 const deviceIdOf = t => t.slice('device:'.length);
 
 // What this page is playing: the album's track list, the position in it, and each track's row.
-const player = { tracks: [], rows: [], index: -1 };
+// What this page is playing. playlistId is set when the songs come from a playlist.
+const player = { tracks: [], rows: [], index: -1, playlistId: null };
 
 // Every song's album entry by path: { tracks, rows, index, art }.
 const songsByPath = new Map();
@@ -220,9 +221,9 @@ function updateButtons() {
   }
 }
 
-function onPlayClick(tracks, rows, index) {
-  if (target === 'client') clientPlayClick(tracks, rows, index);
-  else remotePlayClick(tracks, index);
+function onPlayClick(tracks, rows, index, playlistId = null) {
+  if (target === 'client') clientPlayClick(tracks, rows, index, playlistId);
+  else remotePlayClick(tracks, index, playlistId);
 }
 
 // ---- Playing on this page ----
@@ -242,10 +243,11 @@ function tryPlay() {
   });
 }
 
-function clientPlayTrack(tracks, rows, index) {
+function clientPlayTrack(tracks, rows, index, playlistId = null) {
   player.tracks = tracks;
   player.rows = rows;
   player.index = index;
+  player.playlistId = playlistId;
   const track = tracks[index];
 
   if (track.transcode && cache.status.get(track.path) !== 'cached') {
@@ -262,18 +264,18 @@ function clientPlayTrack(tracks, rows, index) {
   reportState();
 }
 
-function clientPlayClick(tracks, rows, index) {
+function clientPlayClick(tracks, rows, index, playlistId = null) {
   const isCurrent = player.rows === rows && player.index === index;
   if (isCurrent) {
     if (audio.paused) tryPlay(); else audio.pause();
   } else {
-    clientPlayTrack(tracks, rows, index);
+    clientPlayTrack(tracks, rows, index, playlistId);
   }
 }
 
 function clientNext() {
   if (player.index + 1 < player.tracks.length) {
-    clientPlayTrack(player.tracks, player.rows, player.index + 1);
+    clientPlayTrack(player.tracks, player.rows, player.index + 1, player.playlistId);
   } else {
     clientStop();
   }
@@ -284,7 +286,7 @@ function clientNext() {
 function clientPrevious() {
   if (!player.tracks.length) return;
   const index = audio.currentTime <= 3 && player.index > 0 ? player.index - 1 : player.index;
-  clientPlayTrack(player.tracks, player.rows, index);
+  clientPlayTrack(player.tracks, player.rows, index, player.playlistId);
 }
 
 function clientStop() {
@@ -294,6 +296,7 @@ function clientStop() {
   player.tracks = [];
   player.rows = [];
   player.index = -1;
+  player.playlistId = null;
   me.needsTap = false;
   tapBanner.hidden = true;
   if (target === 'client') nowPlayingEl.textContent = 'Nothing playing';
@@ -366,9 +369,16 @@ function reportState() {
 function handleCommand(cmd) {
   switch (cmd.action) {
     case 'play': {
+      // Show what's playing here, whatever this page was set to play on before.
+      const view = cmd.playlist && playlistState.views.get(cmd.playlist);
+      const index = view ? view.tracks.findIndex(t => t.path === cmd.path) : -1;
+      if (index >= 0) {
+        if (target !== 'client') setTarget('client', { stopOther: false });
+        clientPlayTrack(view.tracks, view.rows, index, cmd.playlist);
+        break;
+      }
       const entry = songsByPath.get(cmd.path);
       if (!entry) return;
-      // Show what's playing here, whatever this page was set to play on before.
       if (target !== 'client') setTarget('client', { stopOther: false });
       clientPlayTrack(entry.tracks, entry.rows, entry.index);
       break;
@@ -413,28 +423,31 @@ async function remoteCall(action, args = {}) {
   }
 }
 
-// Start an album from its first song on whatever "Play on" is set to.
+// Start an album or playlist from its first song on whatever "Play on" is set to.
 // Unlike a song's ▶ button, this always starts over rather than pausing.
-function playAll(tracks, rows) {
-  if (target === 'client') {
-    clientPlayTrack(tracks, rows, 0);
-  } else if (target === 'host') {
-    const queue = tracks.map(t => ({ path: t.path, title: t.title, artist: t.artist, duration: t.duration }));
-    remoteCall('play', { queue, index: 0 });
-  } else {
-    remoteCall('play', { path: tracks[0].path });
-  }
+function playAll(tracks, rows, playlistId = null) {
+  if (!tracks.length) return;
+  if (target === 'client') clientPlayTrack(tracks, rows, 0, playlistId);
+  else remotePlay(tracks, 0, playlistId);
 }
 
-function remotePlayClick(tracks, index) {
+function remotePlayClick(tracks, index, playlistId = null) {
   const s = targetState();
   if (s?.track?.path === tracks[index].path) {
     remoteCall(s.playing ? 'pause' : 'resume');
-  } else if (target === 'host') {
+  } else {
+    remotePlay(tracks, index, playlistId);
+  }
+}
+
+// The host gets the whole list of songs. Another device already has the albums
+// and playlists on its page, so it only needs to know which one and which song.
+function remotePlay(tracks, index, playlistId = null) {
+  if (target === 'host') {
     const queue = tracks.map(t => ({ path: t.path, title: t.title, artist: t.artist, duration: t.duration }));
     remoteCall('play', { queue, index });
   } else {
-    remoteCall('play', { path: tracks[index].path });
+    remoteCall('play', { path: tracks[index].path, playlist: playlistId, index });
   }
 }
 
@@ -662,6 +675,7 @@ function connectEvents() {
 
   // A CD was ripped: show the new album without interrupting playback.
   events.addEventListener('library-updated', () => refreshLibrary());
+  events.addEventListener('playlists-changed', () => loadPlaylists());
 
   events.addEventListener('cd', e => renderCd(JSON.parse(e.data)));
 }
@@ -884,10 +898,28 @@ async function showFolder(folderPath) {
 const cacheUi = {
   summary: document.getElementById('cache-summary'),
   clear: document.getElementById('cache-clear'),
-  confirm: document.getElementById('confirm-clear'),
-  confirmText: document.getElementById('confirm-clear-text'),
   info: null,
 };
+
+// "Are you sure?" for anything that can't be undone. Resolves to true for OK.
+// Cancel has the focus, so pressing Enter by accident does nothing.
+const confirmUi = {
+  dialog: document.getElementById('confirm-dialog'),
+  title: document.getElementById('confirm-title'),
+  text: document.getElementById('confirm-text'),
+  ok: document.getElementById('confirm-ok'),
+};
+
+function confirmAction({ title, text, ok }) {
+  confirmUi.title.textContent = title;
+  confirmUi.text.textContent = text;
+  confirmUi.ok.textContent = ok;
+  confirmUi.dialog.returnValue = '';
+  confirmUi.dialog.showModal();
+  return new Promise(resolve => {
+    confirmUi.dialog.addEventListener('close', () => resolve(confirmUi.dialog.returnValue === 'ok'), { once: true });
+  });
+}
 
 function formatBytes(bytes) {
   if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(1)} GB`;
@@ -915,17 +947,15 @@ async function showCacheSummary() {
   }
 }
 
-cacheUi.clear.addEventListener('click', () => {
+cacheUi.clear.addEventListener('click', async () => {
   const { songs, bytes } = cacheUi.info;
-  cacheUi.confirmText.textContent =
-    `This deletes ${songCount(songs)} (${formatBytes(bytes)}) converted to AAC. ` +
-    'Your original files are not touched. Songs are converted again the next time they play in a browser.';
-  cacheUi.confirm.returnValue = '';
-  cacheUi.confirm.showModal();
-});
-
-cacheUi.confirm.addEventListener('close', async () => {
-  if (cacheUi.confirm.returnValue !== 'clear') return;
+  const ok = await confirmAction({
+    title: 'Clear converted songs?',
+    text: `This deletes ${songCount(songs)} (${formatBytes(bytes)}) converted to AAC. ` +
+      'Your original files are not touched. Songs are converted again the next time they play in a browser.',
+    ok: 'Clear',
+  });
+  if (!ok) return;
   cacheUi.clear.disabled = true;
   cacheUi.summary.textContent = 'Clearing…';
   try {
@@ -1016,7 +1046,8 @@ async function refreshLibrary() {
   cache.badges.clear();
   songsByPath.clear();
   await loadLibrary();
-  const entry = playingPath && songsByPath.get(playingPath);
+  // Songs from a playlist are re-pointed when the playlists are drawn again.
+  const entry = !player.playlistId && playingPath && songsByPath.get(playingPath);
   if (entry) {
     player.tracks = entry.tracks;
     player.rows = entry.rows;
@@ -1079,6 +1110,27 @@ function updateNowPlayingArt() {
   }
 }
 
+// A round button showing one of the ICONS. Used in album and playlist headers,
+// so clicking it must not also open or close the album.
+function iconButton(className, icon, label, onClick) {
+  const btn = el('button', `icon-btn ${className}`);
+  btn.type = 'button';
+  btn.innerHTML = ICONS[icon];
+  btn.title = label;
+  btn.setAttribute('aria-label', label);
+  btn.addEventListener('click', event => {
+    event.preventDefault();
+    event.stopPropagation();
+    onClick();
+  });
+  return btn;
+}
+
+// The big play button that starts an album or playlist from its first song.
+function playAllButton(name, onClick) {
+  return iconButton('play-all-btn', 'play', `Play all of ${name}`, onClick);
+}
+
 function renderAlbum(album) {
   const details = el('details', 'album');
   const summary = el('summary');
@@ -1094,15 +1146,7 @@ function renderAlbum(album) {
 
   const rows = [];
   const actions = el('div', 'album-actions');
-  const playAllBtn = el('button', 'play-all-btn', '▶ Play all');
-  playAllBtn.type = 'button';
-  playAllBtn.setAttribute('aria-label', `Play all of ${album.album}`);
-  playAllBtn.addEventListener('click', event => {
-    event.preventDefault();   // don't open/close the album
-    event.stopPropagation();
-    playAll(album.tracks, rows);
-  });
-  actions.append(playAllBtn);
+  actions.append(playAllButton(album.album, () => playAll(album.tracks, rows)));
 
   if (album.tracks.some(t => t.transcode)) {
     const note = el('div', 'transcode-note', 'Streams as AAC');
@@ -1112,6 +1156,16 @@ function renderAlbum(album) {
   }
   summary.append(actions);
   details.append(summary);
+
+  // Shown once the album is open: add every song to a playlist.
+  const tools = el('div', 'album-tools');
+  const addAlbum = el('button', 'section-btn', '+ Add album to playlist');
+  addAlbum.type = 'button';
+  addAlbum.addEventListener('click', () => {
+    openAddDialog(album.tracks.map(t => trackSnapshot(t, album.album)), `${album.album} — ${album.artist}`);
+  });
+  tools.append(addAlbum);
+  details.append(tools);
 
   const discs = new Set(album.tracks.map(t => t.disc ?? 1));
   let currentDisc = null;
@@ -1141,9 +1195,10 @@ function renderAlbum(album) {
       li.append(badge);
     }
     li.append(el('span', 'track-time', formatTime(track.duration)));
+    li.append(addToPlaylistButton(track, album.album));
     list.append(li);
     rows.push(li);
-    songsByPath.set(track.path, { tracks: album.tracks, rows, index, art: album.art });
+    songsByPath.set(track.path, { tracks: album.tracks, rows, index, art: album.art, album: album.album });
   });
   return details;
 }
@@ -1162,12 +1217,336 @@ async function loadLibrary() {
       if (track.transcode) setStatus(track.path, track.cacheStatus || 'needed');
     }
     pollWhileConverting();
+    if (playlistState.loaded) renderPlaylists();
     updateButtons();
   } catch (err) {
     summaryEl.textContent = `Could not load library: ${err.message}`;
     summaryEl.className = 'error';
   }
 }
+
+// ---- Playlists ----
+// Kept on the host in cache/playlist. Songs are found in the library by path, so a
+// playlist plays the same files (and uses the same AAC cache) as the albums.
+
+const playlistsEl = document.getElementById('playlists');
+const playlistState = {
+  lists: [],            // playlists from the server
+  views: new Map(),     // id -> { tracks, rows } as drawn on this page
+  open: new Set(),      // ids of playlists the listener has opened
+  loaded: false,
+};
+
+async function api(method, url, body) {
+  const res = await fetch(url, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : {},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+// The library's copy of a song (with its play URL), or null if it isn't there.
+function libraryTrack(path) {
+  const entry = songsByPath.get(path);
+  return entry ? entry.tracks[entry.index] : null;
+}
+
+// What a playlist stores about a song: enough to show it even if the file goes missing.
+function trackSnapshot(track, albumName) {
+  return { path: track.path, title: track.title, artist: track.artist, album: albumName ?? songsByPath.get(track.path)?.album ?? '' };
+}
+
+async function loadPlaylists() {
+  try {
+    playlistState.lists = (await api('GET', '/api/playlists')).playlists;
+    playlistState.loaded = true;
+  } catch (err) {
+    playlistsEl.replaceChildren(el('p', 'section-empty error', `Couldn't load playlists: ${err.message}`));
+    return;
+  }
+  renderPlaylists();
+  if (addUi.dialog.open) renderAddList();
+}
+
+function renderPlaylists() {
+  playlistState.views.clear();
+  if (playlistState.lists.length) {
+    playlistsEl.replaceChildren(...playlistState.lists.map(renderPlaylist));
+  } else {
+    playlistsEl.replaceChildren(el('p', 'section-empty', 'No playlists yet. Create one, then use + next to any song to add it.'));
+  }
+  // Keep playing from the redrawn playlist, so highlighting and skipping still work.
+  const view = player.playlistId && playlistState.views.get(player.playlistId);
+  const playingPath = player.tracks[player.index]?.path;
+  const index = view ? view.tracks.findIndex(t => t.path === playingPath) : -1;
+  if (index >= 0) {
+    player.tracks = view.tracks;
+    player.rows = view.rows;
+    player.index = index;
+  }
+  updateButtons();
+}
+
+function renderPlaylist(list) {
+  const details = el('details', 'album playlist');
+  details.open = playlistState.open.has(list.id);
+  details.addEventListener('toggle', () => {
+    if (details.open) playlistState.open.add(list.id); else playlistState.open.delete(list.id);
+  });
+
+  // Songs still in the library can play; missing ones are shown but skipped.
+  const entries = list.tracks.map(saved => ({ saved, track: libraryTrack(saved.path) }));
+  const tracks = entries.filter(e => e.track).map(e => e.track);
+  const rows = [];
+  playlistState.views.set(list.id, { tracks, rows });
+
+  const summary = el('summary');
+  summary.append(coverImage(tracks.length ? songsByPath.get(tracks[0].path)?.art : null, 'album-cover'));
+  const heading = el('div', 'album-heading');
+  heading.append(el('div', 'album-title', list.name));
+  const total = tracks.reduce((n, t) => n + (t.duration || 0), 0);
+  const missing = entries.length - tracks.length;
+  const meta = [songCount(list.tracks.length), formatTime(total), missing && `${missing} missing`].filter(Boolean).join(' · ');
+  const metaRow = el('div', 'album-meta');
+  metaRow.append(el('span', null, meta));
+  heading.append(metaRow);
+  summary.append(heading);
+
+  const actions = el('div', 'album-actions');
+  const playAllBtn = playAllButton(list.name, () => playAll(tracks, rows, list.id));
+  playAllBtn.disabled = !tracks.length;
+  actions.append(playAllBtn);
+  summary.append(actions);
+  details.append(summary);
+
+  if (entries.length) {
+    const ol = el('ol', 'tracks');
+    entries.forEach(({ saved, track }, position) => {
+      const li = el('li');
+      if (track) {
+        const index = rows.length;
+        const btn = el('button', 'play-btn', '▶');
+        btn.type = 'button';
+        btn.dataset.title = track.title;
+        btn.setAttribute('aria-label', `Play ${track.title}`);
+        btn.addEventListener('click', () => onPlayClick(tracks, rows, index, list.id));
+        li.append(btn);
+        rows.push(li);
+      } else {
+        li.classList.add('missing');
+        li.title = 'This song is no longer in the music folder';
+        li.append(el('span', 'play-btn placeholder', '–'));
+      }
+      li.append(el('span', 'track-no', position + 1));
+      const title = el('span', 'track-title', saved.title || saved.path);
+      const sub = [saved.artist, saved.album].filter(Boolean).join(' · ');
+      if (sub) title.append(el('span', 'track-sub', sub));
+      li.append(title);
+      li.append(el('span', 'track-time', formatTime(track?.duration)));
+      const remove = el('button', 'row-btn remove-btn', '✕');
+      remove.type = 'button';
+      remove.title = 'Remove from playlist';
+      remove.setAttribute('aria-label', `Remove ${saved.title} from ${list.name}`);
+      remove.addEventListener('click', () => removeFromPlaylist(list, position));
+      li.append(remove);
+      ol.append(li);
+    });
+    details.append(ol);
+  } else {
+    details.append(el('p', 'playlist-empty', 'No songs yet. Use + next to any song in an album to add it.'));
+  }
+
+  const tools = el('div', 'playlist-tools');
+  const rename = el('button', 'section-btn', 'Rename');
+  rename.type = 'button';
+  rename.addEventListener('click', () => renamePlaylist(list));
+  const del = el('button', 'section-btn danger', 'Delete playlist');
+  del.type = 'button';
+  del.addEventListener('click', () => deletePlaylist(list));
+  tools.append(rename, del);
+  details.append(tools);
+  return details;
+}
+
+async function removeFromPlaylist(list, position) {
+  const tracks = list.tracks.filter((_, i) => i !== position);
+  try {
+    await api('PATCH', `/api/playlists/${list.id}`, { tracks });
+    await loadPlaylists();
+  } catch (err) {
+    alert(`Couldn't remove the song: ${err.message}`);
+  }
+}
+
+async function deletePlaylist(list) {
+  const ok = await confirmAction({
+    title: 'Delete playlist?',
+    text: `“${list.name}” will be deleted. The ${songCount(list.tracks.length)} in it stay in your library.`,
+    ok: 'Delete',
+  });
+  if (!ok) return;
+  try {
+    await api('DELETE', `/api/playlists/${list.id}`);
+    playlistState.open.delete(list.id);
+    if (player.playlistId === list.id) player.playlistId = null;
+    await loadPlaylists();
+  } catch (err) {
+    alert(`Couldn't delete the playlist: ${err.message}`);
+  }
+}
+
+// ---- Naming a playlist (new or rename) ----
+
+const nameUi = {
+  dialog: document.getElementById('name-dialog'),
+  form: document.getElementById('name-form'),
+  title: document.getElementById('name-title'),
+  input: document.getElementById('name-input'),
+  message: document.getElementById('name-message'),
+  save: document.getElementById('name-save'),
+  cancel: document.getElementById('name-cancel'),
+  onSave: null,
+};
+
+// Shows the name dialog. onSave(name) does the work; if it throws, the error is
+// shown and the dialog stays open so the name can be fixed.
+function askName({ title, value = '', save, onSave }) {
+  nameUi.title.textContent = title;
+  nameUi.save.textContent = save;
+  nameUi.input.value = value;
+  nameUi.message.textContent = '';
+  nameUi.message.classList.remove('error');
+  nameUi.onSave = onSave;
+  nameUi.dialog.showModal();
+  nameUi.input.select();
+}
+
+nameUi.form.addEventListener('submit', async event => {
+  event.preventDefault();
+  const name = nameUi.input.value.trim();
+  if (!name) return;
+  nameUi.save.disabled = true;
+  try {
+    await nameUi.onSave(name);
+    nameUi.dialog.close();
+  } catch (err) {
+    nameUi.message.textContent = err.message;
+    nameUi.message.classList.add('error');
+  } finally {
+    nameUi.save.disabled = false;
+  }
+});
+nameUi.cancel.addEventListener('click', () => nameUi.dialog.close());
+
+function newPlaylist(tracks = []) {
+  return new Promise(resolve => {
+    askName({
+      title: 'New playlist',
+      save: 'Create',
+      onSave: async name => {
+        const playlist = await api('POST', '/api/playlists', { name, tracks });
+        playlistState.open.add(playlist.id);
+        await loadPlaylists();
+        resolve(playlist);
+      },
+    });
+    nameUi.dialog.addEventListener('close', () => resolve(null), { once: true });
+  });
+}
+
+function renamePlaylist(list) {
+  askName({
+    title: 'Rename playlist',
+    value: list.name,
+    save: 'Rename',
+    onSave: async name => {
+      await api('PATCH', `/api/playlists/${list.id}`, { name });
+      await loadPlaylists();
+    },
+  });
+}
+
+document.getElementById('new-playlist').addEventListener('click', () => newPlaylist());
+
+// ---- Adding a song to a playlist ----
+
+const addUi = {
+  dialog: document.getElementById('add-dialog'),
+  song: document.getElementById('add-song'),
+  list: document.getElementById('add-list'),
+  message: document.getElementById('add-message'),
+  newBtn: document.getElementById('add-new'),
+  tracks: [],
+};
+
+function addToPlaylistButton(track, albumName) {
+  const btn = el('button', 'row-btn add-btn', '+');
+  btn.type = 'button';
+  btn.title = 'Add to a playlist';
+  btn.setAttribute('aria-label', `Add ${track.title} to a playlist`);
+  btn.addEventListener('click', () => {
+    openAddDialog([trackSnapshot(track, albumName)], [track.title, track.artist].filter(Boolean).join(' — '));
+  });
+  return btn;
+}
+
+// tracks: the songs to add (one song, or a whole album). label says what they are.
+function openAddDialog(tracks, label) {
+  addUi.tracks = tracks;
+  addUi.song.textContent = tracks.length > 1 ? `${label} (${songCount(tracks.length)})` : label;
+  addUi.message.textContent = '';
+  addUi.message.classList.remove('error');
+  renderAddList();
+  addUi.dialog.showModal();
+}
+
+// One button per playlist; ones that already have the song say so.
+function renderAddList() {
+  const items = playlistState.lists.map(list => {
+    const inList = new Set(list.tracks.map(t => t.path));
+    const already = addUi.tracks.filter(t => inList.has(t.path)).length;
+    const has = already === addUi.tracks.length;
+    let meta = songCount(list.tracks.length);
+    if (has) meta = addUi.tracks.length > 1 ? '✓ All added' : '✓ Added';
+    else if (already) meta = `${already} of ${addUi.tracks.length} already in it`;
+    const li = el('li');
+    const btn = el('button', `add-choice${has ? ' added' : ''}`);
+    btn.type = 'button';
+    btn.disabled = has;
+    btn.append(el('span', 'add-choice-name', list.name));
+    btn.append(el('span', 'add-choice-meta', meta));
+    btn.addEventListener('click', () => addTo(list));
+    li.append(btn);
+    return li;
+  });
+  if (!items.length) items.push(el('li', 'section-empty', 'No playlists yet.'));
+  addUi.list.replaceChildren(...items);
+}
+
+async function addTo(list) {
+  try {
+    const { added } = await api('POST', `/api/playlists/${list.id}/tracks`, { tracks: addUi.tracks });
+    addUi.message.textContent = addUi.tracks.length > 1
+      ? `Added ${songCount(added)} to ${list.name}.`
+      : `Added to ${list.name}.`;
+    addUi.message.classList.remove('error');
+    await loadPlaylists();
+  } catch (err) {
+    addUi.message.textContent = `Couldn't add it: ${err.message}`;
+    addUi.message.classList.add('error');
+  }
+}
+
+addUi.newBtn.addEventListener('click', async () => {
+  const playlist = await newPlaylist(addUi.tracks);
+  if (playlist) {
+    addUi.message.textContent = `Added to ${playlist.name}.`;
+    addUi.message.classList.remove('error');
+  }
+});
 
 // Find out whether the host can play music, apply the remembered target, then
 // load the library and join the other devices.
@@ -1182,6 +1561,7 @@ async function init() {
   setTarget(target, { stopOther: false });
   await loadCd();
   await loadLibrary();
+  await loadPlaylists();
   connectEvents();
 }
 

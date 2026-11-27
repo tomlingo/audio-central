@@ -9,6 +9,7 @@ import { CoverArt, imageType } from './art.js';
 import { DeviceHub } from './devices.js';
 import { Settings, isFromHost, listFolders } from './settings.js';
 import { CdRipper } from './cdrip.js';
+import { Playlists } from './playlists.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -25,6 +26,7 @@ const transcoder = new Transcoder({ musicDir, cacheDir: CACHE_DIR, ffmpegPath: F
 const hostPlayer = new HostPlayer({ musicDir, ffplayPath: FFPLAY });
 const coverArt = new CoverArt({ musicDir, cacheDir: CACHE_DIR });
 const deviceHub = new DeviceHub();
+const playlists = new Playlists(path.join(CACHE_DIR, 'playlist'));
 let albumsByFolder = new Map();   // album folder -> album, from the latest library scan
 
 // Rips audio CDs put in the host's drive into the music folder.
@@ -147,6 +149,33 @@ app.post('/api/cache/clear', async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+// ---- Playlists ----
+// Stored as JSON files in cache/playlist. Every change tells open pages to redraw them.
+
+function playlistRoute(fn) {
+  return async (req, res) => {
+    try {
+      const result = await fn(req.body || {}, req.params);
+      deviceHub.broadcast('playlists-changed', {});
+      res.json(result ?? { ok: true });
+    } catch (err) {
+      res.status(err.status || 500).json({ error: err.message });
+    }
+  };
+}
+
+app.get('/api/playlists', async (req, res) => {
+  try {
+    res.json({ playlists: await playlists.list() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+app.post('/api/playlists', playlistRoute(b => playlists.create(b.name, b.tracks)));
+app.patch('/api/playlists/:id', playlistRoute((b, p) => playlists.update(p.id, b)));
+app.post('/api/playlists/:id/tracks', playlistRoute((b, p) => playlists.addTracks(p.id, b.tracks)));
+app.delete('/api/playlists/:id', playlistRoute((b, p) => playlists.remove(p.id)));
 
 // ---- Settings ----
 // Anyone can see them; only the host computer itself can change them or browse its folders.
