@@ -129,11 +129,13 @@ function setFullPlayer(open) {
     }
     fullPlayer.collapse.focus({ preventScroll: true });
     updatePlayerHeight();
+    restartIdleTimer();
     playAnimation(playerBar, 'fp-opening').then(() => playerBar.classList.remove('fp-opening'));
     fullPlayerClosing = null;
     return Promise.resolve();
   }
 
+  wakeFromIdle(false);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   if (fullPlayer.pushed) {
     fullPlayer.pushed = false;
@@ -347,3 +349,110 @@ function settleBack(el, from) {
   playerBar.addEventListener('pointerup', finish);
   playerBar.addEventListener('pointercancel', finish);
 })();
+
+// ---- Full-screen player: resting view ----
+// On computers and tablets held sideways, after 10 seconds without a touch, mouse
+// movement or key press, the controls fade away, the cover moves to the middle and
+// grows, and the song's title and a thin progress bar show at the bottom. Any
+// touch, mouse movement or key brings the controls back.
+
+const IDLE_AFTER_MS = 10000;
+const landscapeQuery = matchMedia('(orientation: landscape)');
+const idleView = {
+  box: playerBar.querySelector('.np-idle'),
+  title: playerBar.querySelector('.np-idle-title'),
+  sub: playerBar.querySelector('.np-idle-sub'),
+  time: playerBar.querySelector('.np-idle-time'),
+  duration: playerBar.querySelector('.np-idle-duration'),
+  fill: playerBar.querySelector('.np-idle-fill'),
+  timer: null,
+  ticker: null,
+  lastPointer: null,
+};
+
+function isIdle() {
+  return playerBar.classList.contains('idle');
+}
+
+function canRest() {
+  return isFullPlayerOpen() && !playerBar.classList.contains('fp-closing')
+    && !mobileQuery.matches && landscapeQuery.matches
+    && !document.querySelector('dialog[open]');
+}
+
+function restartIdleTimer() {
+  clearTimeout(idleView.timer);
+  idleView.timer = canRest() ? setTimeout(goIdle, IDLE_AFTER_MS) : null;
+}
+
+// Where the cover goes: the middle of the screen above the caption, as big as fits.
+function placeRestingCover() {
+  const cover = nowPlayingArt;
+  const size = Math.max(cover.offsetWidth, cover.offsetHeight);   // offset sizes ignore the transform
+  if (!size) return;
+  const captionSpace = idleView.box.offsetHeight + 48;
+  const top = 32;
+  const room = Math.max(100, window.innerHeight - captionSpace - top);
+  const target = Math.min(room * 0.94, window.innerWidth * 0.7);
+  const fromX = cover.offsetLeft + size / 2;
+  const fromY = cover.offsetTop + cover.offsetHeight / 2;
+  playerBar.style.setProperty('--idle-x', `${window.innerWidth / 2 - fromX}px`);
+  playerBar.style.setProperty('--idle-y', `${top + room / 2 - fromY}px`);
+  playerBar.style.setProperty('--idle-scale', String(target / size));
+}
+
+function updateIdleView() {
+  if (idleView.title.textContent !== fullPlayer.title.textContent) idleView.title.textContent = fullPlayer.title.textContent;
+  if (idleView.sub.textContent !== fullPlayer.sub.textContent) idleView.sub.textContent = fullPlayer.sub.textContent;
+  const max = Number(remote.seek.max) || 0;
+  const value = Number(remote.seek.value) || 0;
+  idleView.time.textContent = formatTime(value) || '0:00';
+  idleView.duration.textContent = formatTime(max) || '0:00';
+  idleView.fill.style.setProperty('--progress', max ? String(Math.min(1, value / max)) : '0');
+}
+
+function goIdle() {
+  if (!canRest()) return;
+  updateIdleView();
+  placeRestingCover();
+  playerBar.classList.add('idle');
+  clearInterval(idleView.ticker);
+  idleView.ticker = setInterval(updateIdleView, 500);
+}
+
+// restart: start counting again (false when the full-screen player is closing).
+function wakeFromIdle(restart = true) {
+  if (isIdle()) {
+    playerBar.classList.remove('idle');
+    clearInterval(idleView.ticker);
+    idleView.ticker = null;
+  }
+  if (restart) restartIdleTimer();
+  else clearTimeout(idleView.timer);
+}
+
+function onActivity() {
+  if (isFullPlayerOpen()) wakeFromIdle();
+}
+// A cover moving under a still mouse can fire pointermove without it moving: ignore those.
+document.addEventListener('pointermove', event => {
+  const last = idleView.lastPointer;
+  idleView.lastPointer = [event.clientX, event.clientY];
+  if (last && last[0] === event.clientX && last[1] === event.clientY) return;
+  onActivity();
+}, { passive: true });
+for (const name of ['pointerdown', 'keydown', 'wheel', 'touchstart']) {
+  document.addEventListener(name, onActivity, { capture: true, passive: true });
+}
+for (const query of [mobileQuery, landscapeQuery]) {
+  query.addEventListener('change', () => wakeFromIdle(isFullPlayerOpen()));
+}
+window.addEventListener('resize', () => { if (isIdle()) placeRestingCover(); });
+
+// The full-screen cover takes the shape of the picture, so covers that aren't
+// quite square aren't framed by empty bands.
+nowPlayingArt.querySelector('img').addEventListener('load', event => {
+  const { naturalWidth: w, naturalHeight: h } = event.target;
+  if (w && h) nowPlayingArt.style.setProperty('--cover-ratio', String(w / h));
+  if (isIdle()) placeRestingCover();
+});

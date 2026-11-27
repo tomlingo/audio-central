@@ -85,6 +85,16 @@
       <div id="np-title" class="np-title"></div>
       <div id="np-sub" class="np-sub"></div>
     </div>
+    <!-- Shown instead of the controls while the full-screen player is left alone -->
+    <div class="np-idle" aria-hidden="true">
+      <div class="np-idle-title"></div>
+      <div class="np-idle-sub"></div>
+      <div class="np-idle-bar">
+        <span class="np-idle-time"></span>
+        <div class="np-idle-track"><div class="np-idle-fill"></div></div>
+        <span class="np-idle-duration"></span>
+      </div>
+    </div>
     <div id="now-playing">Nothing playing</div>
     <audio id="audio" preload="none" hidden></audio>
     <!-- The same controls work for this page's own player, the host and other devices -->
