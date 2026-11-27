@@ -11,7 +11,7 @@ function needsTranscode(codec) {
 }
 
 // Short, familiar names for the codecs the tag reader reports.
-function codecName(codec = '', filePath = '') {
+export function codecName(codec = '', filePath = '') {
   if (/layer 3/i.test(codec)) return 'MP3';
   if (/alac|apple lossless/i.test(codec)) return 'ALAC';
   if (/flac/i.test(codec)) return 'FLAC';
@@ -25,7 +25,7 @@ function codecName(codec = '', filePath = '') {
 
 // One label for the album, e.g. "MP3 · 320 kbps", "AAC · 256 kbps" or
 // "FLAC · 16-bit / 44.1 kHz". Albums mixing formats list each.
-function describeAlbumFormat(tracks) {
+export function describeAlbumFormat(tracks) {
   const groups = new Map();   // codec -> qualities
   for (const q of tracks.map(t => t.quality).filter(Boolean)) {
     if (!groups.has(q.codec)) groups.set(q.codec, []);
@@ -95,7 +95,7 @@ export async function findAudioFiles(dir, isTop = true) {
 // Fallback info from folder/file names when tags are missing.
 // Handles "Artist - Album (2009) [MP3]/Disc 1/01. Title.mp3" and
 // "Artist/Album/01 Title.mp3" style layouts.
-function guessFromPath(filePath, root) {
+export function guessFromPath(filePath, root) {
   const parts = path.relative(root, filePath).split(path.sep);
   const fileName = parts.pop();
   let disc = null;
@@ -226,6 +226,7 @@ export class LibraryIndex {
     this.albums = null;
     this.scanning = null;
     this.again = false;
+    this.saved = Promise.resolve();
     try {
       const saved = JSON.parse(fsSync.readFileSync(file, 'utf8'));
       if (saved.version === 1) this.tags = new Map(Object.entries(saved.files));
@@ -262,7 +263,8 @@ export class LibraryIndex {
           this.again = false;
           this.albums = await scanLibrary(this.root, this.tags);
         } while (this.again);
-        this.save().catch(err => console.error(`Couldn't save the library index: ${err.message}`));
+        // Saved in the background; `saved` lets anyone who needs to wait for it.
+        this.saved = this.save().catch(err => console.error(`Couldn't save the library index: ${err.message}`));
         return this.albums;
       } finally {
         this.scanning = null;

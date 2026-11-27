@@ -11,7 +11,8 @@ npm start
 
 Then open http://localhost:3000.
 
-Use `npm run dev` to restart the server automatically when files change.
+Use `npm run dev` to restart the server automatically when files change, and
+`npm test` to run the tests (in `test/`; they use throwaway folders, never your music).
 
 Your music is read from `C:\Music` (change it in Settings on the host computer, or
 set `MUSIC_DIR`). Converted songs and playlists are kept in `cache/`.
@@ -28,6 +29,8 @@ playlists.js     Playlists, one JSON file each in cache/playlist
 art.js           Album covers (folder, embedded, or MusicBrainz)
 cdrip.js         Rips audio CDs to AAC or FLAC
 settings.js      settings.json (music folder, CD options)
+security.js      Refuses changes sent from other websites
+test/            Automated tests (npm test)
 public/          Web interface: index.html, style.css, and js/ with the page's
                  code split by feature (core, playback, remote control, device
                  picker, full-screen player, CD, settings, library, playlists,

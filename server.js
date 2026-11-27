@@ -12,6 +12,7 @@ import { DeviceHub } from './devices.js';
 import { Settings, isFromHost, listFolders } from './settings.js';
 import { CdRipper } from './cdrip.js';
 import { Playlists } from './playlists.js';
+import { sameOriginOnly } from './security.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -89,31 +90,7 @@ const cdRipper = new CdRipper({
 
 app.use(express.json());
 
-// Changes (anything but reading) must come from Audio Central's own pages. Without
-// this, a web page on another site could make the browser send requests that need
-// no data (start a rip, eject, clear the cache, stop the host...) to this server.
-// Browsers say where a request comes from (Sec-Fetch-Site, Origin); tools like curl
-// send neither and are allowed.
-app.use((req, res, next) => {
-  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
-  const site = req.get('Sec-Fetch-Site');
-  if (site && site !== 'same-origin' && site !== 'none') {
-    return res.status(403).json({ error: 'Requests from other websites are not allowed' });
-  }
-  const origin = req.get('Origin');
-  if (origin && origin !== 'null') {
-    let host = '';
-    try {
-      host = new URL(origin).host;
-    } catch {
-      // unreadable Origin: treat as foreign
-    }
-    if (host !== req.get('Host')) {
-      return res.status(403).json({ error: 'Requests from other websites are not allowed' });
-    }
-  }
-  next();
-});
+app.use(sameOriginOnly);
 
 // Open pages ("devices") that can be controlled from other devices
 app.get('/api/events', (req, res) => deviceHub.connect(req, res));
