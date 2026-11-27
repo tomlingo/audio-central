@@ -629,6 +629,8 @@ const fullPlayer = {
   collapse: document.getElementById('player-collapse'),
   from: document.getElementById('np-from'),
   title: document.getElementById('np-title'),
+  fullscreen: document.getElementById('np-fullscreen'),
+  backdrop: document.querySelector('.np-backdrop'),
   sub: document.getElementById('np-sub'),
   pending: false,   // open once the chosen song shows up in the player
   pushed: false,    // a history entry was added, so Back closes the player
@@ -662,7 +664,7 @@ function lockPageScroll(lock) {
 }
 
 function setFullPlayer(open) {
-  open = open && mobileQuery.matches && !playerBar.hidden;
+  open = open && !playerBar.hidden;
   if (isFullPlayerOpen() === open) return;
   playerBar.classList.toggle('expanded', open);
   document.documentElement.classList.toggle('full-player-open', open);
@@ -672,9 +674,12 @@ function setFullPlayer(open) {
     history.pushState({ fullPlayer: true }, '');
     fullPlayer.pushed = true;
     fullPlayer.collapse.focus({ preventScroll: true });
-  } else if (fullPlayer.pushed) {
-    fullPlayer.pushed = false;
-    if (history.state?.fullPlayer) history.back();
+  } else {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (fullPlayer.pushed) {
+      fullPlayer.pushed = false;
+      if (history.state?.fullPlayer) history.back();
+    }
   }
   updatePlayerHeight();
 }
@@ -686,8 +691,8 @@ function openFullPlayerSoon() {
 
 function applyMobileUi() {
   document.documentElement.classList.toggle('mobile-ui', mobileQuery.matches);
-  if (!mobileQuery.matches) setFullPlayer(false);
-  if (typeof updateTitleJump === 'function' && document.readyState !== 'loading') updateTitleJump();
+  // "Fill the screen" is for computers (phones are already edge to edge).
+  fullPlayer.fullscreen.hidden = mobileQuery.matches || !document.fullscreenEnabled;
 }
 mobileQuery.addEventListener('change', applyMobileUi);
 applyMobileUi();
@@ -697,8 +702,33 @@ window.addEventListener('popstate', () => {
   fullPlayer.pushed = false;   // the entry is already gone
   setFullPlayer(false);
 });
+// Keyboard in the full-screen player: Space plays/pauses, ← → skip songs, Esc closes.
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && isFullPlayerOpen()) setFullPlayer(false);
+  if (!isFullPlayerOpen() || event.ctrlKey || event.metaKey || event.altKey) return;
+  const tag = event.target.tagName;
+  const onControl = tag === 'INPUT' || tag === 'BUTTON' || tag === 'TEXTAREA' || tag === 'SELECT';
+  if (event.key === 'Escape') {
+    if (!document.fullscreenElement) setFullPlayer(false);   // Esc leaves browser full screen first
+  } else if (event.key === ' ' && !onControl) {
+    event.preventDefault();
+    if (!remote.toggle.disabled) remote.toggle.click();
+  } else if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && tag !== 'INPUT') {
+    event.preventDefault();
+    skip(event.key === 'ArrowRight' ? 1 : -1);
+  }
+});
+
+// ⛶ fills the whole monitor (hides the browser's tabs and address bar).
+fullPlayer.fullscreen.addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else document.documentElement.requestFullscreen().catch(() => {});
+});
+document.addEventListener('fullscreenchange', () => {
+  const on = Boolean(document.fullscreenElement);
+  fullPlayer.fullscreen.innerHTML = on ? '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M9 4a1 1 0 0 1 1 1v3.5A1.5 1.5 0 0 1 8.5 10H5a1 1 0 0 1 0-2h3V5a1 1 0 0 1 1-1Zm6 0a1 1 0 0 1 1 1v3h3a1 1 0 0 1 0 2h-3.5A1.5 1.5 0 0 1 14 8.5V5a1 1 0 0 1 1-1ZM4 15a1 1 0 0 1 1-1h3.5a1.5 1.5 0 0 1 1.5 1.5V19a1 1 0 0 1-2 0v-3H5a1 1 0 0 1-1-1Zm10 .5a1.5 1.5 0 0 1 1.5-1.5H19a1 1 0 0 1 0 2h-3v3a1 1 0 0 1-2 0v-3.5Z"/></svg>' : '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9a1 1 0 0 1 0 2H6v3a1 1 0 0 1-2 0Zm11-5h3.5A1.5 1.5 0 0 1 20 5.5V9a1 1 0 0 1-2 0V6h-3a1 1 0 0 1 0-2ZM5 14a1 1 0 0 1 1 1v3h3a1 1 0 0 1 0 2H5.5A1.5 1.5 0 0 1 4 18.5V15a1 1 0 0 1 1-1Zm14 0a1 1 0 0 1 1 1v3.5a1.5 1.5 0 0 1-1.5 1.5H15a1 1 0 0 1 0-2h3v-3a1 1 0 0 1 1-1Z"/></svg>';
+  const label = on ? 'Leave full screen' : 'Fill the screen';
+  fullPlayer.fullscreen.title = label;
+  fullPlayer.fullscreen.setAttribute('aria-label', label);
 });
 fullPlayer.collapse.addEventListener('click', () => setFullPlayer(false));
 // "Playing from …" closes the full-screen player and shows the song in its list.
@@ -720,6 +750,8 @@ function updateFullPlayerMeta() {
     : '';
   fullPlayer.from.hidden = !name;
   const src = path ? songsByPath.get(path)?.art : null;
+  const backdrop = src ? `url("${src}")` : '';
+  if (fullPlayer.backdrop.style.backgroundImage !== backdrop) fullPlayer.backdrop.style.backgroundImage = backdrop;
   coverAccent(src).then(rgb => {
     if (rgb) playerBar.style.setProperty('--accent-rgb', rgb.join(' '));
     else playerBar.style.removeProperty('--accent-rgb');
@@ -1279,13 +1311,11 @@ function showPlayingSong() {
 }
 nowPlayingArt.addEventListener('click', jumpToPlayingSong);
 
-// The cover and title on the bottom bar: on phones they open the full-screen
-// player (which has its own way back to the song); on computers they jump
-// straight to the song. In the full-screen player they are just for looking at.
+// The cover and title on the bottom bar open the full-screen player, which has
+// "Playing from … ›" to get back to the song. In the full-screen player they are
+// just for looking at.
 function jumpToPlayingSong() {
-  if (isFullPlayerOpen()) return;
-  if (mobileQuery.matches) setFullPlayer(true);
-  else showPlayingSong();
+  if (!isFullPlayerOpen()) setFullPlayer(true);
 }
 
 // The song title does the same, while a song is loaded.
@@ -1302,10 +1332,9 @@ nowPlayingEl.addEventListener('keydown', event => {
 
 // Make the title act as a button only when there is a song to jump to.
 function updateTitleJump() {
-  const mobile = mobileQuery.matches;
   const track = target === 'client' ? player.tracks[player.index] : targetState()?.track;
-  const canJump = mobile ? Boolean(track) : Boolean(activeRow().source);
-  const label = mobile ? 'Open the full-screen player' : 'Show the playing song';
+  const canJump = Boolean(track);
+  const label = 'Open the full-screen player';
   nowPlayingArt.title = label;
   nowPlayingArt.setAttribute('aria-label', label);
   nowPlayingEl.classList.toggle('jump', canJump);

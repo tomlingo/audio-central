@@ -1460,7 +1460,7 @@ html.full-player-open body {
   height: 36px;
 }
 
-.player.expanded .host-volume {
+.mobile-ui .player.expanded .host-volume {
   display: none;
 }
 
@@ -1528,4 +1528,127 @@ html.full-player-open body {
 /* The bar at the bottom keeps clear of the iPhone's home indicator */
 .player:not(.expanded) {
   padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+}
+
+/* ---- Full-screen player on computers ---- */
+.np-backdrop,
+.np-fullscreen[hidden] {
+  display: none;
+}
+
+html:not(.mobile-ui) .player.expanded {
+  display: grid;
+  grid-template-columns: auto minmax(18rem, 34rem);
+  grid-template-rows: auto 1fr auto auto 1fr;
+  grid-template-areas:
+    "top top"
+    "cover ."
+    "cover meta"
+    "cover controls"
+    "cover .";
+  justify-content: center;
+  column-gap: clamp(2rem, 5vw, 5rem);
+  padding: 1.25rem 2rem 2rem;
+  overflow: hidden;
+  isolation: isolate;
+  background: #101010;
+}
+
+/* A blurred, darkened copy of the cover behind everything */
+html:not(.mobile-ui) .player.expanded .np-backdrop {
+  display: block;
+  position: absolute;
+  inset: -60px;
+  z-index: -1;
+  background-size: cover;
+  background-position: center;
+  filter: blur(50px) brightness(0.4) saturate(1.3);
+}
+
+html:not(.mobile-ui) .player.expanded .np-top {
+  grid-area: top;
+  padding: 0 4.5rem 0 0;
+}
+
+html:not(.mobile-ui) .player.expanded .np-fullscreen {
+  margin-left: auto;
+  background: rgb(0 0 0 / 0.35);
+}
+
+html:not(.mobile-ui) .player.expanded #host-stop {
+  top: 1.25rem;
+  right: 2rem;
+}
+
+/* The cover: big, square, always fitting the screen height */
+html:not(.mobile-ui) .player.expanded .player-cover {
+  grid-area: cover;
+  align-self: center;
+  flex: none;
+  width: min(70vh, 45vw);
+  height: min(70vh, 45vw);
+  max-height: none;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 0.25);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+}
+
+html:not(.mobile-ui) .player.expanded .player-cover img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+
+html:not(.mobile-ui) .player.expanded .np-meta {
+  grid-area: meta;
+  padding: 0 0 1.25rem;
+}
+
+html:not(.mobile-ui) .player.expanded .np-title {
+  font-size: clamp(1.5rem, 2.6vw, 2.4rem);
+  line-height: 1.15;
+}
+
+html:not(.mobile-ui) .player.expanded .np-sub {
+  font-size: 1.05rem;
+  margin-top: 0.5rem;
+}
+
+html:not(.mobile-ui) .player.expanded .host-controls {
+  grid-area: controls;
+  justify-content: flex-start;
+  align-content: start;
+  gap: 1.25rem 1.5rem;
+  padding: 0;
+}
+
+html:not(.mobile-ui) .player.expanded .transport {
+  gap: 1.25rem;
+}
+
+html:not(.mobile-ui) .player.expanded .host-btn {
+  width: 3.25rem;
+  height: 3.25rem;
+}
+
+html:not(.mobile-ui) .player.expanded .toggle-btn {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+
+html:not(.mobile-ui) .player.expanded #host-stop,
+html:not(.mobile-ui) .player.expanded .np-collapse,
+html:not(.mobile-ui) .player.expanded .np-fullscreen {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+html:not(.mobile-ui) .player.expanded .host-volume {
+  order: 2;
+  margin-left: auto;
+}
+
+html:not(.mobile-ui) .player.expanded .host-volume input {
+  width: 110px;
 }
