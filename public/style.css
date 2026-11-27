@@ -2615,3 +2615,53 @@ html:not(.mobile-ui).layout-carousel .album.is-center .album-meta {
   width: 26px;
   height: 26px;
 }
+
+/* ---- Keep clear of the iPhone's camera cutout ----
+   Held sideways, the notch / Dynamic Island sits on the left or right edge. These
+   add the phone's "safe area" on top of the usual margins (on other screens the
+   safe area is 0, so nothing changes). */
+main {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+html:not(.mobile-ui).layout-carousel main {
+  padding-left: max(2rem, env(safe-area-inset-left));
+  padding-right: max(2rem, env(safe-area-inset-right));
+}
+
+.player:not(.expanded) {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+/* Full-screen player: the Stop button in the corner */
+.player.expanded #host-stop {
+  top: calc(0.6rem + env(safe-area-inset-top));
+  right: calc(1rem + env(safe-area-inset-right));
+}
+
+/* The full-screen player's right-hand column, and its top row, in landscape */
+@media (orientation: landscape) {
+  .player.expanded .np-top {
+    padding-right: calc(4.5rem + env(safe-area-inset-right));
+  }
+}
+
+/* Device list sheet on phones */
+.output-dialog.sheet .output-panel {
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+}
+
+/* "Another device wants to play here" banner */
+.tap-banner {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+/* The Settings title takes the focus when the dialog opens (so phones don't pop up
+   the keyboard for the first field); it doesn't need a focus ring. */
+#settings-title:focus {
+  outline: none;
+}
