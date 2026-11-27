@@ -2721,6 +2721,14 @@ function itemContent(details) {
 }
 
 function fillPanelHead(panel, details) {
+  // The cover (shown in the carousel, where the album's card has slid away).
+  const cover = panel.querySelector('.grid-detail-cover');
+  const img = cover.querySelector('img');
+  const src = details.dataset.art || '';
+  if (img.getAttribute('src') !== src) {
+    cover.classList.toggle('no-art', !src);
+    if (src) img.src = src; else img.removeAttribute('src');
+  }
   panel.querySelector('.grid-detail-title').textContent = details.querySelector('.album-title')?.textContent ?? '';
   panel.querySelector('.grid-detail-meta').textContent = details.querySelector('.album-meta span')?.textContent ?? '';
 }
@@ -2728,6 +2736,8 @@ function fillPanelHead(panel, details) {
 function buildPanel(details) {
   const panel = el('section', 'grid-detail');
   const head = el('div', 'grid-detail-head');
+  const cover = coverImage(null, 'grid-detail-cover');
+  head.append(cover);
   const text = el('div', 'grid-detail-text');
   text.append(el('div', 'grid-detail-title'), el('div', 'grid-detail-meta'));
   const close = el('button', 'row-btn grid-detail-close', '✕');
