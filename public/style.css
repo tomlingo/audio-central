@@ -1804,3 +1804,49 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
     animation: none;
   }
 }
+
+/* Settings: "Other devices playing here" */
+.radio-col {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.radio-col label {
+  display: block;
+  margin: 0;
+  color: #eee;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.radio-col .hint {
+  display: block;
+  margin-left: 1.6rem;
+  color: #888;
+  font-size: 0.8rem;
+}
+
+.settings-help {
+  margin-top: 0.75rem;
+  color: #bbb;
+  font-size: 0.85rem;
+}
+
+.settings-help summary {
+  cursor: pointer;
+  color: #ddd;
+}
+
+.settings-help p,
+.settings-help ul {
+  margin: 0.5rem 0 0;
+  line-height: 1.45;
+}
+
+.settings-help ul {
+  padding-left: 1.1rem;
+}
+
+.settings-help li + li {
+  margin-top: 0.3rem;
+}

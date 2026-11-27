@@ -109,6 +109,30 @@
         <input id="device-name-input" class="text-input" type="text" maxlength="40" autocomplete="off">
         <p class="settings-note">Shown in the Play on list on your other devices.</p>
       </div>
+      <fieldset class="settings-group">
+        <legend>Other devices playing here</legend>
+        <div class="radio-col">
+          <label><input type="radio" name="remote-play" value="always"> Always allow
+            <span class="hint">music starts as soon as another device picks this one</span></label>
+          <label><input type="radio" name="remote-play" value="ask"> Ask each time
+            <span class="hint">a prompt on this device to allow it</span></label>
+          <label><input type="radio" name="remote-play" value="never"> Never
+            <span class="hint">other devices can't choose this one</span></label>
+        </div>
+        <details class="settings-help">
+          <summary>Stop needing a tap to start the music</summary>
+          <p>Browsers won't let a page start sound until it has been touched once.
+            Audio Central gets ready the moment you touch the page, so one tap after opening it is enough.
+            To not need even that:</p>
+          <ul>
+            <li><b>Edge:</b> click the icon left of the address › Permissions for this site › Media autoplay › Allow.</li>
+            <li><b>Firefox:</b> click the icon left of the address › Autoplay › Allow Audio and Video.</li>
+            <li><b>Safari on a Mac:</b> Safari menu › Settings for This Website › Auto-Play › Allow All Auto-Play.</li>
+            <li><b>Chrome:</b> there's no switch; Chrome learns to allow it once you've played music on this site a few times.</li>
+            <li><b>iPhone and iPad:</b> there's no setting; tap the page once after opening it and leave it open.</li>
+          </ul>
+        </details>
+      </fieldset>
       <label for="music-dir">Music folder</label>
       <div class="folder-row">
         <input id="music-dir" type="text" spellcheck="false" autocomplete="off">
@@ -153,6 +177,18 @@
       <h2 id="output-title">Play on</h2>
       <ul id="output-list" class="output-list"></ul>
     </div>
+  </dialog>
+  <!-- Another device wants to play here (when this device is set to ask) -->
+  <dialog id="remote-ask" class="settings-dialog confirm-dialog" aria-labelledby="remote-ask-title">
+    <form method="dialog">
+      <h2 id="remote-ask-title">Play here?</h2>
+      <p id="remote-ask-text"></p>
+      <p class="settings-note">An allowed device can control this one until this page is reloaded.</p>
+      <div class="dialog-actions">
+        <button type="submit" value="no">Not now</button>
+        <button type="submit" value="yes" class="primary" autofocus>Allow</button>
+      </div>
+    </form>
   </dialog>
   <!-- Asks "are you sure?" before something that can't be undone -->
   <dialog id="confirm-dialog" class="settings-dialog confirm-dialog" aria-labelledby="confirm-title">

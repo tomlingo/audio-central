@@ -60,6 +60,11 @@ const me = {
   id: storageGet(sessionStorage, 'deviceId') || randomId(),
   name: storageGet(localStorage, 'deviceName') || guessDeviceName(),
   kind: guessDeviceKind(),
+  // Whether other devices may play here: 'always', 'ask' or 'never' (set in Settings).
+  remotePolicy: ['always', 'ask', 'never'].includes(storageGet(localStorage, 'remotePlay'))
+    ? storageGet(localStorage, 'remotePlay') : 'ask',
+  trusted: new Set(),  // devices allowed (when asking) until this page reloads
+  notice: null,        // { text, until }: a message shown on the device that sent a command
   needsTap: false,     // the browser blocked playback until someone touches this page
 };
 storageSet(sessionStorage, 'deviceId', me.id);
@@ -363,6 +368,27 @@ audio.addEventListener('timeupdate', () => {
 
 tapBanner.addEventListener('click', tryPlay);
 
+// Browsers only let a page start sound after it has been touched. On the first touch
+// or key press, play a moment of silence: from then on this page can start music by
+// itself, so other devices can play here without anyone tapping it.
+const SILENCE = 'data:audio/wav;base64,UklGRiwAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQgAAAAAAAAAAAAAAA==';
+let audioUnlocked = false;
+function unlockAudio() {
+  if (audioUnlocked) return;
+  audioUnlocked = true;
+  if (audio.getAttribute('src')) return;   // already playing something real
+  audio.src = SILENCE;
+  audio.play().catch(() => {}).finally(() => {
+    if (audio.getAttribute('src') !== SILENCE) return;   // real music started meanwhile
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+  });
+}
+for (const type of ['pointerdown', 'touchend', 'keydown']) {
+  document.addEventListener(type, unlockAudio, { capture: true, passive: true });
+}
+
 // ---- Being played to from another device ----
 
 function localState() {
@@ -381,7 +407,9 @@ function localState() {
     paused: Boolean(track) && audio.paused,
     position: audio.currentTime || 0,
     volume: Math.round(audio.volume * 100),
-    error: me.needsTap ? `${me.name} needs a tap on its screen to start playing` : null,
+    error: me.needsTap ? `${me.name} needs a tap on its screen to start playing`
+      : me.notice && Date.now() < me.notice.until ? me.notice.text : null,
+    accepts: me.remotePolicy,
   };
 }
 
@@ -395,7 +423,66 @@ function reportState() {
   }, 100);
 }
 
+// A message for the device that sent a command (shown in its player bar).
+function setNotice(text, ms = 8000) {
+  me.notice = { text, until: Date.now() + ms };
+  reportState();
+  setTimeout(reportState, ms + 100);
+}
+
+// Commands from other devices pass through this device's "Other devices playing
+// here" setting first.
 function handleCommand(cmd) {
+  const from = cmd.from ?? {};
+  if (me.remotePolicy === 'never') {
+    setNotice(`${me.name} doesn't let other devices play there`);
+    return;
+  }
+  if (me.remotePolicy === 'ask' && !me.trusted.has(from.id)) {
+    if (cmd.action === 'play') askToPlay(cmd);
+    else setNotice(`${me.name} hasn't allowed ${from.name || 'this device'} to control it`);
+    return;
+  }
+  runCommand(cmd);
+}
+
+const askUi = {
+  dialog: document.getElementById('remote-ask'),
+  text: document.getElementById('remote-ask-text'),
+  pending: null,
+  timer: null,
+};
+
+function askToPlay(cmd) {
+  askUi.pending = cmd;
+  const song = libraryTrack(cmd.path);
+  const what = song ? `“${[song.title, song.artist].filter(Boolean).join(' — ')}”` : 'music';
+  askUi.text.textContent = `${cmd.from?.name || 'Another device'} wants to play ${what} on this device.`;
+  askUi.dialog.returnValue = '';
+  if (!askUi.dialog.open) askUi.dialog.showModal();
+  setNotice(`Waiting for someone to allow it on ${me.name}`, 60000);
+  clearTimeout(askUi.timer);
+  askUi.timer = setTimeout(() => {   // nobody answered
+    if (askUi.dialog.open) askUi.dialog.close('timeout');
+  }, 60000);
+}
+
+askUi.dialog.addEventListener('close', () => {
+  clearTimeout(askUi.timer);
+  const cmd = askUi.pending;
+  askUi.pending = null;
+  if (!cmd) return;
+  const answer = askUi.dialog.returnValue;
+  if (answer === 'yes') {
+    if (cmd.from?.id) me.trusted.add(cmd.from.id);
+    me.notice = null;
+    runCommand(cmd);   // the tap on Allow also lets the browser start the sound
+  } else {
+    setNotice(answer === 'timeout' ? `No one answered on ${me.name}` : `${me.name} said not now`);
+  }
+});
+
+function runCommand(cmd) {
   switch (cmd.action) {
     case 'play': {
       // Show what's playing here, whatever this page was set to play on before.
@@ -444,7 +531,7 @@ async function remoteCall(action, args = {}) {
     if (target === 'host') {
       remote.hostState = await postJson(`/api/host/${action}`, args);
     } else if (isDeviceTarget(target)) {
-      await postJson(`/api/devices/${deviceIdOf(target)}/command`, { action, ...args });
+      await postJson(`/api/devices/${deviceIdOf(target)}/command`, { action, ...args, from: { id: me.id, name: me.name } });
     }
     showRemoteState();
   } catch (err) {
@@ -678,7 +765,15 @@ function outputChoices() {
   }];
   for (const [id, name] of devices) {
     if (id === me.id) continue;
-    choices.push({ value: `device:${id}`, kind: deviceKinds.get(id) || 'computer', name, detail: [playbackSummary(deviceStates.get(id))] });
+    const state = deviceStates.get(id);
+    const choice = { value: `device:${id}`, kind: deviceKinds.get(id) || 'computer', name, detail: [playbackSummary(state)] };
+    if (state?.accepts === 'never') {
+      choice.detail = ['Doesn’t allow other devices to play there'];
+      choice.disabled = true;
+    } else if (state?.accepts === 'ask') {
+      choice.detail.push('Asks before playing');
+    }
+    choices.push(choice);
   }
   return choices;
 }
@@ -1178,6 +1273,9 @@ async function openSettings() {
   settingsUi.nameInput.value = me.name;
   showCdSettings(cdUi.state);
   showCacheSummary();
+  for (const radio of document.querySelectorAll('input[name="remote-play"]')) {
+    radio.checked = radio.value === me.remotePolicy;
+  }
   settingsUi.dialog.showModal();
   try {
     const s = await (await fetch('/api/settings')).json();
@@ -1329,6 +1427,12 @@ settingsUi.form.addEventListener('submit', async event => {
       result = await postJson('/api/settings', { musicDir: settingsUi.input.value });
     }
     if (name !== me.name) renameDevice(name);
+    const policy = document.querySelector('input[name="remote-play"]:checked')?.value;
+    if (policy && policy !== me.remotePolicy) {
+      me.remotePolicy = policy;
+      storageSet(localStorage, 'remotePlay', policy);
+      reportState();   // other devices' pickers update
+    }
     const cdOptions = readCdSettings();
     if (cdOptions) renderCd(await postJson('/api/cd/options', cdOptions));
     settingsUi.dialog.close();
