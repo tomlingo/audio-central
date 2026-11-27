@@ -102,16 +102,16 @@ export class Playlists {
     return this.change(async () => {
       const playlist = await this.read(id);
       const have = new Set(playlist.tracks.map(t => t.path));
-      let added = 0;
+      const addedPaths = [];
       for (const track of (Array.isArray(tracks) ? tracks : []).map(cleanTrack).filter(Boolean)) {
         if (have.has(track.path)) continue;
         have.add(track.path);
         playlist.tracks.push(track);
-        added++;
+        addedPaths.push(track.path);
       }
       playlist.updated = new Date().toISOString();
       await this.write(playlist);
-      return { playlist, added };
+      return { playlist, added: addedPaths.length, addedPaths };
     });
   }
 

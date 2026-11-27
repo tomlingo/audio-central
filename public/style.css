@@ -1263,3 +1263,16 @@ html {
   outline: 2px solid #888;
   outline-offset: 2px;
 }
+
+/* A playlist just added to from the "Add to playlist" box: tap again to undo */
+.settings-dialog button.add-choice.undoable {
+  border-color: #3d6b52;
+}
+
+.settings-dialog button.add-choice.undoable:hover {
+  border-color: #a44;
+}
+
+.add-choice.undoable:hover .add-choice-meta {
+  color: #f99;
+}

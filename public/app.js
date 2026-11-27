@@ -1700,6 +1700,7 @@ const addUi = {
   newBtn: document.getElementById('add-new'),
   done: document.getElementById('add-done'),
   tracks: [],
+  added: new Map(),   // playlist id -> paths added while this box is open (can be undone)
 };
 
 function addToPlaylistButton(track, albumName) {
@@ -1723,6 +1724,7 @@ function setAddDone(added) {
 function openAddDialog(tracks, label) {
   addUi.tracks = tracks;
   addUi.song.textContent = tracks.length > 1 ? `${label} (${songCount(tracks.length)})` : label;
+  addUi.added = new Map();
   addUi.message.textContent = '';
   addUi.message.classList.remove('error');
   setAddDone(false);
@@ -1736,16 +1738,19 @@ function renderAddList() {
     const inList = new Set(list.tracks.map(t => t.path));
     const already = addUi.tracks.filter(t => inList.has(t.path)).length;
     const has = already === addUi.tracks.length;
+    // Added while this box is open: tapping again takes those songs back out.
+    const undoable = addUi.added.get(list.id)?.length > 0;
     let meta = songCount(list.tracks.length);
-    if (has) meta = addUi.tracks.length > 1 ? '✓ All added' : '✓ Added';
+    if (undoable) meta = '✓ Added · tap to undo';
+    else if (has) meta = addUi.tracks.length > 1 ? '✓ All added' : '✓ Added';
     else if (already) meta = `${already} of ${addUi.tracks.length} already in it`;
     const li = el('li');
-    const btn = el('button', `add-choice${has ? ' added' : ''}`);
+    const btn = el('button', `add-choice${has || undoable ? ' added' : ''}${undoable ? ' undoable' : ''}`);
     btn.type = 'button';
-    btn.disabled = has;
+    btn.disabled = has && !undoable;
     btn.append(el('span', 'add-choice-name', list.name));
     btn.append(el('span', 'add-choice-meta', meta));
-    btn.addEventListener('click', () => addTo(list));
+    btn.addEventListener('click', () => (undoable ? undoAdd(list) : addTo(list)));
     li.append(btn);
     return li;
   });
@@ -1755,7 +1760,8 @@ function renderAddList() {
 
 async function addTo(list) {
   try {
-    const { added } = await api('POST', `/api/playlists/${list.id}/tracks`, { tracks: addUi.tracks });
+    const { added, addedPaths } = await api('POST', `/api/playlists/${list.id}/tracks`, { tracks: addUi.tracks });
+    if (addedPaths?.length) addUi.added.set(list.id, addedPaths);
     addUi.message.textContent = addUi.tracks.length > 1
       ? `Added ${songCount(added)} to ${list.name}.`
       : `Added to ${list.name}.`;
@@ -1768,9 +1774,29 @@ async function addTo(list) {
   }
 }
 
+// Take back out the songs this box just added to a playlist. Songs that were
+// already in the playlist before are left alone.
+async function undoAdd(list) {
+  const paths = new Set(addUi.added.get(list.id) ?? []);
+  const current = playlistState.lists.find(l => l.id === list.id) ?? list;
+  try {
+    await api('PATCH', `/api/playlists/${list.id}`, { tracks: current.tracks.filter(t => !paths.has(t.path)) });
+    addUi.added.delete(list.id);
+    addUi.message.textContent = `Removed from ${list.name}.`;
+    addUi.message.classList.remove('error');
+    setAddDone(addUi.added.size > 0);
+    await loadPlaylists();
+  } catch (err) {
+    addUi.message.textContent = `Couldn't undo: ${err.message}`;
+    addUi.message.classList.add('error');
+  }
+}
+
 addUi.newBtn.addEventListener('click', async () => {
   const playlist = await newPlaylist(addUi.tracks);
   if (playlist) {
+    addUi.added.set(playlist.id, playlist.tracks.map(t => t.path));
+    renderAddList();
     setAddDone(true);
     addUi.message.textContent = `Added to ${playlist.name}.`;
     addUi.message.classList.remove('error');
