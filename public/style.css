@@ -530,7 +530,8 @@ main {
 }
 
 .cd-icon {
-  font-size: 1.8rem;
+  display: inline-flex;
+  color: #bbb;
 }
 
 .cd-info {
@@ -685,7 +686,7 @@ main {
 }
 
 .cd-indicator-icon {
-  display: inline-block;
+  display: inline-flex;
   animation: cd-spin 2s linear infinite;
 }
 
@@ -1870,4 +1871,45 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   color: #aaa;
   font-size: 0.8rem;
   white-space: nowrap;
+}
+
+/* Speaker icon next to the volume slider */
+.volume-icon {
+  flex-shrink: 0;
+  fill: currentColor;
+  color: #aaa;
+}
+
+/* Drawn icons that replaced emoji (emoji look different on every phone) */
+.cd-icon svg,
+.cd-indicator-icon svg,
+.settings-btn svg,
+.folder-icon {
+  fill: currentColor;
+}
+
+.disc-shine {
+  fill: #fff;
+  opacity: 0.55;
+}
+
+.settings-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.settings-btn svg {
+  flex-shrink: 0;
+}
+
+.settings-dialog .folder-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.folder-icon {
+  flex-shrink: 0;
+  color: #c9a85a;
 }

@@ -16,17 +16,17 @@
       <div class="header-actions">
         <button type="button" id="cd-indicator" class="cd-indicator" hidden
                 aria-controls="cd-panel" aria-expanded="false" title="A CD is being ripped on the host">
-          <span class="cd-indicator-icon" aria-hidden="true">💿</span>
+          <span class="cd-indicator-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm0 2.3a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"/><path class="disc-shine" d="M6.3 8.2A6.8 6.8 0 0 1 9.4 5.6a.75.75 0 1 1 .6 1.4 5.3 5.3 0 0 0-2.4 2 .75.75 0 0 1-1.3-.8Z"/></svg></span>
           <span id="cd-indicator-text">Ripping</span>
         </button>
         <button type="button" id="output-header" class="output-btn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 9.5A1.5 1.5 0 0 1 5.5 8H8l4.4-3.5A1 1 0 0 1 14 5.3v13.4a1 1 0 0 1-1.6.8L8 16H5.5A1.5 1.5 0 0 1 4 14.5Z"/><path d="M16.6 8.6a1 1 0 0 1 1.4.1 5 5 0 0 1 0 6.6 1 1 0 1 1-1.5-1.3 3 3 0 0 0 0-4 1 1 0 0 1 .1-1.4Z"/></svg><span class="output-name">This device</span></button>
-        <button type="button" id="open-settings" class="settings-btn">⚙ Settings</button>
+        <button type="button" id="open-settings" class="settings-btn"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M10.3 2.6a1 1 0 0 1 1-.85h1.4a1 1 0 0 1 1 .85l.3 1.9a7.6 7.6 0 0 1 1.7 1l1.8-.7a1 1 0 0 1 1.2.45l.7 1.2a1 1 0 0 1-.25 1.3l-1.5 1.2a7.7 7.7 0 0 1 0 2l1.5 1.2a1 1 0 0 1 .25 1.3l-.7 1.2a1 1 0 0 1-1.2.45l-1.8-.7a7.6 7.6 0 0 1-1.7 1l-.3 1.9a1 1 0 0 1-1 .85h-1.4a1 1 0 0 1-1-.85l-.3-1.9a7.6 7.6 0 0 1-1.7-1l-1.8.7a1 1 0 0 1-1.2-.45l-.7-1.2a1 1 0 0 1 .25-1.3l1.5-1.2a7.7 7.7 0 0 1 0-2l-1.5-1.2a1 1 0 0 1-.25-1.3l.7-1.2a1 1 0 0 1 1.2-.45l1.8.7a7.6 7.6 0 0 1 1.7-1ZM12 8.75a3.25 3.25 0 1 0 0 6.5 3.25 3.25 0 0 0 0-6.5Z"/></svg><span>Settings</span></button>
       </div>
     </header>
     <p id="summary">Loading library…</p>
     <section id="cd-panel" class="cd-panel" hidden aria-live="polite">
       <div class="cd-row">
-        <div class="cd-icon" aria-hidden="true">💿</div>
+        <div class="cd-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="34" height="34" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm0 2.3a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"/><path class="disc-shine" d="M6.3 8.2A6.8 6.8 0 0 1 9.4 5.6a.75.75 0 1 1 .6 1.4 5.3 5.3 0 0 0-2.4 2 .75.75 0 0 1-1.3-.8Z"/></svg></div>
         <div class="cd-info">
           <div id="cd-title" class="cd-title"></div>
           <div id="cd-detail" class="cd-detail"></div>
@@ -94,7 +94,7 @@
         <span id="host-duration" class="host-time">0:00</span>
       </div>
       <label class="host-volume">
-        <span aria-hidden="true">🔊</span>
+        <svg class="volume-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M3.5 9.5A1.5 1.5 0 0 1 5 8h2.6l4.3-3.4a1 1 0 0 1 1.6.8v13.2a1 1 0 0 1-1.6.8L7.6 16H5a1.5 1.5 0 0 1-1.5-1.5Z"/><path d="M16.2 8.3a1 1 0 0 1 1.4 0 5.2 5.2 0 0 1 0 7.4 1 1 0 0 1-1.4-1.4 3.2 3.2 0 0 0 0-4.6 1 1 0 0 1 0-1.4Z"/><path d="M18.7 5.6a1 1 0 0 1 1.4 0 9 9 0 0 1 0 12.8 1 1 0 1 1-1.4-1.4 7 7 0 0 0 0-10 1 1 0 0 1 0-1.4Z"/></svg>
         <input type="range" id="host-volume" min="0" max="100" step="1" value="80" aria-label="Volume">
         <span id="volume-note" class="volume-note" hidden></span>
       </label>

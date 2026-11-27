@@ -1338,7 +1338,9 @@ async function showFolder(folderPath) {
 
     const items = data.folders.map(f => {
       const li = el('li');
-      const btn = el('button', 'folder-item', `📁 ${f.name}`);
+      const btn = el('button', 'folder-item');
+      btn.innerHTML = '<svg class="folder-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h3.6a2 2 0 0 1 1.4.6L12 6h6.5A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5Z"/></svg>';
+      btn.append(el('span', null, f.name));
       btn.type = 'button';
       btn.addEventListener('click', () => showFolder(f.path));
       li.append(btn);
