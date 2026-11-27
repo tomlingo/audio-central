@@ -1267,6 +1267,8 @@ function cdOverallPercent(rip) {
 // The host always shows the CD panel. Other devices show a small "Ripping" indicator
 // while a rip is running, and open the panel only when it's clicked.
 function renderCd(s) {
+  // The CD panel sits above the carousel, so it changes how much room the covers have.
+  requestAnimationFrame(() => { if (isCarouselLayout()) layoutAllCarousels(); });
   cdUi.state = s;
   const hasDrive = s.supported && s.status !== 'no-drive' && s.status !== 'unsupported';
   const ripping = s.status === 'ripping';
@@ -2499,6 +2501,7 @@ function layoutCarousel(container) {
     container._nav?.prev.remove();
     container._nav?.next.remove();
     container.removeAttribute('tabindex');
+    container.style.removeProperty('--card');
     return;
   }
   if (!cards.length) {   // e.g. no playlists yet: just the message, no buttons
@@ -2507,6 +2510,7 @@ function layoutCarousel(container) {
     return;
   }
   ensureCarouselControls(container);
+  sizeCarousel(container);
   if (container._focus === undefined) {
     // Start on what's playing, if it's in this carousel.
     const playing = cards.findIndex(card => card.classList.contains('now-playing'));
@@ -2530,6 +2534,23 @@ function layoutCarousel(container) {
   });
   container._nav.prev.disabled = focus <= 0;
   container._nav.next.disabled = focus >= cards.length - 1;
+}
+
+// On computers the covers are as big as the window allows: the height left between
+// the top of the carousel and the player bar (with room for the title underneath),
+// but no wider than about a third of the window so the neighbours stay in view.
+function sizeCarousel(container) {
+  if (mobileQuery.matches || container.classList.contains('carousel-up')) {
+    if (mobileQuery.matches) container.style.removeProperty('--card');
+    return;
+  }
+  const top = container.getBoundingClientRect().top + window.scrollY;
+  const textSpace = 100;     // title, details and the gap above them
+  const playerSpace = 80;    // the player bar, whether or not it's showing yet
+  const fromHeight = window.innerHeight - top - textSpace - playerSpace;
+  const fromWidth = Math.min(window.innerWidth * 0.34, 600);
+  const size = Math.round(Math.max(220, Math.min(fromHeight, fromWidth)));
+  container.style.setProperty('--card', `${size}px`);
 }
 
 function ensureCarouselControls(container) {

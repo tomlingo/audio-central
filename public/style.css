@@ -2573,3 +2573,27 @@ html:not(.layout-grid) .album.closing .album-cover {
 .layout-carousel .grid-detail-close {
   align-self: flex-start;
 }
+
+/* ---- Carousel on computers: as big as the window allows ---- */
+/* The page uses the full window width, and the covers are sized to the space left
+   between the header and the player bar (but never wider than about a third of
+   the window, so the neighbours stay in view). */
+html:not(.mobile-ui).layout-carousel main {
+  max-width: none;
+  padding-left: 2rem;
+  padding-right: 2rem;
+}
+
+html:not(.mobile-ui).layout-carousel #library,
+html:not(.mobile-ui).layout-carousel #playlists {
+  --card: clamp(220px, min(34vw, calc(100vh - 20rem)), 600px);
+  perspective: 2000px;
+}
+
+html:not(.mobile-ui).layout-carousel .album.is-center .album-title {
+  font-size: 1.25rem;
+}
+
+html:not(.mobile-ui).layout-carousel .album.is-center .album-meta {
+  font-size: 0.9rem;
+}
