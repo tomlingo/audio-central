@@ -1212,3 +1212,38 @@ main {
     transition: none;
   }
 }
+
+/* The cover in the player bar is a button that jumps to the playing song */
+button.player-cover {
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: #2a2a2a;
+  cursor: pointer;
+}
+
+button.player-cover:hover {
+  outline: 2px solid #666;
+  outline-offset: 2px;
+}
+
+/* Brief flash on the song the cover jumped to */
+.tracks li.flash {
+  animation: row-flash 1.6s ease-out;
+}
+
+@keyframes row-flash {
+  0%, 30% { background: rgb(var(--accent-rgb, 255 255 255) / 0.28); }
+  100% { background: transparent; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tracks li.flash {
+    animation-duration: 0.01s;
+  }
+}
+
+/* Scrolling to a song keeps it clear of the player bar */
+html {
+  scroll-padding-bottom: var(--player-height, 0px);
+}

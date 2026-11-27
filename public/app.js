@@ -1142,6 +1142,24 @@ function coverImage(src, className) {
 }
 
 // Cover of whatever is playing, in the player bar.
+// Tapping the cover in the player bar opens the album or playlist that is playing
+// (if it is closed), scrolls to the song and flashes it.
+function showPlayingSong() {
+  const { row, source } = activeRow();
+  if (!source) return;
+  source.open = true;
+  const goTo = row ?? source;
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  goTo.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+  if (row) {
+    row.classList.remove('flash');
+    void row.offsetWidth;   // restart the animation if it is already running
+    row.classList.add('flash');
+    row.addEventListener('animationend', () => row.classList.remove('flash'), { once: true });
+  }
+}
+nowPlayingArt.addEventListener('click', showPlayingSong);
+
 function updateNowPlayingArt() {
   const path = target === 'client' ? player.tracks[player.index]?.path : targetState()?.track?.path;
   const src = path ? songsByPath.get(path)?.art : null;
