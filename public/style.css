@@ -9,6 +9,10 @@ main {
   max-width: 800px;
   margin: 0 auto;
   padding: 2rem 1rem;
+  padding-bottom: calc(var(--player-height, 8rem) + 1.5rem);
+  /* the safe area keeps clear of an iPhone's camera cutout when held sideways */
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
 }
 
 #summary {
@@ -19,12 +23,17 @@ main {
   background: #1b1b1b;
   border-radius: 8px;
   margin-bottom: 1rem;
+  border: 1px solid transparent;
+  transition: border-color 0.15s, background 0.15s;
 }
 
 .album summary {
   padding: 0.9rem 1rem;
   cursor: pointer;
   list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
 }
 
 .album summary::-webkit-details-marker {
@@ -40,6 +49,10 @@ main {
   color: #999;
   font-size: 0.9rem;
   margin-top: 0.2rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
 }
 
 .disc-label {
@@ -60,6 +73,7 @@ main {
   display: flex;
   gap: 0.75rem;
   padding: 0.35rem 1rem;
+  align-items: center;
 }
 
 .tracks li:hover {
@@ -87,10 +101,6 @@ main {
   color: #f77;
 }
 
-main {
-  padding-bottom: calc(var(--player-height, 8rem) + 1.5rem);
-}
-
 .play-btn {
   width: 2rem;
   height: 2rem;
@@ -105,10 +115,6 @@ main {
 
 .play-btn:hover {
   background: #3a3a3a;
-}
-
-.tracks li {
-  align-items: center;
 }
 
 .tracks li.playing .track-title,
@@ -148,11 +154,6 @@ main {
 }
 
 /* Album header */
-.album summary {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
 
 .album-heading {
   flex: 1;
@@ -209,6 +210,10 @@ main {
   background: #2a2a2a;
   color: #eee;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
 }
 
 .host-btn:hover:not(:disabled) {
@@ -278,6 +283,7 @@ main {
   width: 64px;
   height: 64px;
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+  transition: width 0.32s var(--ease-out), height 0.32s var(--ease-out);
 }
 
 .album-cover.no-art::after {
@@ -311,7 +317,6 @@ main {
   }
 }
 
-
 /* Shown when another device started music here but the browser needs a tap first */
 .tap-banner {
   position: sticky;
@@ -326,6 +331,8 @@ main {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
 }
 
 .tap-banner[hidden] {
@@ -338,6 +345,9 @@ main {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  /* wraps on narrow screens instead of scrolling sideways */
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
 }
 
 .settings-btn {
@@ -349,6 +359,9 @@ main {
   font-size: 0.9rem;
   padding: 0.4rem 0.75rem;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
 }
 
 .settings-btn:hover {
@@ -484,6 +497,9 @@ main {
   background: transparent;
   padding: 0.35rem 0.5rem;
   overflow-wrap: anywhere;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .folder-empty {
@@ -658,6 +674,8 @@ main {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-left: auto;
 }
 
 /* "Ripping" indicator, shown on devices other than the host while a CD is ripped */
@@ -705,17 +723,6 @@ main {
   padding: 0.45rem 0.65rem;
 }
 
-/* Let the header wrap on narrow screens instead of scrolling sideways */
-.page-header {
-  flex-wrap: wrap;
-  row-gap: 0.25rem;
-}
-
-.header-actions {
-  flex-wrap: wrap;
-  margin-left: auto;
-}
-
 @media (max-width: 480px) {
   .page-header h1 {
     font-size: 1.6rem;
@@ -723,12 +730,6 @@ main {
 }
 
 /* Album format label, e.g. "MP3 · 320 kbps" */
-.album-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.6rem;
-}
 
 .format-badge {
   font-size: 0.72rem;
@@ -738,6 +739,8 @@ main {
   border: 1px solid #444;
   color: #bbb;
   white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
 }
 
 .format-badge.lossless {
@@ -818,15 +821,9 @@ main {
   margin-left: auto;
 }
 
-
 .album-meta > span {
   min-width: 0;
   overflow-wrap: anywhere;
-}
-
-.format-badge {
-  max-width: 100%;
-  white-space: normal;
 }
 
 /* "Streams as AAC" note under an Apple Lossless album's format label */
@@ -869,14 +866,7 @@ main {
   line-height: 1.45;
 }
 
-
 /* Player bar buttons draw SVG icons in the button's text colour */
-.host-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-}
 
 .host-btn svg {
   fill: currentColor;
@@ -885,6 +875,7 @@ main {
 /* ---- Playlists and Albums sections ---- */
 .library-section {
   margin-top: 1.5rem;
+  margin-top: 0.5rem;
 }
 
 .section-head {
@@ -1126,10 +1117,6 @@ main {
 }
 
 /* The album or playlist that is playing right now */
-.album {
-  border: 1px solid transparent;
-  transition: border-color 0.15s, background 0.15s;
-}
 
 .album.now-playing {
   /* a soft glow from the left edge in the cover's colour (white if it has none) */
@@ -1267,6 +1254,8 @@ html.full-player-open body {
   gap: 0.75rem;
   padding: 0.6rem 1rem;
   min-width: 0;
+  padding-right: 4.5rem;
+  /* room for Stop */
 }
 
 .np-collapse {
@@ -1382,10 +1371,8 @@ html.full-player-open body {
   width: 2.75rem;
   height: 2.75rem;
   background: rgb(0 0 0 / 0.35);
-}
-
-.player.expanded .np-top {
-  padding-right: 4.5rem;   /* room for Stop */
+  top: calc(0.6rem + env(safe-area-inset-top));
+  right: calc(1rem + env(safe-area-inset-right));
 }
 
 .player.expanded .host-btn {
@@ -1473,6 +1460,8 @@ html.full-player-open body {
 /* The bar at the bottom keeps clear of the iPhone's home indicator */
 .player:not(.expanded) {
   padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
 }
 
 /* ---- Full-screen player on computers ---- */
@@ -1788,8 +1777,6 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   padding: 0.85rem 0.6rem;
 }
 
-
-
 /* Settings: "Other devices playing here" */
 .radio-col {
   display: grid;
@@ -1850,7 +1837,6 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   height: 2rem;
 }
 
-
 .volume-note {
   color: #aaa;
   font-size: 0.8rem;
@@ -1877,20 +1863,8 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   opacity: 0.55;
 }
 
-.settings-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
 .settings-btn svg {
   flex-shrink: 0;
-}
-
-.settings-dialog .folder-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
 }
 
 .folder-icon {
@@ -1980,6 +1954,7 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
+  margin: 1rem 0 0.75rem;
 }
 
 .layout-switch {
@@ -2135,7 +2110,6 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   margin: 0.3rem 0 0;
 }
 
-
 /* Phones: two tiles per row */
 @media (max-width: 480px) {
   .layout-grid #library,
@@ -2202,9 +2176,6 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 }
 
 /* The cover grows and shrinks with the album (list view) */
-.album-cover {
-  transition: width 0.32s var(--ease-out), height 0.32s var(--ease-out);
-}
 
 .album.closing .album-cover {
   transition-duration: 0.24s;
@@ -2440,6 +2411,8 @@ html:not(.layout-grid) .album.closing .album-cover {
 
 .layout-carousel .grid-detail-head {
   padding-top: 1rem;
+  align-items: center;
+  gap: 1.1rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2452,9 +2425,6 @@ html:not(.layout-grid) .album.closing .album-cover {
 }
 
 /* ---- Albums / Playlists tabs ---- */
-.view-bar {
-  margin: 1rem 0 0.75rem;
-}
 
 .section-tabs {
   display: inline-flex;
@@ -2514,9 +2484,6 @@ html:not(.layout-grid) .album.closing .album-cover {
 }
 
 /* Sections no longer need their own headings; the playlists one keeps its button */
-.library-section {
-  margin-top: 0.5rem;
-}
 
 #playlists-section .section-head {
   justify-content: flex-end;
@@ -2545,11 +2512,6 @@ html:not(.layout-grid) .album.closing .album-cover {
   font-size: 2.5rem;
 }
 
-.layout-carousel .grid-detail-head {
-  align-items: center;
-  gap: 1.1rem;
-}
-
 .layout-carousel .grid-detail-text {
   flex: 1;
 }
@@ -2570,6 +2532,8 @@ html:not(.mobile-ui).layout-carousel main {
   max-width: none;
   padding-left: 2rem;
   padding-right: 2rem;
+  padding-left: max(2rem, env(safe-area-inset-left));
+  padding-right: max(2rem, env(safe-area-inset-right));
 }
 
 html:not(.mobile-ui).layout-carousel #library,
@@ -2608,26 +2572,6 @@ html:not(.mobile-ui).layout-carousel .album.is-center .album-meta {
    Held sideways, the notch / Dynamic Island sits on the left or right edge. These
    add the phone's "safe area" on top of the usual margins (on other screens the
    safe area is 0, so nothing changes). */
-main {
-  padding-left: max(1rem, env(safe-area-inset-left));
-  padding-right: max(1rem, env(safe-area-inset-right));
-}
-
-html:not(.mobile-ui).layout-carousel main {
-  padding-left: max(2rem, env(safe-area-inset-left));
-  padding-right: max(2rem, env(safe-area-inset-right));
-}
-
-.player:not(.expanded) {
-  padding-left: max(1rem, env(safe-area-inset-left));
-  padding-right: max(1rem, env(safe-area-inset-right));
-}
-
-/* Full-screen player: the Stop button in the corner */
-.player.expanded #host-stop {
-  top: calc(0.6rem + env(safe-area-inset-top));
-  right: calc(1rem + env(safe-area-inset-right));
-}
 
 /* The full-screen player's right-hand column, and its top row, in landscape */
 @media (orientation: landscape) {
@@ -2640,12 +2584,6 @@ html:not(.mobile-ui).layout-carousel main {
 .output-dialog.sheet .output-panel {
   padding-left: max(0.75rem, env(safe-area-inset-left));
   padding-right: max(0.75rem, env(safe-area-inset-right));
-}
-
-/* "Another device wants to play here" banner */
-.tap-banner {
-  padding-left: max(1rem, env(safe-area-inset-left));
-  padding-right: max(1rem, env(safe-area-inset-right));
 }
 
 /* The Settings title takes the focus when the dialog opens (so phones don't pop up
