@@ -9,6 +9,59 @@ function needsTranscode(codec) {
   return /alac|apple lossless/i.test(codec);
 }
 
+// Short, familiar names for the codecs the tag reader reports.
+function codecName(codec = '', filePath = '') {
+  if (/layer 3/i.test(codec)) return 'MP3';
+  if (/alac|apple lossless/i.test(codec)) return 'ALAC';
+  if (/flac/i.test(codec)) return 'FLAC';
+  if (/aac/i.test(codec)) return 'AAC';
+  if (/opus/i.test(codec)) return 'Opus';
+  if (/vorbis/i.test(codec)) return 'Ogg Vorbis';
+  if (/pcm/i.test(codec)) return 'WAV';
+  if (/wma|windows media/i.test(codec)) return 'WMA';
+  return codec || path.extname(filePath).slice(1).toUpperCase();
+}
+
+// One label for the album, e.g. "MP3 · 320 kbps", "AAC · 256 kbps" or
+// "FLAC · 16-bit / 44.1 kHz". Albums mixing formats list each.
+function describeAlbumFormat(tracks) {
+  const groups = new Map();   // codec -> qualities
+  for (const q of tracks.map(t => t.quality).filter(Boolean)) {
+    if (!groups.has(q.codec)) groups.set(q.codec, []);
+    groups.get(q.codec).push(q);
+  }
+  if (!groups.size) return null;
+
+  const parts = [];
+  let lossless = true;
+  let hiRes = false;
+  for (const [codec, qs] of groups) {
+    if (qs[0].lossless) {
+      // Lossless bitrates vary with the music; bit depth and sample rate are what matter.
+      const specs = [...new Set(qs.map(q => {
+        const bits = q.bitsPerSample ? `${q.bitsPerSample}-bit` : '';
+        const rate = q.sampleRate ? `${+(q.sampleRate / 1000).toFixed(1)} kHz` : '';
+        return [bits, rate].filter(Boolean).join(' / ');
+      }))].filter(Boolean);
+      hiRes ||= qs.some(q => (q.bitsPerSample ?? 16) > 16 || (q.sampleRate ?? 44100) > 48000);
+      parts.push([codec, specs.join(', ')].filter(Boolean).join(' · '));
+    } else {
+      lossless = false;
+      const rates = qs.map(q => q.bitrate).filter(Boolean);
+      let rate = '';
+      if (rates.length) {
+        const min = Math.min(...rates);
+        const max = Math.max(...rates);
+        const avg = Math.round(rates.reduce((n, r) => n + r, 0) / rates.length);
+        rate = max - min <= 8 ? `${avg} kbps` : `${min}–${max} kbps`;
+      }
+      const vbr = qs.some(q => q.vbr) ? ' VBR' : '';
+      parts.push([codec, rate + vbr].filter(Boolean).join(' · '));
+    }
+  }
+  return { label: parts.join(' + '), lossless, hiRes };
+}
+
 // The album's folder (relative to the music folder), skipping a "Disc N" level.
 function albumFolder(filePath, root) {
   let dir = path.dirname(filePath);
@@ -78,11 +131,13 @@ export async function scanLibrary(root) {
     let tags = {};
     let duration = null;
     let codec = '';
+    let format = null;
     try {
       const meta = await parseFile(filePath, { skipCovers: true });
       tags = meta.common;
       duration = meta.format.duration ?? null;
       codec = meta.format.codec ?? '';
+      format = meta.format;
     } catch {
       // Unreadable tags: rely on the path guess.
     }
@@ -101,6 +156,14 @@ export async function scanLibrary(root) {
       disc: tags.disk?.no ?? guess.disc,
       duration,
       path: path.relative(root, filePath),
+      quality: format && {
+        codec: codecName(format.codec, filePath),
+        lossless: Boolean(format.lossless),
+        bitrate: format.bitrate ? Math.round(format.bitrate / 1000) : null,
+        bitsPerSample: format.bitsPerSample ?? null,
+        sampleRate: format.sampleRate ?? null,
+        vbr: /^v|vbr/i.test(format.codecProfile ?? ''),
+      },
       transcode: needsTranscode(codec),
       // Browsers can't play Apple Lossless, so those go through the ffmpeg converter.
       url: (needsTranscode(codec) ? '/stream/' : '/music/') +
@@ -110,6 +173,7 @@ export async function scanLibrary(root) {
 
   const result = [...albums.values()];
   for (const a of result) {
+    a.format = describeAlbumFormat(a.tracks);
     a.tracks.sort((x, y) => (x.disc ?? 0) - (y.disc ?? 0) || (x.track ?? 0) - (y.track ?? 0) || x.path.localeCompare(y.path));
   }
   result.sort((x, y) => x.artist.localeCompare(y.artist) || x.album.localeCompare(y.album));

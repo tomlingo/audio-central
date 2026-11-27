@@ -139,7 +139,7 @@ app.post('/api/cache/remove', async (req, res) => {
 // Anyone can see them; only the host computer itself can change them or browse its folders.
 
 app.get('/api/settings', (req, res) => {
-  res.json({ musicDir, canEdit: isFromHost(req) });
+  res.json({ musicDir, canEdit: isFromHost(req), isHost: isFromHost(req) });
 });
 
 app.get('/api/folders', async (req, res) => {

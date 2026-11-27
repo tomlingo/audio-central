@@ -13,7 +13,14 @@
   <main>
     <header class="page-header">
       <h1>Audio Central</h1>
-      <button type="button" id="open-settings" class="settings-btn">⚙ Settings</button>
+      <div class="header-actions">
+        <button type="button" id="cd-indicator" class="cd-indicator" hidden
+                aria-controls="cd-panel" aria-expanded="false" title="A CD is being ripped on the host">
+          <span class="cd-indicator-icon" aria-hidden="true">💿</span>
+          <span id="cd-indicator-text">Ripping</span>
+        </button>
+        <button type="button" id="open-settings" class="settings-btn">⚙ Settings</button>
+      </div>
     </header>
     <p id="summary">Loading library…</p>
     <div id="target-switch" class="mode-switch" role="group" aria-label="Play music on">
@@ -31,6 +38,7 @@
           <button type="button" id="cd-rip" class="cd-btn primary" hidden>Rip</button>
           <button type="button" id="cd-cancel" class="cd-btn" hidden>Cancel</button>
           <button type="button" id="cd-eject" class="cd-btn" hidden>Eject</button>
+          <button type="button" id="cd-close" class="cd-btn cd-close" hidden aria-label="Hide CD panel">✕</button>
         </div>
       </div>
       <progress id="cd-progress" class="cd-progress" max="100" value="0" hidden></progress>

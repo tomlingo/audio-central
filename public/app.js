@@ -606,6 +606,10 @@ const cdUi = {
   detail: document.getElementById('cd-detail'),
   rip: document.getElementById('cd-rip'),
   lookup: document.getElementById('cd-lookup'),
+  indicator: document.getElementById('cd-indicator'),
+  indicatorText: document.getElementById('cd-indicator-text'),
+  close: document.getElementById('cd-close'),
+  clientOpen: false,   // on devices other than the host: panel opened from the indicator
   cancel: document.getElementById('cd-cancel'),
   eject: document.getElementById('cd-eject'),
   progress: document.getElementById('cd-progress'),
@@ -615,9 +619,28 @@ const cdUi = {
   discId: null,
 };
 
+// How far the rip is overall. Reading the disc is most of the work (about 85%);
+// saving the tracks is quick.
+function cdOverallPercent(rip) {
+  if (!rip) return 0;
+  return rip.phase === 'encoding'
+    ? 85 + ((rip.track - 1) + rip.percent / 100) / rip.total * 15
+    : rip.percent * 0.85;
+}
+
+// The host always shows the CD panel. Other devices show a small "Ripping" indicator
+// while a rip is running, and open the panel only when it's clicked.
 function renderCd(s) {
   cdUi.state = s;
-  cdUi.panel.hidden = !s.supported || s.status === 'no-drive' || s.status === 'unsupported';
+  const hasDrive = s.supported && s.status !== 'no-drive' && s.status !== 'unsupported';
+  const ripping = s.status === 'ripping';
+
+  cdUi.indicator.hidden = isHost || !ripping;
+  cdUi.indicatorText.textContent = s.rip ? `Ripping · ${Math.floor(cdOverallPercent(s.rip))}%` : 'Ripping';
+  cdUi.indicator.setAttribute('aria-expanded', String(cdUi.clientOpen));
+  cdUi.close.hidden = isHost;
+
+  cdUi.panel.hidden = !hasDrive || (!isHost && !cdUi.clientOpen);
   if (cdUi.panel.hidden) return;
 
   const disc = s.disc;
@@ -660,12 +683,7 @@ function renderCd(s) {
   cdUi.eject.hidden = !['ready', 'done', 'error', 'not-audio'].includes(s.status);
 
   cdUi.progress.hidden = s.status !== 'ripping' || !s.rip;
-  // Reading the disc is most of the work (about 85%); saving the tracks is quick.
-  if (s.rip) {
-    cdUi.progress.value = s.rip.phase === 'encoding'
-      ? 85 + ((s.rip.track - 1) + s.rip.percent / 100) / s.rip.total * 15
-      : s.rip.percent * 0.85;
-  }
+  if (s.rip) cdUi.progress.value = cdOverallPercent(s.rip);
 
   cdUi.tracks.hidden = !disc;
   if (disc && disc.discId !== cdUi.discId) {
@@ -692,11 +710,23 @@ async function cdCall(action, body) {
 
 cdUi.rip.addEventListener('click', () => cdCall('rip'));
 cdUi.lookup.addEventListener('click', () => cdCall('lookup'));
+
+function setCdPanelOpen(open) {
+  cdUi.clientOpen = open;
+  if (cdUi.state) renderCd(cdUi.state);
+  if (open) cdUi.panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+cdUi.indicator.addEventListener('click', () => setCdPanelOpen(!cdUi.clientOpen));
+cdUi.close.addEventListener('click', () => setCdPanelOpen(false));
 cdUi.cancel.addEventListener('click', () => cdCall('cancel'));
 cdUi.eject.addEventListener('click', () => cdCall('eject'));
 
+// Whether this page is open on the host computer itself (decided by the server).
+let isHost = false;
+
 async function loadCd() {
   try {
+    isHost = Boolean((await (await fetch('/api/settings')).json()).isHost);
     renderCd(await (await fetch('/api/cd')).json());
   } catch {
     // No CD support; the panel stays hidden.
@@ -883,6 +913,15 @@ function reloadLibrary() {
 
 // ---- Rendering ----
 
+// Label with the album's format, e.g. "MP3 · 320 kbps" or "FLAC · 16-bit / 44.1 kHz".
+function formatBadge(format) {
+  const badge = el('span', `format-badge ${format.lossless ? 'lossless' : 'lossy'}`, format.label);
+  badge.title = format.lossless
+    ? (format.hiRes ? 'Lossless, hi-res (beyond CD quality)' : 'Lossless (CD quality)')
+    : 'Lossy (compressed)';
+  return badge;
+}
+
 // Album cover, with a music-note placeholder if the album has none.
 function coverImage(src, className) {
   const wrap = el('div', `cover ${className}`);
@@ -920,7 +959,10 @@ function renderAlbum(album) {
   const heading = el('div', 'album-heading');
   heading.append(el('div', 'album-title', album.album));
   const meta = [album.artist, album.year, `${album.tracks.length} ${album.tracks.length === 1 ? 'song' : 'songs'}`].filter(Boolean).join(' · ');
-  heading.append(el('div', 'album-meta', meta));
+  const metaRow = el('div', 'album-meta');
+  metaRow.append(el('span', null, meta));
+  if (album.format) metaRow.append(formatBadge(album.format));
+  heading.append(metaRow);
   summary.append(heading);
 
   if (album.tracks.some(t => t.transcode)) {
@@ -1006,7 +1048,7 @@ async function init() {
   }
   if (target === 'host' && !remote.hostAvailable) target = 'client';
   setTarget(target, { stopOther: false });
-  loadCd();
+  await loadCd();
   await loadLibrary();
   connectEvents();
 }

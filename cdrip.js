@@ -30,7 +30,9 @@ export class CdRipper {
     this.onChange = onChange;     // called with the new state whenever it changes
     this.onRipped = onRipped;     // called after an album has been ripped
 
-    this.supported = process.platform === 'win32' && Boolean(ffmpegPath);
+    // CD_RIPPING=off turns CD handling off, e.g. for a second copy of the server
+    // that shouldn't touch the drive.
+    this.supported = process.platform === 'win32' && Boolean(ffmpegPath) && process.env.CD_RIPPING !== 'off';
     this.drive = null;            // e.g. 'D:'
     this.status = this.supported ? 'no-drive' : 'unsupported';
     this.message = '';
@@ -41,9 +43,16 @@ export class CdRipper {
     this.rippedDiscIds = new Set(); // auto-rip each disc only once per server run
     this.lastDriveCheck = 0;
 
-    // Remove temporary disc images left by a server that stopped mid-rip.
+    // Remove temporary disc images left by a server that stopped mid-rip. Each is
+    // named after its server's process ID; leave alone any whose server is still running.
     for (const name of fs.existsSync(tempDir) ? fs.readdirSync(tempDir) : []) {
-      if (/^cd-\d+\.wav$/.test(name)) fs.rmSync(path.join(tempDir, name), { force: true });
+      const match = name.match(/^cd-(\d+)\.wav$/);
+      if (!match || isRunning(Number(match[1]))) continue;
+      try {
+        fs.rmSync(path.join(tempDir, name), { force: true });
+      } catch {
+        // In use or locked; try again next start.
+      }
     }
 
     if (this.supported) {
@@ -455,6 +464,16 @@ export class CdRipper {
       '-NoProfile', '-NonInteractive', '-Command',
       `(New-Object -ComObject Shell.Application).Namespace(17).ParseName('${this.drive}').InvokeVerb('Eject')`,
     ], { windowsHide: true, timeout: 20000 }, () => {});
+  }
+}
+
+function isRunning(pid) {
+  if (pid === process.pid) return false;
+  try {
+    process.kill(pid, 0);   // signal 0 only checks that the process exists
+    return true;
+  } catch (err) {
+    return err.code === 'EPERM';   // exists, but belongs to someone else
   }
 }
 
