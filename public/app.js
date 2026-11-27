@@ -1661,7 +1661,7 @@ function coverImage(src, className) {
 function showPlayingSong() {
   const { row, source } = activeRow();
   if (!source) return;
-  source.open = true;
+  openOnly(source, { animate: false });
   const goTo = row ?? source;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   goTo.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
@@ -2192,7 +2192,8 @@ function newPlaylist(tracks = []) {
       save: 'Create',
       onSave: async name => {
         const playlist = await api('POST', '/api/playlists', { name, tracks });
-        playlistState.open.add(playlist.id);
+        for (const d of openItems()) d.open = false;
+        playlistState.open = new Set([playlist.id]);
         await loadPlaylists();
         resolve(playlist);
       },
@@ -2327,6 +2328,127 @@ addUi.newBtn.addEventListener('click', async () => {
     addUi.message.classList.remove('error');
   }
 });
+
+
+// ---- Opening albums and playlists ----
+// Only one album or playlist is open at a time. Opening grows it smoothly and fades
+// its songs in; closing shrinks it back. With reduced motion it just opens or closes.
+
+function openItems() {
+  return [...document.querySelectorAll('details.album[open]')];
+}
+
+function finishItemAnimation(details) {
+  if (!details._anim) return;
+  details._anim.cancel();
+  details._anim = null;
+}
+
+function setItemOpen(details, open, { animate = motionAllowed() } = {}) {
+  finishItemAnimation(details);
+  const wasClosing = details.classList.contains('closing');
+  if (!animate) {
+    details.classList.remove('closing', 'opening');
+    details.open = open;
+    return;
+  }
+  if (details.open === open && !wasClosing) return;
+
+  const grid = document.documentElement.classList.contains('layout-grid');
+  const cover = details.querySelector('.album-cover');
+  const startHeight = details.getBoundingClientRect().height;
+  const startCover = cover?.getBoundingClientRect();
+
+  // Measure where it ends up, with the cover already at its final size.
+  details.classList.add('measuring');
+  details.classList.remove('opening', 'closing');
+  if (open) details.open = true;
+  else details.classList.add('closing');
+  const border = details.offsetHeight - details.clientHeight;
+  const endHeight = open
+    ? details.getBoundingClientRect().height
+    : details.querySelector('summary').getBoundingClientRect().height + border;
+
+  // Put the cover back at its starting size, then let it glide to the new one
+  // while the album grows or shrinks.
+  if (cover && startCover) {
+    cover.style.width = `${startCover.width}px`;
+    cover.style.height = `${startCover.height}px`;
+  }
+  void details.offsetWidth;
+  details.classList.remove('measuring');
+  details.classList.add(open ? 'opening' : 'closing');
+  void details.offsetWidth;
+  if (cover) {
+    cover.style.width = '';
+    cover.style.height = '';
+  }
+
+  const anim = details.animate(
+    { height: [`${startHeight}px`, `${endHeight}px`] },
+    open
+      ? { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
+      : { duration: 240, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
+  );
+  details._anim = anim;
+  anim.onfinish = () => {
+    details._anim = null;
+    details.classList.remove('opening', 'closing');
+    if (!open) {
+      details.open = false;
+      // In the grid it turns back into a tile; let that appear gently.
+      if (grid) details.animate({ opacity: [0, 1] }, { duration: 200, easing: 'ease-out' });
+    }
+  };
+}
+
+// Open one album or playlist and close any other.
+function openOnly(details, options) {
+  for (const other of openItems()) {
+    if (other !== details) setItemOpen(other, false, options);
+  }
+  setItemOpen(details, true, options);
+}
+
+// Clicking (or Enter / Space on) an album's heading. Buttons inside the heading
+// (play, add) stop the click themselves, so they never get here.
+document.addEventListener('click', event => {
+  const summary = event.target.closest('details.album > summary');
+  if (!summary) return;
+  event.preventDefault();   // we open and close it ourselves, with animation
+  const details = summary.parentElement;
+  const isOpen = details.open && !details.classList.contains('closing');
+  if (isOpen) setItemOpen(details, false);
+  else openOnly(details);
+});
+
+// ---- Layout: list or grid of tiles ----
+// Each device remembers its choice. In the grid, an album or playlist that is opened
+// spans the full width to show its songs.
+
+const layoutButtons = [...document.querySelectorAll('#layout-switch button')];
+
+function setLayout(layout) {
+  const grid = layout === 'grid';
+  document.documentElement.classList.toggle('layout-grid', grid);
+  for (const btn of layoutButtons) btn.setAttribute('aria-pressed', String(btn.dataset.layout === layout));
+  storageSet(localStorage, 'layout', grid ? 'grid' : 'list');
+}
+
+for (const btn of layoutButtons) btn.addEventListener('click', () => setLayout(btn.dataset.layout));
+setLayout(storageGet(localStorage, 'layout') === 'grid' ? 'grid' : 'list');
+
+// An opened tile moves to its own full-width row; keep it in view.
+for (const container of [libraryEl, document.getElementById('playlists')]) {
+  container.addEventListener('toggle', event => {
+    const details = event.target;
+    if (!details.open || !document.documentElement.classList.contains('layout-grid')) return;
+    requestAnimationFrame(() => details.scrollIntoView({
+      block: 'nearest',
+      behavior: motionAllowed() ? 'smooth' : 'auto',
+    }));
+  }, true);   // 'toggle' doesn't bubble, so listen on the way down
+}
 
 // Find out whether the host can play music, apply the remembered target, then
 // load the library and join the other devices.

@@ -1979,3 +1979,272 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
     animation: none;
   }
 }
+
+/* ---- List / Grid switch ---- */
+.view-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.view-bar #summary {
+  margin: 1rem 0;
+  min-width: 0;
+}
+
+.layout-switch {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 0.2rem;
+  border-radius: 8px;
+  background: #1b1b1b;
+}
+
+.layout-switch button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.1rem;
+  height: 1.9rem;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #888;
+  cursor: pointer;
+}
+
+.layout-switch button svg {
+  fill: currentColor;
+}
+
+.layout-switch button:hover {
+  color: #ddd;
+}
+
+.layout-switch button[aria-pressed="true"] {
+  background: #333;
+  color: #fff;
+}
+
+/* ---- Grid layout ---- */
+.layout-grid main {
+  max-width: 1100px;
+}
+
+.layout-grid #library,
+.layout-grid #playlists {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-auto-flow: dense;   /* an opened album drops below its row; later tiles fill the gap */
+  gap: 1.25rem 1rem;
+  align-items: start;
+}
+
+.layout-grid #library > .album,
+.layout-grid #playlists > .album {
+  margin-bottom: 0;
+}
+
+.layout-grid #playlists > .section-empty {
+  grid-column: 1 / -1;
+}
+
+/* A closed album or playlist is a tile: big cover, details underneath */
+.layout-grid .album:not([open]) {
+  background: transparent;
+  border-color: transparent;
+}
+
+.layout-grid .album:not([open]) summary {
+  display: grid;
+  grid-template-columns: 100%;
+  grid-template-areas:
+    "cover"
+    "heading";
+  gap: 0.6rem;
+  padding: 0.5rem;
+  border-radius: 10px;
+  transition: background 0.15s;
+}
+
+.layout-grid .album:not([open]) summary:hover {
+  background: #1b1b1b;
+}
+
+.layout-grid .album:not([open]) .album-cover {
+  grid-area: cover;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+}
+
+.layout-grid .album:not([open]) .album-cover.no-art::after {
+  font-size: 3rem;
+}
+
+.layout-grid .album:not([open]) .album-heading {
+  grid-area: heading;
+  min-width: 0;
+}
+
+.layout-grid .album:not([open]) .album-title {
+  font-size: 0.95rem;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.layout-grid .album:not([open]) .album-meta {
+  font-size: 0.8rem;
+}
+
+/* The play button sits on the cover's bottom-right corner */
+.layout-grid .album:not([open]) .album-actions {
+  grid-area: cover;
+  align-self: end;
+  justify-self: end;
+  margin: 0 0.6rem 0.6rem 0;
+  z-index: 1;
+}
+
+/* Computers: it appears when the mouse is over the album (or it has keyboard focus).
+   Phones and tablets have no hover, so there it is always shown. */
+@media (hover: hover) and (pointer: fine) {
+  .layout-grid .album:not([open]) .album-actions {
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.15s, transform 0.15s var(--ease-out);
+  }
+
+  .layout-grid .album:not([open]) summary:hover .album-actions,
+  .layout-grid .album:not([open]) summary:focus-within .album-actions,
+  .layout-grid .album:not([open]) summary:focus-visible .album-actions {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.layout-grid .album:not([open]) .play-all-btn::before {
+  background: rgb(20 20 20 / 0.85);
+  border-color: rgb(255 255 255 / 0.25);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.5);
+}
+
+/* Now playing: the tile gets a soft frame in the cover's colour */
+.layout-grid .album.now-playing:not([open]) summary {
+  background: rgb(var(--accent-rgb, 255 255 255) / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb, 140 140 140) / 0.55);
+}
+
+.layout-grid .album.now-playing:not([open]) .album-title::after {
+  display: table;
+  margin: 0.3rem 0 0;
+}
+
+/* An opened tile spans the full width and shows its songs, like the list */
+.layout-grid .album[open] {
+  grid-column: 1 / -1;
+}
+
+/* Phones: two tiles per row */
+@media (max-width: 480px) {
+  .layout-grid #library,
+  .layout-grid #playlists {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .layout-grid .album:not([open]) summary {
+    padding: 0.35rem;
+  }
+
+  .layout-grid .album:not([open]) .album-actions {
+    margin: 0 0.4rem 0.4rem 0;
+  }
+
+  .layout-grid .album:not([open]) .play-all-btn {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+
+  .layout-grid .album:not([open]) .play-all-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layout-grid .album:not([open]) .album-actions {
+    transition: none;
+  }
+}
+
+/* ---- Opening and closing albums and playlists ---- */
+.album.opening,
+.album.closing {
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* The songs fade and settle in just behind the opening */
+.album.opening > :not(summary) {
+  animation: item-content-in 0.32s var(--ease-out);
+}
+
+.album.closing > :not(summary) {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+@keyframes item-content-in {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .album.opening > :not(summary) {
+    animation: none;
+  }
+
+  .album.closing > :not(summary) {
+    transition: none;
+  }
+}
+
+/* The cover grows and shrinks with the album (list view) */
+.album-cover {
+  transition: width 0.32s var(--ease-out), height 0.32s var(--ease-out);
+}
+
+.album.closing .album-cover {
+  transition-duration: 0.24s;
+}
+
+.album.measuring .album-cover {
+  transition: none !important;
+}
+
+/* While closing, the cover already heads back to its small size */
+html:not(.layout-grid) .album.closing .album-cover {
+  width: 64px;
+  height: 64px;
+}
+
+@media (max-width: 480px) {
+  html:not(.layout-grid) .album.closing .album-cover {
+    width: 52px;
+    height: 52px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .album-cover {
+    transition: none;
+  }
+}
