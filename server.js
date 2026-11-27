@@ -255,6 +255,7 @@ app.post('/api/host/resume', hostAction(() => hostPlayer.resume()));
 app.post('/api/host/seek', hostAction(b => hostPlayer.seek(b.position)));
 app.post('/api/host/volume', hostAction(b => hostPlayer.setVolume(b.volume)));
 app.post('/api/host/next', hostAction(() => hostPlayer.next()));
+app.post('/api/host/previous', hostAction(() => hostPlayer.previous()));
 app.post('/api/host/stop', hostAction(() => hostPlayer.stop()));
 
 // Don't leave music playing on the host after the server stops.

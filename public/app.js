@@ -5,6 +5,12 @@ const nowPlayingEl = document.getElementById('now-playing');
 const targetSwitch = document.getElementById('target-switch');
 const tapBanner = document.getElementById('tap-banner');
 
+// Icons for the play/pause button in the player bar.
+const ICONS = {
+  play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M8 5.6v12.8a1 1 0 0 0 1.53.85l10.2-6.4a1 1 0 0 0 0-1.7L9.53 4.75A1 1 0 0 0 8 5.6Z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>',
+};
+
 // Controls in the player bar for music playing somewhere else (the host or another device).
 const remote = {
   controls: document.getElementById('host-controls'),
@@ -14,6 +20,8 @@ const remote = {
   seek: document.getElementById('host-seek'),
   volume: document.getElementById('host-volume'),
   stop: document.getElementById('host-stop'),
+  prev: document.getElementById('skip-prev'),
+  next: document.getElementById('skip-next'),
   hostState: null,     // last state from the host player
   hostAvailable: true,
   pollTimer: null,
@@ -196,6 +204,7 @@ function activeRow() {
 
 function updateButtons() {
   updateNowPlayingArt();
+  updateSkipButtons();
   document.querySelectorAll('.tracks li.playing').forEach(li => li.classList.remove('playing'));
   document.querySelectorAll('.play-btn').forEach(btn => {
     btn.textContent = '▶';
@@ -270,6 +279,14 @@ function clientNext() {
   }
 }
 
+// Back to the previous song, or to the start of this one if it has been
+// playing for more than a few seconds (like most music players).
+function clientPrevious() {
+  if (!player.tracks.length) return;
+  const index = audio.currentTime <= 3 && player.index > 0 ? player.index - 1 : player.index;
+  clientPlayTrack(player.tracks, player.rows, index);
+}
+
 function clientStop() {
   audio.pause();
   audio.removeAttribute('src');
@@ -326,6 +343,8 @@ function localState() {
       artist: track.artist,
       duration: Number.isFinite(audio.duration) ? audio.duration : track.duration,
     } : null,
+    index: player.index,
+    queueLength: player.tracks.length,
     playing: Boolean(track) && !audio.paused,
     paused: Boolean(track) && audio.paused,
     position: audio.currentTime || 0,
@@ -368,6 +387,9 @@ function handleCommand(cmd) {
       break;
     case 'next':
       clientNext();
+      break;
+    case 'previous':
+      clientPrevious();
       break;
     case 'stop':
       clientStop();
@@ -430,7 +452,11 @@ function showRemoteState() {
   }
   document.title = s.track ? `${s.track.title} · Audio Central` : 'Audio Central';
 
-  remote.toggle.textContent = s.playing ? '❚❚' : '▶';
+  const toggleIcon = s.playing ? 'pause' : 'play';
+  if (remote.toggle.dataset.icon !== toggleIcon) {
+    remote.toggle.innerHTML = ICONS[toggleIcon];
+    remote.toggle.dataset.icon = toggleIcon;
+  }
   remote.toggle.setAttribute('aria-label', s.playing ? 'Pause' : 'Play');
   remote.toggle.disabled = !s.track;
   remote.stop.disabled = !s.track;
@@ -470,6 +496,46 @@ function stopHostPolling() {
 
 remote.toggle.addEventListener('click', () => remoteCall(targetState()?.playing ? 'pause' : 'resume'));
 remote.stop.addEventListener('click', () => remoteCall('stop'));
+
+// ---- Skipping songs (works for every Play on target) ----
+
+// Where the current target is in its list of songs.
+function queuePosition() {
+  if (target === 'client') {
+    return { hasTrack: player.index >= 0 && player.tracks.length > 0, index: player.index, length: player.tracks.length };
+  }
+  const s = targetState();
+  return { hasTrack: Boolean(s?.track), index: s?.index ?? -1, length: s?.queueLength ?? 0 };
+}
+
+function updateSkipButtons() {
+  const q = queuePosition();
+  remote.prev.disabled = !q.hasTrack;
+  remote.next.disabled = !q.hasTrack || q.index + 1 >= q.length;
+}
+
+function skip(direction) {
+  if (direction > 0 && remote.next.disabled) return;
+  if (direction < 0 && remote.prev.disabled) return;
+  if (target === 'client') {
+    if (direction > 0) clientNext(); else clientPrevious();
+  } else {
+    remoteCall(direction > 0 ? 'next' : 'previous');
+  }
+}
+
+remote.prev.addEventListener('click', () => skip(-1));
+remote.next.addEventListener('click', () => skip(1));
+
+// Headphone buttons, keyboard media keys and the phone's lock screen.
+if ('mediaSession' in navigator) {
+  try {
+    navigator.mediaSession.setActionHandler('previoustrack', () => skip(-1));
+    navigator.mediaSession.setActionHandler('nexttrack', () => skip(1));
+  } catch {
+    // Not supported by this browser.
+  }
+}
 remote.seek.addEventListener('input', () => {
   remote.seeking = true;
   remote.time.textContent = formatTime(Number(remote.seek.value)) || '0:00';

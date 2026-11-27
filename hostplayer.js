@@ -112,6 +112,14 @@ export class HostPlayer {
     }
   }
 
+  // Back to the previous song, or to the start of this one if it has been
+  // playing for more than a few seconds (like most music players).
+  previous() {
+    if (!this.current) return;
+    if (this.position() <= 3 && this.index > 0) this.index--;
+    this.start(0);
+  }
+
   stop() {
     this.kill();
     this.queue = [];

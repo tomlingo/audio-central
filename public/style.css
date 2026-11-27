@@ -863,3 +863,22 @@ main {
   color: #ccc;
   line-height: 1.45;
 }
+
+/* Previous / next song buttons in the player bar */
+.skip-controls {
+  display: flex;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+/* Player bar buttons draw SVG icons in the button's text colour */
+.host-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.host-btn svg {
+  fill: currentColor;
+}
