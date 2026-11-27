@@ -34,6 +34,7 @@ async function openSettings() {
   settingsUi.nameInput.value = me.name;
   showCdSettings(cdUi.state);
   showCacheSummary();
+  showDownloadsSummary();
   for (const radio of document.querySelectorAll('input[name="remote-play"]')) {
     radio.checked = radio.value === me.remotePolicy;
   }
@@ -306,7 +307,7 @@ function reloadLibrary() {
   loadLibrary();
 }
 
-// On the secure address already: say so instead of asking to set it up.
-if (location.protocol === 'https:') {
-  document.getElementById('secure-note').textContent = 'This device is using the secure address, so it can keep songs for offline listening.';
+// Already able to download: say what downloads do instead of asking to set up.
+if (downloads.supported) {
+  document.getElementById('secure-note').textContent = 'Albums and playlists downloaded on this device play without a connection to Audio Central.';
 }

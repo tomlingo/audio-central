@@ -13,6 +13,7 @@ async function init() {
       remote.hostAvailable = Boolean(remote.hostState.available);
     } catch {
       remote.hostAvailable = false;   // can't reach the server, so not the host either
+      setOffline(true);
     }
     if (target === 'host' && !remote.hostAvailable) target = 'client';
     setTarget(target, { stopOther: false });

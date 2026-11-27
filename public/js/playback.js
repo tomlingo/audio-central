@@ -119,8 +119,9 @@ function clientPlayClick(tracks, rows, index, playlistId = null) {
 }
 
 function clientNext() {
-  if (player.index + 1 < player.tracks.length) {
-    clientPlayTrack(player.tracks, player.rows, player.index + 1, player.playlistId);
+  const next = playableIndex(player.tracks, player.index + 1, 1);
+  if (next >= 0) {
+    clientPlayTrack(player.tracks, player.rows, next, player.playlistId);
   } else {
     clientStop();
   }
@@ -130,8 +131,8 @@ function clientNext() {
 // playing for more than a few seconds (like most music players).
 function clientPrevious() {
   if (!player.tracks.length) return;
-  const index = audio.currentTime <= 3 && player.index > 0 ? player.index - 1 : player.index;
-  clientPlayTrack(player.tracks, player.rows, index, player.playlistId);
+  const before = audio.currentTime <= 3 ? playableIndex(player.tracks, player.index - 1, -1) : -1;
+  clientPlayTrack(player.tracks, player.rows, before >= 0 ? before : player.index, player.playlistId);
 }
 
 function clientStop() {

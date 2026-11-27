@@ -33,12 +33,15 @@ function hostDisplayName() {
 }
 
 function outputChoices() {
-  const choices = [{
+  const here = {
     value: 'client',
     kind: me.kind,
     name: me.name,
     detail: ['This device', playbackSummary(localState())],
-  }, {
+  };
+  // Offline, the host and other devices can't be reached.
+  if (offline.on) return [{ ...here, detail: ['This device', 'Offline: other devices are unavailable'] }];
+  const choices = [here, {
     value: 'host',
     kind: 'host',
     name: hostDisplayName(),

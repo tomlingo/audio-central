@@ -8,18 +8,16 @@ to the server (for example away from home).
 **Done:** the secure home address (`npm run setup`, the /setup page for phones and
 computers); installable app (manifest, icons, service worker); Download / Remove
 download for albums and playlists, with progress and a mark on downloaded songs;
-downloaded songs (Apple Lossless as AAC) play and seek offline; the app, library and
-playlists open offline.
+downloaded songs (Apple Lossless as AAC) play and seek offline; Settings shows the
+space used, with "Remove all downloads"; offline mode (an "Offline" badge, only
+downloaded albums, playlists and songs shown, songs that aren't downloaded skipped,
+the device picker limited to this device, and back to normal when the server answers).
 
 **Still to do**
 
-1. Settings: space used by downloads, and "Remove all downloads".
-2. Offline mode: an "Offline" badge, songs that aren't downloaded greyed out (and
-   skipped when playing through), device picker limited to this device, and no
-   reconnecting noise while away.
-3. Remove a removed album's cover from storage too; keep playlist downloads when an
+1. Remove a removed album's cover from storage too; keep playlist downloads when an
    album's download is removed (songs are shared between them today).
-4. Optional: a "Downloaded" filter to show only what's on this device.
+2. Optional: a "Downloaded" filter to show only what's on this device while at home.
 
 **Limits to expect (mostly iPhone):** downloads stop if the app is closed; storage
 is generous but can be cleared if the phone runs very low on space; an iPhone's

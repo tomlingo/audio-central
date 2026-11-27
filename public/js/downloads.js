@@ -140,4 +140,153 @@ function refreshDownloads() {
   for (const view of playlistState.views.values()) {
     view.tracks.forEach((track, i) => view.rows[i]?.classList.toggle('downloaded', isDownloaded(track)));
   }
+  markOfflineContent();
 }
+
+// ---- Offline mode ----
+// When the server can't be reached (away from home), only music downloaded on this
+// device is shown and played, and it plays here.
+
+const offline = {
+  on: false,
+  checking: false,
+  badge: document.getElementById('offline-badge'),
+  note: document.getElementById('offline-note'),
+};
+
+// Offline, only downloaded songs can play: the first playable song from `from`,
+// going forward (step 1) or back (-1), or -1 if there is none.
+function playableIndex(tracks, from, step) {
+  for (let i = from; i >= 0 && i < tracks.length; i += step) {
+    if (!offline.on || isDownloaded(tracks[i])) return i;
+  }
+  return -1;
+}
+
+function setOffline(on) {
+  if (offline.on === on) return;
+  offline.on = on;
+  document.documentElement.classList.toggle('offline', on);
+  offline.badge.hidden = !on;
+  if (on && target !== 'client') setTarget('client', { stopOther: false });
+  refreshDownloads();
+  if (outputUi.dialog.open) renderOutputList();
+  renderTargets();
+  updateButtons();
+  // Albums appear or disappear: lay the grid or carousel out again.
+  syncGridPanels();
+  if (isCarouselLayout()) layoutAllCarousels();
+  // Back online: the library and playlists may have changed meanwhile.
+  if (!on) {
+    refreshLibrary();
+    loadPlaylists();
+  }
+}
+
+// Can the server be reached? (A quick request, at most one at a time.)
+async function checkServer() {
+  if (offline.checking) return;
+  offline.checking = true;
+  try {
+    await fetchQuick('/api/host/state');
+    setOffline(false);
+  } catch {
+    setOffline(true);
+  } finally {
+    offline.checking = false;
+  }
+}
+window.addEventListener('offline', () => setOffline(true));
+window.addEventListener('online', () => checkServer());
+
+// Offline: which albums and playlists have something to play, the tab counts, and
+// a note when there's nothing downloaded.
+function markOfflineContent() {
+  const albums = [...libraryEl.querySelectorAll('details.album')];
+  const lists = [...playlistsEl.querySelectorAll('details.album')];
+  const albumHas = new Set();
+  for (const { tracks, rows, index } of songsByPath.values()) {
+    if (isDownloaded(tracks[index])) albumHas.add(rows[index]?.closest('details.album'));
+  }
+  for (const a of albums) a.classList.toggle('has-downloads', albumHas.has(a));
+  const listsWith = new Set();
+  for (const view of playlistState.views.values()) {
+    if (view.tracks.some(isDownloaded)) listsWith.add(view.details);
+  }
+  for (const l of lists) l.classList.toggle('has-downloads', listsWith.has(l));
+
+  const albumCount = albums.filter(a => albumHas.has(a)).length;
+  if (offline.on) {
+    setTabCount('albums', albumCount, 'Albums with songs downloaded on this device');
+    setTabCount('playlists', lists.filter(l => listsWith.has(l)).length, 'Playlists with songs downloaded on this device');
+  } else {
+    setTabCount('albums', albums.length, `${albums.length} albums · ${songsByPath.size} songs`);
+    setTabCount('playlists', playlistState.lists.length);
+  }
+  offline.note.hidden = !offline.on;
+  offline.note.textContent = !downloads.supported
+    ? 'Can’t reach Audio Central.'
+    : albumCount
+      ? 'Can’t reach Audio Central: showing music downloaded on this device.'
+      : 'Can’t reach Audio Central, and nothing is downloaded on this device yet. Download albums or playlists at home to listen anywhere.';
+}
+
+// ---- Settings: what's downloaded, and removing it all ----
+
+const downloadsUi = {
+  row: document.getElementById('downloads-row'),
+  summary: document.getElementById('downloads-summary'),
+  clear: document.getElementById('downloads-clear'),
+  setupLink: document.getElementById('secure-setup-link'),
+  songs: 0,
+  bytes: 0,
+};
+
+async function showDownloadsSummary() {
+  downloadsUi.setupLink.hidden = downloads.supported;
+  downloadsUi.row.hidden = !downloads.supported;
+  if (!downloads.supported) return;
+  downloadsUi.clear.disabled = true;
+  downloadsUi.summary.textContent = 'Checking…';
+  try {
+    const cache = await caches.open(DOWNLOADS_CACHE);
+    let bytes = 0;
+    let songs = 0;
+    for (const req of await cache.keys()) {
+      const res = await cache.match(req);
+      bytes += Number(res.headers.get('Content-Length')) || (await res.blob()).size;
+      if (/^\/(music|stream)\//.test(new URL(req.url).pathname)) songs++;
+    }
+    downloadsUi.songs = songs;
+    downloadsUi.bytes = bytes;
+    const albums = libraryEl.querySelectorAll('details.album.has-downloads').length;
+    let text = songs
+      ? `${songCount(songs)}${albums ? ` from ${albums} ${albums === 1 ? 'album' : 'albums'}` : ''} · ${formatBytes(bytes)}`
+      : 'Nothing downloaded on this device';
+    const { quota, usage } = await navigator.storage?.estimate?.() ?? {};
+    if (quota && usage != null) text += ` · about ${formatBytes(Math.max(0, quota - usage))} more fits`;
+    downloadsUi.summary.textContent = text;
+    downloadsUi.clear.disabled = songs === 0;
+  } catch (err) {
+    downloadsUi.summary.textContent = `Couldn't check: ${err.message}`;
+  }
+}
+
+downloadsUi.clear.addEventListener('click', async () => {
+  const ok = await confirmAction({
+    title: 'Remove all downloads?',
+    text: `This removes ${songCount(downloadsUi.songs)} (${formatBytes(downloadsUi.bytes)}) from this device. ` +
+      'They stay in your library on Audio Central and can be downloaded again at home.',
+    ok: 'Remove all',
+  });
+  if (!ok) return;
+  try {
+    await caches.delete(DOWNLOADS_CACHE);
+    downloads.saved.clear();
+    settingsMessage(`Removed ${songCount(downloadsUi.songs)} from this device.`);
+  } catch (err) {
+    settingsMessage(`Couldn't remove downloads: ${err.message}`, true);
+  }
+  refreshDownloads();
+  showDownloadsSummary();
+});

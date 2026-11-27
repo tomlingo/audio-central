@@ -18,13 +18,14 @@ async function remoteCall(action, args = {}) {
 // Start an album or playlist from its first song on whatever "Play on" is set to.
 // Unlike a song's ▶ button, this always starts over rather than pausing.
 function playAll(tracks, rows, playlistId = null) {
-  if (!tracks.length) return;
+  const first = playableIndex(tracks, 0, 1);
+  if (first < 0) return;
   openFullPlayerSoon();
   // In the carousel, playing a whole album or playlist shows it full screen on
   // computers too.
   if (isCarouselLayout()) fullPlayer.pending = true;
-  if (target === 'client') clientPlayTrack(tracks, rows, 0, playlistId);
-  else remotePlay(tracks, 0, playlistId);
+  if (target === 'client') clientPlayTrack(tracks, rows, first, playlistId);
+  else remotePlay(tracks, first, playlistId);
 }
 
 function remotePlayClick(tracks, index, playlistId = null) {
@@ -134,6 +135,8 @@ for (const name of ['play', 'pause', 'playing', 'timeupdate', 'durationchange', 
 function setHostState(state) {
   remote.hostState = state;
   remote.hostStateAt = performance.now();
+  // Also after being offline, when the host's state arrives again.
+  if (state && 'available' in state) remote.hostAvailable = Boolean(state.available);
 }
 
 // The host's state with the position brought up to now.
@@ -182,7 +185,10 @@ remote.stop.addEventListener('click', () => {
 // Where the current target is in its list of songs.
 function queuePosition() {
   if (target === 'client') {
-    return { hasTrack: player.index >= 0 && player.tracks.length > 0, index: player.index, length: player.tracks.length };
+    const hasTrack = player.index >= 0 && player.tracks.length > 0;
+    // Offline, songs that aren't downloaded are skipped: "next" means the next downloaded one.
+    const next = hasTrack ? playableIndex(player.tracks, player.index + 1, 1) : -1;
+    return { hasTrack, index: player.index, length: next >= 0 ? next + 1 : player.index + 1 };
   }
   const s = targetState();
   return { hasTrack: Boolean(s?.track), index: s?.index ?? -1, length: s?.queueLength ?? 0 };

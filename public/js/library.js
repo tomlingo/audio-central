@@ -154,7 +154,7 @@ function renderAlbum(album) {
 
   // Shown once the album is open: add every song to a playlist.
   const tools = el('div', 'album-tools');
-  const addAlbum = el('button', 'section-btn', '+ Add album to playlist');
+  const addAlbum = el('button', 'section-btn add-album-btn', '+ Add album to playlist');
   addAlbum.type = 'button';
   addAlbum.addEventListener('click', () => {
     openAddDialog(album.tracks.map(t => trackSnapshot(t, album.album)), `${album.album} — ${album.artist}`);

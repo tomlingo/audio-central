@@ -49,9 +49,12 @@ function renameDevice(name) {
 function connectEvents() {
   const url = `/api/events?id=${encodeURIComponent(me.id)}&name=${encodeURIComponent(me.name)}&kind=${me.kind}`;
   const events = new EventSource(url);
+  // Lost the connection: check whether the server can be reached at all.
+  events.addEventListener('error', () => checkServer());
 
   // (Re)connected: catch up on anything missed while the connection was down.
   events.addEventListener('hello', () => {
+    setOffline(false);
     reportState();
     pollHost();
     checkConverting();
