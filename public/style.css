@@ -88,7 +88,7 @@ main {
 }
 
 main {
-  padding-bottom: 8rem;
+  padding-bottom: calc(var(--player-height, 8rem) + 1.5rem);
 }
 
 .play-btn {
@@ -116,6 +116,10 @@ main {
   color: #6cf;
 }
 
+.player[hidden] {
+  display: none;
+}
+
 .player {
   position: fixed;
   left: 0;
@@ -139,8 +143,7 @@ main {
 }
 
 #audio {
-  flex: 1 1 300px;
-  max-width: 100%;
+  display: none;   /* the player bar's own controls drive it */
 }
 
 /* Album header */
@@ -914,12 +917,6 @@ main {
   line-height: 1.45;
 }
 
-/* Previous / next song buttons in the player bar */
-.skip-controls {
-  display: flex;
-  gap: 0.4rem;
-  flex-shrink: 0;
-}
 
 /* Player bar buttons draw SVG icons in the button's text colour */
 .host-btn {
@@ -1096,4 +1093,122 @@ main {
 
 .add-choice.added .add-choice-meta {
   color: #8fd4a8;
+}
+
+/* ---- Player bar controls ---- */
+.transport {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.toggle-btn {
+  width: 2.6rem;
+  height: 2.6rem;
+}
+
+.timeline {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.host-seek,
+.host-volume input {
+  accent-color: #ddd;
+}
+
+/* Phones and tablets: big buttons you can hit with a thumb, the play/pause
+   button in the middle, and the position slider on its own row. */
+@media (max-width: 600px), (pointer: coarse) and (max-width: 900px) {
+  .host-controls {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1.25rem;
+  }
+
+  .transport {
+    gap: 1.25rem;
+  }
+
+  .host-btn {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+
+  .host-btn svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .toggle-btn {
+    width: 4rem;
+    height: 4rem;
+    background: #3a3a3a;
+  }
+
+  .toggle-btn svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  #host-stop svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .timeline {
+    order: 1;   /* own row, under the buttons */
+    flex: 1 1 100%;
+  }
+
+  .host-time {
+    font-size: 0.95rem;
+  }
+
+  .host-seek {
+    height: 2rem;   /* bigger target for dragging */
+  }
+
+  /* Phones set volume with their own buttons (and iPhones ignore it here). */
+  .host-volume {
+    display: none;
+  }
+}
+
+/* The album or playlist that is playing right now */
+.album {
+  border: 1px solid transparent;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.album.now-playing {
+  /* a soft glow from the left edge that fades into the card */
+  background:
+    linear-gradient(to right, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.05) 18%, transparent 45%),
+    #222;
+  border-color: #555;
+}
+
+.album.now-playing .album-title::after {
+  content: 'Now playing';
+  margin-left: 0.6rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: #ddd;
+  color: #111;
+  font-size: 0.68rem;
+  font-weight: 600;
+  vertical-align: 0.15em;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .album {
+    transition: none;
+  }
 }

@@ -51,6 +51,7 @@ export class HostPlayer {
       track: this.current,
       index: this.index,
       queueLength: this.queue.length,
+      playlist: this.current ? this.playlist ?? null : null,
       playing: Boolean(this.proc),
       paused: this.paused,
       position: this.position(),
@@ -65,7 +66,9 @@ export class HostPlayer {
     return full.startsWith(this.root + path.sep) && fs.existsSync(full) ? full : null;
   }
 
-  play(queue, index) {
+  // playlist: the id of the playlist the songs come from, or null for an album.
+  // Pages use it to highlight what is playing.
+  play(queue, index, playlist = null) {
     if (!this.available) throw new Error('ffplay is not installed');
     const tracks = (Array.isArray(queue) ? queue : []).filter(t => t && this.sourcePath(t.path));
     if (!tracks[index]) throw new Error('Song not found');
@@ -76,6 +79,7 @@ export class HostPlayer {
       duration: Number(t.duration) || null,
     }));
     this.index = index;
+    this.playlist = typeof playlist === 'string' && playlist ? playlist : null;
     this.start(0);
   }
 

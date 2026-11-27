@@ -196,22 +196,35 @@ function targetName() {
 }
 
 // The row that is playing right now, and whether it is actually playing (vs paused).
+// What is playing on the current target: its song row, and the album or playlist
+// it is playing from (a playlist when it was started from one, else the song's album).
 function activeRow() {
-  if (target === 'client') return { row: player.rows[player.index], isPlaying: !audio.paused };
+  if (target === 'client') {
+    const row = player.rows[player.index] ?? null;
+    const view = player.playlistId && playlistState.views.get(player.playlistId);
+    return { row, source: view ? view.details : row?.closest('details.album') ?? null, isPlaying: !audio.paused };
+  }
   const s = targetState();
-  const entry = s?.track && songsByPath.get(s.track.path);
-  return { row: entry ? entry.rows[entry.index] : null, isPlaying: Boolean(s?.playing) };
+  const path = s?.track?.path;
+  const view = path && s.playlist && playlistState.views.get(s.playlist);
+  const index = view ? view.tracks.findIndex(t => t.path === path) : -1;
+  if (index >= 0) return { row: view.rows[index], source: view.details, isPlaying: Boolean(s.playing) };
+  const entry = path && songsByPath.get(path);
+  const row = entry ? entry.rows[entry.index] : null;
+  return { row, source: row?.closest('details.album') ?? null, isPlaying: Boolean(s?.playing) };
 }
 
 function updateButtons() {
   updateNowPlayingArt();
   updateSkipButtons();
   document.querySelectorAll('.tracks li.playing').forEach(li => li.classList.remove('playing'));
+  document.querySelectorAll('details.album.now-playing').forEach(d => d.classList.remove('now-playing'));
   document.querySelectorAll('.play-btn').forEach(btn => {
     btn.textContent = '▶';
     btn.setAttribute('aria-label', `Play ${btn.dataset.title}`);
   });
-  const { row, isPlaying } = activeRow();
+  const { row, source, isPlaying } = activeRow();
+  source?.classList.add('now-playing');
   if (!row) return;
   row.classList.add('playing');
   if (isPlaying) {
@@ -348,6 +361,7 @@ function localState() {
     } : null,
     index: player.index,
     queueLength: player.tracks.length,
+    playlist: player.playlistId,
     playing: Boolean(track) && !audio.paused,
     paused: Boolean(track) && audio.paused,
     position: audio.currentTime || 0,
@@ -445,7 +459,7 @@ function remotePlayClick(tracks, index, playlistId = null) {
 function remotePlay(tracks, index, playlistId = null) {
   if (target === 'host') {
     const queue = tracks.map(t => ({ path: t.path, title: t.title, artist: t.artist, duration: t.duration }));
-    remoteCall('play', { queue, index });
+    remoteCall('play', { queue, index, playlist: playlistId });
   } else {
     remoteCall('play', { path: tracks[index].path, playlist: playlistId, index });
   }
@@ -464,7 +478,15 @@ function showRemoteState() {
     nowPlayingEl.textContent = `Nothing playing on ${name}`;
   }
   document.title = s.track ? `${s.track.title} · Audio Central` : 'Audio Central';
+  renderControls(s);
+  updateButtons();
+}
 
+// Fill the player bar from a playback state (this page's own, the host's or another
+// device's): play/pause icon, position, length and volume.
+function renderControls(s) {
+  // The bar is only shown while a song is loaded (playing or paused), or to show a problem.
+  document.querySelector('footer.player').hidden = !s.track && !s.error;
   const toggleIcon = s.playing ? 'pause' : 'play';
   if (remote.toggle.dataset.icon !== toggleIcon) {
     remote.toggle.innerHTML = ICONS[toggleIcon];
@@ -483,8 +505,14 @@ function showRemoteState() {
   }
   remote.duration.textContent = formatTime(duration) || '0:00';
   if (document.activeElement !== remote.volume && s.volume != null) remote.volume.value = s.volume;
+}
 
-  updateButtons();
+// Keep the player bar in step with this page's own player.
+function renderLocalControls() {
+  if (target === 'client') renderControls(localState());
+}
+for (const name of ['play', 'pause', 'playing', 'timeupdate', 'durationchange', 'loadedmetadata', 'emptied', 'volumechange']) {
+  audio.addEventListener(name, renderLocalControls);
 }
 
 async function pollHost() {
@@ -507,8 +535,14 @@ function stopHostPolling() {
   remote.pollTimer = null;
 }
 
-remote.toggle.addEventListener('click', () => remoteCall(targetState()?.playing ? 'pause' : 'resume'));
-remote.stop.addEventListener('click', () => remoteCall('stop'));
+remote.toggle.addEventListener('click', () => {
+  if (target !== 'client') return remoteCall(targetState()?.playing ? 'pause' : 'resume');
+  if (!player.tracks.length) return;
+  if (audio.paused) tryPlay(); else audio.pause();
+});
+remote.stop.addEventListener('click', () => {
+  if (target === 'client') clientStop(); else remoteCall('stop');
+});
 
 // ---- Skipping songs (works for every Play on target) ----
 
@@ -554,10 +588,24 @@ remote.seek.addEventListener('input', () => {
   remote.time.textContent = formatTime(Number(remote.seek.value)) || '0:00';
 });
 remote.seek.addEventListener('change', async () => {
-  await remoteCall('seek', { position: Number(remote.seek.value) });
+  const position = Number(remote.seek.value);
+  if (target === 'client') audio.currentTime = position;
+  else await remoteCall('seek', { position });
   remote.seeking = false;
 });
-remote.volume.addEventListener('change', () => remoteCall('volume', { volume: Number(remote.volume.value) }));
+// This page's volume follows the slider as it moves; others get one request when it's let go.
+remote.volume.addEventListener('input', () => {
+  if (target === 'client') audio.volume = Number(remote.volume.value) / 100;
+});
+remote.volume.addEventListener('change', () => {
+  if (target !== 'client') remoteCall('volume', { volume: Number(remote.volume.value) });
+});
+
+// The player bar's height changes with the screen; keep the page's last songs above it.
+const playerBar = document.querySelector('footer.player');
+new ResizeObserver(() => {
+  document.documentElement.style.setProperty('--player-height', `${playerBar.offsetHeight}px`);
+}).observe(playerBar);
 
 // ---- Choosing where to play ----
 
@@ -576,8 +624,6 @@ function setTarget(newTarget, { stopOther = true } = {}) {
     storageSet(localStorage, 'playTarget', target);
   }
 
-  audio.hidden = target !== 'client';
-  remote.controls.hidden = target === 'client';
   if (target === 'host') startHostPolling(); else stopHostPolling();
 
   if (changed && stopOther) {
@@ -589,6 +635,7 @@ function setTarget(newTarget, { stopOther = true } = {}) {
     const track = player.tracks[player.index];
     nowPlayingEl.textContent = track ? `${track.title} — ${track.artist}` : 'Nothing playing';
     document.title = track ? `${track.title} · Audio Central` : 'Audio Central';
+    renderControls(localState());
   } else {
     showRemoteState();
   }
@@ -1301,7 +1348,7 @@ function renderPlaylist(list) {
   const entries = list.tracks.map(saved => ({ saved, track: libraryTrack(saved.path) }));
   const tracks = entries.filter(e => e.track).map(e => e.track);
   const rows = [];
-  playlistState.views.set(list.id, { tracks, rows });
+  playlistState.views.set(list.id, { tracks, rows, details });
 
   const summary = el('summary');
   summary.append(coverImage(tracks.length ? songsByPath.get(tracks[0].path)?.art : null, 'album-cover'));

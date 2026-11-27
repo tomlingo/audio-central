@@ -278,7 +278,7 @@ const hostAction = action => (req, res) => {
     res.status(400).json({ error: err.message, ...hostPlayer.state() });
   }
 };
-app.post('/api/host/play', hostAction(b => hostPlayer.play(b.queue, Number(b.index))));
+app.post('/api/host/play', hostAction(b => hostPlayer.play(b.queue, Number(b.index), b.playlist)));
 app.post('/api/host/pause', hostAction(() => hostPlayer.pause()));
 app.post('/api/host/resume', hostAction(() => hostPlayer.resume()));
 app.post('/api/host/seek', hostAction(b => hostPlayer.seek(b.position)));
