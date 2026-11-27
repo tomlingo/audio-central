@@ -1632,6 +1632,7 @@ function reloadLibrary() {
   songsByPath.clear();
   summaryEl.className = '';
   summaryEl.textContent = 'Loading library…';
+  summaryEl.hidden = false;
   libraryEl.replaceChildren();
   if (target === 'host') pollHost();
   loadLibrary();
@@ -1667,6 +1668,7 @@ function coverImage(src, className) {
 function showPlayingSong() {
   const { row, source } = activeRow();
   if (!source) return;
+  setTab(source.closest('#playlists') ? 'playlists' : 'albums');
   openOnly(source, { animate: false });
   const goTo = row ?? source;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1835,8 +1837,10 @@ async function loadLibrary() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || res.statusText);
 
-    const songCount = data.albums.reduce((n, a) => n + a.tracks.length, 0);
-    summaryEl.textContent = `${data.albums.length} albums · ${songCount} songs in ${data.root}`;
+    const songTotal = data.albums.reduce((n, a) => n + a.tracks.length, 0);
+    summaryEl.textContent = '';
+    summaryEl.hidden = true;
+    setTabCount('albums', data.albums.length, `${data.albums.length} albums · ${songTotal} songs`);
     libraryEl.replaceChildren(...data.albums.map(renderAlbum));
 
     for (const track of data.albums.flatMap(a => a.tracks)) {
@@ -1849,6 +1853,7 @@ async function loadLibrary() {
   } catch (err) {
     summaryEl.textContent = `Could not load library: ${err.message}`;
     summaryEl.className = 'error';
+    summaryEl.hidden = false;
   }
 }
 
@@ -2022,6 +2027,7 @@ async function loadPlaylists() {
 
 function renderPlaylists() {
   playlistState.views.clear();
+  setTabCount('playlists', playlistState.lists.length);
   if (playlistState.lists.length) {
     playlistsEl.replaceChildren(...playlistState.lists.map(renderPlaylist));
   } else {
@@ -2603,6 +2609,49 @@ function wireCarouselGestures(container) {
   container.addEventListener('pointercancel', end);
   container.addEventListener('pointerleave', () => { if (start) end(); });
 }
+
+// ---- Albums / Playlists tabs ----
+// One section at a time. Each device remembers the tab it was on.
+
+const tabButtons = [...document.querySelectorAll('.section-tabs [role="tab"]')];
+const tabSections = {
+  albums: document.getElementById('albums-section'),
+  playlists: document.getElementById('playlists-section'),
+};
+let currentTab = storageGet(localStorage, 'tab') === 'playlists' ? 'playlists' : 'albums';
+
+function setTab(tab) {
+  if (!tabSections[tab]) return;
+  currentTab = tab;
+  for (const [name, section] of Object.entries(tabSections)) section.hidden = name !== tab;
+  for (const btn of tabButtons) {
+    const selected = btn.dataset.tab === tab;
+    btn.setAttribute('aria-selected', String(selected));
+    btn.tabIndex = selected ? 0 : -1;
+  }
+  storageSet(localStorage, 'tab', tab);
+  // Carousel cards are measured, which only works once their tab is showing.
+  if (isCarouselLayout()) layoutAllCarousels();
+}
+
+function setTabCount(tab, count, title = '') {
+  const label = document.getElementById(`${tab}-count`);
+  label.textContent = String(count);
+  label.closest('button').title = title;
+}
+
+for (const btn of tabButtons) {
+  btn.addEventListener('click', () => setTab(btn.dataset.tab));
+  // Arrow keys move between tabs, like other tab bars.
+  btn.addEventListener('keydown', event => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    const next = tabButtons[(tabButtons.indexOf(btn) + (event.key === 'ArrowRight' ? 1 : -1) + tabButtons.length) % tabButtons.length];
+    setTab(next.dataset.tab);
+    next.focus();
+  });
+}
+setTab(currentTab);
 
 // ---- Layout: list or grid of tiles ----
 // Each device remembers its choice. In the grid, an album or playlist that is opened

@@ -2462,3 +2462,78 @@ html:not(.layout-grid) .album.closing .album-cover {
     transition: none;
   }
 }
+
+/* ---- Albums / Playlists tabs ---- */
+.view-bar {
+  margin: 1rem 0 0.75rem;
+}
+
+.section-tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  border-radius: 10px;
+  background: #1b1b1b;
+}
+
+.section-tabs [role="tab"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.95rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #999;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.section-tabs [role="tab"]:hover {
+  color: #ddd;
+}
+
+.section-tabs [role="tab"][aria-selected="true"] {
+  background: #333;
+  color: #fff;
+}
+
+.tab-count {
+  min-width: 1.4rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  color: #aaa;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.tab-count:empty {
+  display: none;
+}
+
+.section-tabs [role="tab"][aria-selected="true"] .tab-count {
+  background: rgb(255 255 255 / 0.15);
+  color: #eee;
+}
+
+#summary[hidden] {
+  display: none;
+}
+
+/* Sections no longer need their own headings; the playlists one keeps its button */
+.library-section {
+  margin-top: 0.5rem;
+}
+
+#playlists-section .section-head {
+  justify-content: flex-end;
+}
+
+.library-section[hidden] {
+  display: none;
+}

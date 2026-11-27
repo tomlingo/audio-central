@@ -24,7 +24,12 @@
       </div>
     </header>
     <div class="view-bar">
-      <p id="summary">Loading library…</p>
+      <div class="section-tabs" role="tablist" aria-label="Library">
+        <button type="button" role="tab" id="tab-albums" data-tab="albums" aria-controls="albums-section" aria-selected="true">
+          Albums <span class="tab-count" id="albums-count"></span></button>
+        <button type="button" role="tab" id="tab-playlists" data-tab="playlists" aria-controls="playlists-section" aria-selected="false">
+          Playlists <span class="tab-count" id="playlists-count"></span></button>
+      </div>
       <div id="layout-switch" class="layout-switch" role="group" aria-label="Layout">
         <button type="button" data-layout="list" aria-pressed="true" title="List" aria-label="List"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 5.5h2v2H4Zm4 0h12v2H8ZM4 11h2v2H4Zm4 0h12v2H8Zm-4 5.5h2v2H4Zm4 0h12v2H8Z"/></svg></button>
         <button type="button" data-layout="carousel" aria-pressed="false" title="Carousel" aria-label="Carousel" hidden><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M8 4.5h8a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-13a1 1 0 0 1 1-1ZM2.5 7h2.5v10H2.5a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5Zm16.5 0h2.5a.5.5 0 0 1 .5.5v9a.5.5 0 0 1-.5.5H19Z"/></svg></button>
@@ -52,18 +57,15 @@
         <ol id="cd-track-list"></ol>
       </details>
     </section>
-    <section class="library-section" aria-labelledby="playlists-title">
+    <p id="summary">Loading library…</p>
+    <section id="albums-section" class="library-section" role="tabpanel" aria-labelledby="tab-albums">
+      <div id="library"></div>
+    </section>
+    <section id="playlists-section" class="library-section" role="tabpanel" aria-labelledby="tab-playlists" hidden>
       <div class="section-head">
-        <h2 id="playlists-title" class="section-title">Playlists</h2>
         <button type="button" id="new-playlist" class="section-btn">+ New playlist</button>
       </div>
       <div id="playlists"></div>
-    </section>
-    <section class="library-section" aria-labelledby="albums-title">
-      <div class="section-head">
-        <h2 id="albums-title" class="section-title">Albums</h2>
-      </div>
-      <div id="library"></div>
     </section>
   </main>
   <footer class="player" hidden>
