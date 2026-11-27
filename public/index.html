@@ -19,13 +19,11 @@
           <span class="cd-indicator-icon" aria-hidden="true">💿</span>
           <span id="cd-indicator-text">Ripping</span>
         </button>
+        <button type="button" id="output-header" class="output-btn" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 9.5A1.5 1.5 0 0 1 5.5 8H8l4.4-3.5A1 1 0 0 1 14 5.3v13.4a1 1 0 0 1-1.6.8L8 16H5.5A1.5 1.5 0 0 1 4 14.5Z"/><path d="M16.6 8.6a1 1 0 0 1 1.4.1 5 5 0 0 1 0 6.6 1 1 0 1 1-1.5-1.3 3 3 0 0 0 0-4 1 1 0 0 1 .1-1.4Z"/></svg><span class="output-name">This device</span></button>
         <button type="button" id="open-settings" class="settings-btn">⚙ Settings</button>
       </div>
     </header>
     <p id="summary">Loading library…</p>
-    <div id="target-switch" class="mode-switch" role="group" aria-label="Play music on">
-      <span class="mode-label">Play on</span>
-    </div>
     <section id="cd-panel" class="cd-panel" hidden aria-live="polite">
       <div class="cd-row">
         <div class="cd-icon" aria-hidden="true">💿</div>
@@ -66,6 +64,7 @@
     <div class="np-top">
       <button type="button" id="player-collapse" class="host-btn np-collapse" aria-label="Close full-screen player" title="Close"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false"><path d="M5.3 8.8a1.2 1.2 0 0 1 1.7 0l5 5 5-5a1.2 1.2 0 1 1 1.7 1.7l-5.85 5.85a1.2 1.2 0 0 1-1.7 0L5.3 10.5a1.2 1.2 0 0 1 0-1.7Z"/></svg></button>
       <button type="button" id="np-from" class="np-from" title="Show this song in its album or playlist"></button>
+      <button type="button" id="output-full" class="output-btn compact" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 9.5A1.5 1.5 0 0 1 5.5 8H8l4.4-3.5A1 1 0 0 1 14 5.3v13.4a1 1 0 0 1-1.6.8L8 16H5.5A1.5 1.5 0 0 1 4 14.5Z"/><path d="M16.6 8.6a1 1 0 0 1 1.4.1 5 5 0 0 1 0 6.6 1 1 0 1 1-1.5-1.3 3 3 0 0 0 0-4 1 1 0 0 1 .1-1.4Z"/></svg><span class="output-name">This device</span></button>
       <button type="button" id="np-fullscreen" class="host-btn np-fullscreen" hidden
               aria-label="Fill the screen" title="Fill the screen"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9a1 1 0 0 1 0 2H6v3a1 1 0 0 1-2 0Zm11-5h3.5A1.5 1.5 0 0 1 20 5.5V9a1 1 0 0 1-2 0V6h-3a1 1 0 0 1 0-2ZM5 14a1 1 0 0 1 1 1v3h3a1 1 0 0 1 0 2H5.5A1.5 1.5 0 0 1 4 18.5V15a1 1 0 0 1 1-1Zm14 0a1 1 0 0 1 1 1v3.5a1.5 1.5 0 0 1-1.5 1.5H15a1 1 0 0 1 0-2h3v-3a1 1 0 0 1 1-1Z"/></svg></button>
     </div>
@@ -98,6 +97,7 @@
         <span aria-hidden="true">🔊</span>
         <input type="range" id="host-volume" min="0" max="100" step="1" value="80" aria-label="Volume">
       </label>
+      <button type="button" id="output-bar" class="output-btn compact host-output" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 9.5A1.5 1.5 0 0 1 5.5 8H8l4.4-3.5A1 1 0 0 1 14 5.3v13.4a1 1 0 0 1-1.6.8L8 16H5.5A1.5 1.5 0 0 1 4 14.5Z"/><path d="M16.6 8.6a1 1 0 0 1 1.4.1 5 5 0 0 1 0 6.6 1 1 0 1 1-1.5-1.3 3 3 0 0 0 0-4 1 1 0 0 1 .1-1.4Z"/></svg><span class="output-name">This device</span></button>
       <button type="button" id="host-stop" class="host-btn" aria-label="Stop"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
     </div>
   </footer>
@@ -146,6 +146,13 @@
         <button type="submit" id="settings-save" class="primary">Save</button>
       </div>
     </form>
+  </dialog>
+  <!-- Where music plays: this device, the host's speakers or another open page -->
+  <dialog id="output-dialog" class="output-dialog" aria-labelledby="output-title">
+    <div class="output-panel">
+      <h2 id="output-title">Play on</h2>
+      <ul id="output-list" class="output-list"></ul>
+    </div>
   </dialog>
   <!-- Asks "are you sure?" before something that can't be undone -->
   <dialog id="confirm-dialog" class="settings-dialog confirm-dialog" aria-labelledby="confirm-title">

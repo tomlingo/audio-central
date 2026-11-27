@@ -17,7 +17,8 @@ export function findFfplay(ffmpegPath) {
 // changes stop it and start it again at the right position. The queue lives on the
 // server, so an album keeps playing through even if the browser is closed.
 export class HostPlayer {
-  constructor({ musicDir, ffplayPath }) {
+  constructor({ musicDir, ffplayPath, name = '' }) {
+    this.name = name;       // the computer's name, shown in the device picker
     this.root = path.resolve(musicDir);
     this.ffplayPath = ffplayPath;
     this.queue = [];        // [{ path, title, artist, duration }]
@@ -47,6 +48,7 @@ export class HostPlayer {
 
   state() {
     return {
+      name: this.name,
       available: this.available,
       track: this.current,
       index: this.index,

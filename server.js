@@ -1,5 +1,6 @@
 import express from 'express';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanLibrary, findAudioFiles, AUDIO_EXTENSIONS } from './library.js';
@@ -23,7 +24,7 @@ const FFPLAY = findFfplay(FFMPEG);
 let musicDir = path.resolve(settings.get('musicDir') || process.env.MUSIC_DIR || 'C:/Music');
 
 const transcoder = new Transcoder({ musicDir, cacheDir: CACHE_DIR, ffmpegPath: FFMPEG });
-const hostPlayer = new HostPlayer({ musicDir, ffplayPath: FFPLAY });
+const hostPlayer = new HostPlayer({ musicDir, ffplayPath: FFPLAY, name: os.hostname() });
 const coverArt = new CoverArt({ musicDir, cacheDir: CACHE_DIR });
 const deviceHub = new DeviceHub();
 const playlists = new Playlists(path.join(CACHE_DIR, 'playlist'));

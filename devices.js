@@ -12,7 +12,7 @@ export class DeviceHub {
   }
 
   list() {
-    return [...this.devices.values()].map(d => ({ id: d.id, name: d.name }));
+    return [...this.devices.values()].map(d => ({ id: d.id, name: d.name, kind: d.kind }));
   }
 
   send(res, event, data) {
@@ -25,10 +25,11 @@ export class DeviceHub {
     }
   }
 
-  // GET /api/events?id=...&name=...
+  // GET /api/events?id=...&name=...&kind=phone|tablet|computer
   connect(req, res) {
     const id = /^[\w-]{6,64}$/.test(req.query.id ?? '') ? req.query.id : crypto.randomUUID();
     const name = cleanName(req.query.name) || 'Unnamed device';
+    const kind = ['phone', 'tablet', 'computer'].includes(req.query.kind) ? req.query.kind : 'computer';
 
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
@@ -43,6 +44,7 @@ export class DeviceHub {
       this.devices.set(id, device);
     }
     device.name = name;
+    device.kind = kind;
     device.streams.add(res);
 
     this.send(res, 'hello', { id });

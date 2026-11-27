@@ -185,44 +185,6 @@ main {
   50% { opacity: 0.4; }
 }
 
-/* "Play on" switch */
-.mode-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  margin-bottom: 1.25rem;
-  padding: 0.25rem;
-  background: #1b1b1b;
-  border-radius: 8px;
-}
-
-.mode-label {
-  color: #999;
-  font-size: 0.85rem;
-  padding: 0 0.5rem;
-}
-
-.mode-switch button {
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: #ccc;
-  font: inherit;
-  font-size: 0.9rem;
-  padding: 0.4rem 0.8rem;
-  cursor: pointer;
-}
-
-.mode-switch button[aria-pressed="true"] {
-  background: #2f4a5c;
-  color: #fff;
-}
-
-.mode-switch button:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
 /* Controls for playing on the host */
 #audio[hidden],
 .host-controls[hidden] {
@@ -346,17 +308,6 @@ main {
     width: 72px;
     height: 72px;
   }
-}
-
-/* Target switch: wraps when there are several devices */
-.mode-switch {
-  flex-wrap: wrap;
-  margin-bottom: 0.5rem;
-}
-
-.mode-switch button.is-playing::after {
-  content: ' ♪';
-  color: #6cf;
 }
 
 
@@ -792,7 +743,6 @@ main {
   color: #8fd4a8;
 }
 
-/* Play all button in the album heading */
 /* Round icon buttons in album and playlist headers */
 .icon-btn {
   display: inline-flex;
@@ -1651,4 +1601,206 @@ html:not(.mobile-ui) .player.expanded .host-volume {
 
 html:not(.mobile-ui) .player.expanded .host-volume input {
   width: 110px;
+}
+
+/* ---- Device picker ("Play on") ---- */
+.output-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  max-width: 14rem;
+  border: 1px solid #444;
+  border-radius: 6px;
+  background: transparent;
+  color: #ccc;
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.35rem 0.7rem;
+  cursor: pointer;
+}
+
+.output-btn:hover {
+  background: #2a2a2a;
+  color: #fff;
+}
+
+.output-btn svg {
+  flex-shrink: 0;
+  fill: currentColor;
+}
+
+.output-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Playing somewhere other than this device: make that obvious */
+.output-btn.elsewhere {
+  border-color: rgb(var(--accent-rgb, 200 200 200) / 0.7);
+  color: #fff;
+  background: rgb(var(--accent-rgb, 200 200 200) / 0.15);
+}
+
+.output-btn.compact {
+  flex-shrink: 0;
+  max-width: 11rem;
+  border-color: transparent;
+  background: rgb(0 0 0 / 0.3);
+  border-radius: 999px;
+}
+
+/* In the bottom bar only on computers (phones use the header or full screen) */
+.host-output {
+  display: none;
+}
+
+html:not(.mobile-ui) .player:not(.expanded) .host-output {
+  display: inline-flex;
+}
+
+/* Phones: the full-screen top row is tight, so just the speaker icon there */
+.mobile-ui .np-top .output-btn .output-name {
+  display: none;
+}
+
+.mobile-ui .np-top .output-btn {
+  padding: 0.55rem;
+}
+
+.output-dialog {
+  position: fixed;
+  margin: 0;
+  width: min(22rem, calc(100vw - 16px));
+  max-height: min(70vh, 32rem);
+  padding: 0;
+  border: 1px solid #333;
+  border-radius: 12px;
+  background: #1c1c1c;
+  color: #eee;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.5);
+  overflow: auto;
+}
+
+.output-dialog::backdrop {
+  background: rgb(0 0 0 / 0.25);
+}
+
+.output-panel {
+  padding: 0.75rem;
+}
+
+.output-panel h2 {
+  margin: 0.25rem 0.5rem 0.6rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #999;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.output-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.2rem;
+}
+
+.output-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.65rem 0.6rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #eee;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.output-row:hover:not(:disabled) {
+  background: #2a2a2a;
+}
+
+.output-row[aria-pressed="true"] {
+  background: #262626;
+}
+
+.output-row:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.output-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: #bbb;
+}
+
+.output-icon svg,
+.output-check svg {
+  fill: currentColor;
+}
+
+.output-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.output-row-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.output-row-detail {
+  color: #999;
+  font-size: 0.8rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.output-row-detail.is-playing {
+  color: #ccc;
+}
+
+.output-check {
+  flex-shrink: 0;
+  width: 20px;
+  color: #fff;
+}
+
+/* Phones: a sheet that slides up from the bottom */
+.output-dialog.sheet {
+  inset: auto 0 0 0;
+  width: 100%;
+  max-width: none;
+  max-height: 75dvh;
+  border: none;
+  border-radius: 16px 16px 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  animation: sheet-up 0.2s ease-out;
+}
+
+.output-dialog.sheet .output-row {
+  padding: 0.85rem 0.6rem;
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .output-dialog.sheet {
+    animation: none;
+  }
 }
