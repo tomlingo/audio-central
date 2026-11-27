@@ -122,6 +122,7 @@ main {
 
 .player {
   position: fixed;
+  z-index: 20;   /* above the page, including the play buttons on grid tiles */
   left: 0;
   right: 0;
   bottom: 0;
