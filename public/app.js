@@ -213,11 +213,17 @@ function targetName() {
 // The row that is playing right now, and whether it is actually playing (vs paused).
 // What is playing on the current target: its song row, and the album or playlist
 // it is playing from (a playlist when it was started from one, else the song's album).
+// The album a song row belongs to. In the grid view an open album's rows sit in the
+// panel under its row, not inside the album itself.
+function albumOfRow(row) {
+  return row?.closest('details.album') ?? row?.closest('.grid-detail')?._details ?? null;
+}
+
 function activeRow() {
   if (target === 'client') {
     const row = player.rows[player.index] ?? null;
     const view = player.playlistId && playlistState.views.get(player.playlistId);
-    return { row, source: view ? view.details : row?.closest('details.album') ?? null, isPlaying: !audio.paused };
+    return { row, source: view ? view.details : albumOfRow(row), isPlaying: !audio.paused };
   }
   const s = targetState();
   const path = s?.track?.path;
@@ -226,7 +232,7 @@ function activeRow() {
   if (index >= 0) return { row: view.rows[index], source: view.details, isPlaying: Boolean(s.playing) };
   const entry = path && songsByPath.get(path);
   const row = entry ? entry.rows[entry.index] : null;
-  return { row, source: row?.closest('details.album') ?? null, isPlaying: Boolean(s?.playing) };
+  return { row, source: albumOfRow(row), isPlaying: Boolean(s?.playing) };
 }
 
 function updateButtons() {
@@ -1838,6 +1844,7 @@ async function loadLibrary() {
     }
     pollWhileConverting();
     if (playlistState.loaded) renderPlaylists();
+    syncGridPanels();
     updateButtons();
   } catch (err) {
     summaryEl.textContent = `Could not load library: ${err.message}`;
@@ -2029,6 +2036,7 @@ function renderPlaylists() {
     player.rows = view.rows;
     player.index = index;
   }
+  syncGridPanels();
   updateButtons();
 }
 
@@ -2192,7 +2200,7 @@ function newPlaylist(tracks = []) {
       save: 'Create',
       onSave: async name => {
         const playlist = await api('POST', '/api/playlists', { name, tracks });
-        for (const d of openItems()) d.open = false;
+        for (const d of openItems()) setItemOpen(d, false, { animate: false });
         playlistState.open = new Set([playlist.id]);
         await loadPlaylists();
         resolve(playlist);
@@ -2345,6 +2353,11 @@ function finishItemAnimation(details) {
 }
 
 function setItemOpen(details, open, { animate = motionAllowed() } = {}) {
+  if (isGridLayout()) {
+    if (open) gridOpenItem(details, animate);
+    else gridCloseItem(details, animate);
+    return;
+  }
   finishItemAnimation(details);
   const wasClosing = details.classList.contains('closing');
   if (!animate) {
@@ -2404,6 +2417,10 @@ function setItemOpen(details, open, { animate = motionAllowed() } = {}) {
 
 // Open one album or playlist and close any other.
 function openOnly(details, options) {
+  if (isGridLayout()) {
+    setItemOpen(details, true, options);   // closes or swaps the other one itself
+    return;
+  }
   for (const other of openItems()) {
     if (other !== details) setItemOpen(other, false, options);
   }
@@ -2433,22 +2450,184 @@ function setLayout(layout) {
   document.documentElement.classList.toggle('layout-grid', grid);
   for (const btn of layoutButtons) btn.setAttribute('aria-pressed', String(btn.dataset.layout === layout));
   storageSet(localStorage, 'layout', grid ? 'grid' : 'list');
+  syncGridPanels();
 }
 
 for (const btn of layoutButtons) btn.addEventListener('click', () => setLayout(btn.dataset.layout));
 setLayout(storageGet(localStorage, 'layout') === 'grid' ? 'grid' : 'list');
 
 // An opened tile moves to its own full-width row; keep it in view.
-for (const container of [libraryEl, document.getElementById('playlists')]) {
-  container.addEventListener('toggle', event => {
-    const details = event.target;
-    if (!details.open || !document.documentElement.classList.contains('layout-grid')) return;
-    requestAnimationFrame(() => details.scrollIntoView({
-      block: 'nearest',
-      behavior: motionAllowed() ? 'smooth' : 'auto',
-    }));
-  }, true);   // 'toggle' doesn't bubble, so listen on the way down
+
+// ---- Grid view: songs open in a panel below the tile's row ----
+// The tile stays where it is (highlighted); the panel spans the full width under its
+// row, so the tiles below just move down and keep their order. The song rows are
+// moved into the panel and back, so playback and highlighting keep working.
+
+function isGridLayout() {
+  return document.documentElement.classList.contains('layout-grid');
 }
+
+function itemContent(details) {
+  return [...details.children].filter(child => child.tagName !== 'SUMMARY');
+}
+
+function fillPanelHead(panel, details) {
+  panel.querySelector('.grid-detail-title').textContent = details.querySelector('.album-title')?.textContent ?? '';
+  panel.querySelector('.grid-detail-meta').textContent = details.querySelector('.album-meta span')?.textContent ?? '';
+}
+
+function buildPanel(details) {
+  const panel = el('section', 'grid-detail');
+  const head = el('div', 'grid-detail-head');
+  const text = el('div', 'grid-detail-text');
+  text.append(el('div', 'grid-detail-title'), el('div', 'grid-detail-meta'));
+  const close = el('button', 'row-btn grid-detail-close', '✕');
+  close.type = 'button';
+  close.title = 'Close';
+  close.setAttribute('aria-label', 'Close');
+  close.addEventListener('click', () => setItemOpen(panel._details, false));
+  head.append(text, close);
+  const body = el('div', 'grid-detail-body');
+  panel.append(head, body);
+  attachPanel(panel, details);
+  return panel;
+}
+
+// Put an album's songs (and tools) into the panel.
+function attachPanel(panel, details) {
+  panel._details = details;
+  details._panel = panel;
+  fillPanelHead(panel, details);
+  panel.querySelector('.grid-detail-body').replaceChildren(...itemContent(details));
+}
+
+// Give the songs back to their album and take the panel away.
+function detachPanel(details, { remove = true } = {}) {
+  const panel = details._panel;
+  if (!panel) return null;
+  details.append(...panel.querySelector('.grid-detail-body').children);
+  details._panel = null;
+  panel._details = null;
+  if (remove) panel.remove();
+  return panel;
+}
+
+function gridColumns(container) {
+  return getComputedStyle(container).gridTemplateColumns.split(' ').filter(Boolean).length;
+}
+
+// The panel goes after the last tile in the selected tile's row.
+function placePanel(details) {
+  const panel = details._panel;
+  if (!panel) return;
+  panel._columns = gridColumns(details.parentElement);
+  panel.remove();
+  const top = details.offsetTop;
+  let last = details;
+  for (const tile of details.parentElement.querySelectorAll(':scope > details.album')) {
+    if (tile.offsetTop === top) last = tile;
+  }
+  last.after(panel);
+}
+
+function revealPanel(panel) {
+  requestAnimationFrame(() => panel.scrollIntoView({ block: 'nearest', behavior: motionAllowed() ? 'smooth' : 'auto' }));
+}
+
+function animatePanelIn(panel) {
+  if (!motionAllowed()) return;
+  const height = panel.getBoundingClientRect().height;
+  panel.animate({ height: ['0px', `${height}px`], opacity: [0.4, 1] },
+    { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+  panel.querySelector('.grid-detail-body').animate(
+    { opacity: [0, 1], transform: ['translateY(-8px)', 'none'] },
+    { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+}
+
+function animatePanelOut(panel) {
+  if (!motionAllowed()) return Promise.resolve();
+  const height = panel.getBoundingClientRect().height;
+  const anim = panel.animate({ height: [`${height}px`, '0px'], opacity: [1, 0] },
+    { duration: 240, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' });
+  return anim.finished.catch(() => {});
+}
+
+async function gridCloseItem(details, animate) {
+  const panel = details._panel;
+  if (!panel) {
+    details.open = false;
+    return;
+  }
+  details.classList.add('closing');
+  if (animate) await animatePanelOut(panel);
+  if (!details.classList.contains('closing')) return;   // reopened meanwhile
+  details.classList.remove('closing');
+  detachPanel(details);
+  details.open = false;
+}
+
+function gridOpenItem(details, animate) {
+  details.classList.remove('closing');
+  if (details.open && details._panel) return;
+  const current = openItems().find(d => d !== details);
+  const sameRow = current?._panel && current.parentElement === details.parentElement &&
+    current.offsetTop === details.offsetTop;
+
+  if (sameRow) {
+    // Another album in the same row: swap what the panel shows, without collapsing.
+    const panel = detachPanel(current, { remove: false });
+    current.classList.remove('closing');
+    current.open = false;
+    details.open = true;
+    attachPanel(panel, details);
+    if (animate) {
+      panel.querySelector('.grid-detail-body').animate({ opacity: [0, 1] }, { duration: 220, easing: 'ease-out' });
+    }
+    return;
+  }
+
+  if (current) gridCloseItem(current, animate);   // collapses at the same time
+  details.open = true;
+  const panel = details._panel ?? buildPanel(details);
+  placePanel(details);
+  if (animate) {
+    animatePanelIn(panel);
+    revealPanel(panel);   // a jump to the playing song does its own scrolling
+  }
+}
+
+// Make the panels match the layout and what's open (after a layout switch, a
+// window resize or the lists being drawn again).
+function syncGridPanels() {
+  const grid = isGridLayout();
+  for (const details of document.querySelectorAll('details.album')) {
+    if (details._panel && (!grid || !details.open)) detachPanel(details);
+  }
+  // Panels whose album was drawn again are left behind; remove them.
+  for (const panel of document.querySelectorAll('.grid-detail')) {
+    if (!panel._details?.isConnected || panel._details._panel !== panel) panel.remove();
+  }
+  if (!grid) return;
+  for (const details of openItems()) {
+    if (!details._panel) buildPanel(details);
+    placePanel(details);
+  }
+}
+
+// Move the panel only when the number of columns changes (rotating a phone, resizing
+// a window). Phones also report a "resize" whenever the address bar shrinks or grows
+// while scrolling; moving the panel then made the page jump.
+let panelResizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(panelResizeTimer);
+  panelResizeTimer = setTimeout(() => {
+    if (!isGridLayout()) return;
+    for (const details of openItems()) {
+      const panel = details._panel;
+      if (panel && panel._columns !== gridColumns(details.parentElement)) placePanel(details);
+    }
+  }, 150);
+});
 
 // Find out whether the host can play music, apply the remembered target, then
 // load the library and join the other devices.

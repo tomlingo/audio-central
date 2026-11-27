@@ -2037,7 +2037,6 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 .layout-grid #playlists {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  grid-auto-flow: dense;   /* an opened album drops below its row; later tiles fill the gap */
   gap: 1.25rem 1rem;
   align-items: start;
 }
@@ -2051,13 +2050,13 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   grid-column: 1 / -1;
 }
 
-/* A closed album or playlist is a tile: big cover, details underneath */
-.layout-grid .album:not([open]) {
+/* Albums and playlists are tiles: big cover, details underneath */
+.layout-grid .album {
   background: transparent;
   border-color: transparent;
 }
 
-.layout-grid .album:not([open]) summary {
+.layout-grid .album summary {
   display: grid;
   grid-template-columns: 100%;
   grid-template-areas:
@@ -2069,11 +2068,11 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   transition: background 0.15s;
 }
 
-.layout-grid .album:not([open]) summary:hover {
+.layout-grid .album summary:hover {
   background: #1b1b1b;
 }
 
-.layout-grid .album:not([open]) .album-cover {
+.layout-grid .album .album-cover {
   grid-area: cover;
   width: 100%;
   height: auto;
@@ -2082,16 +2081,16 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
 }
 
-.layout-grid .album:not([open]) .album-cover.no-art::after {
+.layout-grid .album .album-cover.no-art::after {
   font-size: 3rem;
 }
 
-.layout-grid .album:not([open]) .album-heading {
+.layout-grid .album .album-heading {
   grid-area: heading;
   min-width: 0;
 }
 
-.layout-grid .album:not([open]) .album-title {
+.layout-grid .album .album-title {
   font-size: 0.95rem;
   line-height: 1.3;
   display: -webkit-box;
@@ -2100,12 +2099,12 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   overflow: hidden;
 }
 
-.layout-grid .album:not([open]) .album-meta {
+.layout-grid .album .album-meta {
   font-size: 0.8rem;
 }
 
 /* The play button sits on the cover's bottom-right corner */
-.layout-grid .album:not([open]) .album-actions {
+.layout-grid .album .album-actions {
   grid-area: cover;
   align-self: end;
   justify-self: end;
@@ -2116,41 +2115,37 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 /* Computers: it appears when the mouse is over the album (or it has keyboard focus).
    Phones and tablets have no hover, so there it is always shown. */
 @media (hover: hover) and (pointer: fine) {
-  .layout-grid .album:not([open]) .album-actions {
+  .layout-grid .album .album-actions {
     opacity: 0;
     transform: translateY(6px);
     transition: opacity 0.15s, transform 0.15s var(--ease-out);
   }
 
-  .layout-grid .album:not([open]) summary:hover .album-actions,
-  .layout-grid .album:not([open]) summary:focus-within .album-actions,
-  .layout-grid .album:not([open]) summary:focus-visible .album-actions {
+  .layout-grid .album summary:hover .album-actions,
+  .layout-grid .album summary:focus-within .album-actions,
+  .layout-grid .album summary:focus-visible .album-actions {
     opacity: 1;
     transform: none;
   }
 }
 
-.layout-grid .album:not([open]) .play-all-btn::before {
+.layout-grid .album .play-all-btn::before {
   background: rgb(20 20 20 / 0.85);
   border-color: rgb(255 255 255 / 0.25);
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.5);
 }
 
 /* Now playing: the tile gets a soft frame in the cover's colour */
-.layout-grid .album.now-playing:not([open]) summary {
+.layout-grid .album.now-playing summary {
   background: rgb(var(--accent-rgb, 255 255 255) / 0.1);
   box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb, 140 140 140) / 0.55);
 }
 
-.layout-grid .album.now-playing:not([open]) .album-title::after {
+.layout-grid .album.now-playing .album-title::after {
   display: table;
   margin: 0.3rem 0 0;
 }
 
-/* An opened tile spans the full width and shows its songs, like the list */
-.layout-grid .album[open] {
-  grid-column: 1 / -1;
-}
 
 /* Phones: two tiles per row */
 @media (max-width: 480px) {
@@ -2160,27 +2155,27 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
     gap: 0.6rem;
   }
 
-  .layout-grid .album:not([open]) summary {
+  .layout-grid .album summary {
     padding: 0.35rem;
   }
 
-  .layout-grid .album:not([open]) .album-actions {
+  .layout-grid .album .album-actions {
     margin: 0 0.4rem 0.4rem 0;
   }
 
-  .layout-grid .album:not([open]) .play-all-btn {
+  .layout-grid .album .play-all-btn {
     width: 2.6rem;
     height: 2.6rem;
   }
 
-  .layout-grid .album:not([open]) .play-all-btn svg {
+  .layout-grid .album .play-all-btn svg {
     width: 20px;
     height: 20px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .layout-grid .album:not([open]) .album-actions {
+  .layout-grid .album .album-actions {
     transition: none;
   }
 }
@@ -2247,4 +2242,71 @@ html:not(.layout-grid) .album.closing .album-cover {
   .album-cover {
     transition: none;
   }
+}
+
+/* The selected tile: a ring, and a small pointer down to its panel */
+.layout-grid .album[open] summary {
+  position: relative;
+  background: #1f1f1f;
+  box-shadow: inset 0 0 0 2px #4a4a4a;
+}
+
+.layout-grid .album[open] summary::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -1.25rem;
+  width: 0;
+  height: 0;
+  margin-left: -10px;
+  border: 10px solid transparent;
+  border-bottom-color: #1b1b1b;
+}
+
+.layout-grid .album.now-playing[open] summary {
+  box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb, 120 120 120) / 0.7);
+}
+
+/* The panel under the row with the songs */
+.grid-detail {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #1b1b1b;
+}
+
+.grid-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.9rem 1rem 0.4rem;
+}
+
+.grid-detail-text {
+  min-width: 0;
+}
+
+.grid-detail-title {
+  font-weight: 600;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.grid-detail-meta {
+  margin-top: 0.15rem;
+  color: #999;
+  font-size: 0.85rem;
+}
+
+.grid-detail-close {
+  flex-shrink: 0;
+}
+
+.grid-detail-body {
+  padding-bottom: 0.5rem;
+}
+
+.layout-grid .album.closing summary::after {
+  opacity: 0;
 }
