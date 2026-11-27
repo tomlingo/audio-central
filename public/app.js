@@ -63,6 +63,8 @@ const me = {
   // Whether other devices may play here: 'always', 'ask' or 'never' (set in Settings).
   remotePolicy: ['always', 'ask', 'never'].includes(storageGet(localStorage, 'remotePlay'))
     ? storageGet(localStorage, 'remotePlay') : 'ask',
+  // Open the full-screen player when another device starts music here.
+  remoteFullScreen: storageGet(localStorage, 'remoteFullScreen') === 'on',
   trusted: new Set(),  // devices allowed (when asking) until this page reloads
   notice: null,        // { text, until }: a message shown on the device that sent a command
   needsTap: false,     // the browser blocked playback until someone touches this page
@@ -521,6 +523,8 @@ function runCommand(cmd) {
       clientStop();
       break;
   }
+  // Music started from another device: show it full screen if this device wants that.
+  if (cmd.action === 'play' && me.remoteFullScreen && player.tracks.length) fullPlayer.pending = true;
   reportState();
 }
 
@@ -1276,6 +1280,7 @@ async function openSettings() {
   for (const radio of document.querySelectorAll('input[name="remote-play"]')) {
     radio.checked = radio.value === me.remotePolicy;
   }
+  document.getElementById('remote-fullscreen').checked = me.remoteFullScreen;
   settingsUi.dialog.showModal();
   try {
     const s = await (await fetch('/api/settings')).json();
@@ -1433,6 +1438,8 @@ settingsUi.form.addEventListener('submit', async event => {
       storageSet(localStorage, 'remotePlay', policy);
       reportState();   // other devices' pickers update
     }
+    me.remoteFullScreen = document.getElementById('remote-fullscreen').checked;
+    storageSet(localStorage, 'remoteFullScreen', me.remoteFullScreen ? 'on' : 'off');
     const cdOptions = readCdSettings();
     if (cdOptions) renderCd(await postJson('/api/cd/options', cdOptions));
     settingsUi.dialog.close();
