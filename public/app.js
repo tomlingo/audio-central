@@ -2750,6 +2750,13 @@ function fillPanelHead(panel, details) {
     cover.classList.toggle('no-art', !src);
     if (src) img.src = src; else img.removeAttribute('src');
   }
+  // The panel's play button mirrors the album's own (which slid away with the carousel).
+  const own = details.querySelector('.album-actions .play-all-btn');
+  const play = panel.querySelector('.grid-detail-play');
+  play.disabled = !own || own.disabled;
+  const label = own?.getAttribute('aria-label') ?? 'Play all';
+  play.title = label;
+  play.setAttribute('aria-label', label);
   panel.querySelector('.grid-detail-title').textContent = details.querySelector('.album-title')?.textContent ?? '';
   panel.querySelector('.grid-detail-meta').textContent = details.querySelector('.album-meta span')?.textContent ?? '';
 }
@@ -2761,12 +2768,17 @@ function buildPanel(details) {
   head.append(cover);
   const text = el('div', 'grid-detail-text');
   text.append(el('div', 'grid-detail-title'), el('div', 'grid-detail-meta'));
+  // Play the whole album or playlist (shown in the carousel).
+  const play = playAllButton('', () => {
+    panel._details?.querySelector('.album-actions .play-all-btn')?.click();
+  });
+  play.classList.add('grid-detail-play');
   const close = el('button', 'row-btn grid-detail-close', '✕');
   close.type = 'button';
   close.title = 'Close';
   close.setAttribute('aria-label', 'Close');
   close.addEventListener('click', () => setItemOpen(panel._details, false));
-  head.append(text, close);
+  head.append(text, play, close);
   const body = el('div', 'grid-detail-body');
   panel.append(head, body);
   attachPanel(panel, details);

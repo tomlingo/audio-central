@@ -2597,3 +2597,21 @@ html:not(.mobile-ui).layout-carousel .album.is-center .album-title {
 html:not(.mobile-ui).layout-carousel .album.is-center .album-meta {
   font-size: 0.9rem;
 }
+
+/* Play button in the track list panel: shown in the carousel, where the album's
+   own play button slid away with its card */
+.grid-detail-play {
+  display: none;
+}
+
+.layout-carousel .grid-detail-play {
+  display: inline-flex;
+  align-self: center;
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.layout-carousel .grid-detail-play svg {
+  width: 26px;
+  height: 26px;
+}
