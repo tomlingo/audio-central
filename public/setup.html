@@ -26,6 +26,7 @@
     main { max-width: 40rem; margin: 0 auto; }
     h1 { font-size: 1.5rem; margin: 0.5rem 0 0.25rem; }
     h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
+    h3 { font-size: 1rem; margin: 1rem 0 0.25rem; }
     p { margin: 0.5rem 0; }
     .lead, .note { color: var(--muted); }
     .note { font-size: 0.9rem; }
@@ -110,6 +111,39 @@
       <p class="note">Use Chrome for Audio Central on Android. It trusts certificates installed this way.</p>
     </div>
 
+    <div class="card" id="computer-steps">
+      <h2>2. Install it on a computer</h2>
+      <p class="note">On the computer running Audio Central you can skip this and use
+        <span class="mono" id="local-address">http://localhost:3000</span>, which browsers already treat as secure.</p>
+      <h3 id="firefox-title">Firefox (any system)</h3>
+      <p class="note">Firefox keeps its own list of trusted certificates, so it needs this even after
+        the steps for Windows or Mac below.</p>
+      <ol id="firefox-list">
+        <li>Click <b>Download certificate</b> and save the file.</li>
+        <li>Open Firefox <b>Settings</b> › <b>Privacy &amp; Security</b>, scroll to <b>Certificates</b>
+          and click <b>View Certificates…</b></li>
+        <li>On the <b>Authorities</b> tab click <b>Import…</b> and choose
+          <b>audio-central-home-ca.crt</b>.</li>
+        <li>Tick <b>Trust this CA to identify websites</b> and click <b>OK</b>.</li>
+      </ol>
+      <h3>Chrome and Edge on Windows</h3>
+      <ol>
+        <li>Click <b>Download certificate</b>, then open the downloaded file.</li>
+        <li>Click <b>Install Certificate…</b>, choose <b>Current User</b>, then
+          <b>Place all certificates in the following store</b> ›<b>Browse…</b> ›
+          <b>Trusted Root Certification Authorities</b>.</li>
+        <li>Click <b>Next</b>, <b>Finish</b>, then <b>Yes</b> to the security warning.
+          Restart the browser.</li>
+      </ol>
+      <h3>Safari and Chrome on a Mac</h3>
+      <ol>
+        <li>Click <b>Download certificate</b> and open the file. It's added to <b>Keychain Access</b>
+          (choose the <b>login</b> keychain if asked).</li>
+        <li>In Keychain Access, double-click <b>Audio Central home CA</b>, open <b>Trust</b>, and set
+          <b>When using this certificate</b> to <b>Always Trust</b>. Close it and enter your password.</li>
+      </ol>
+    </div>
+
     <details id="other-steps">
       <summary>Steps for other devices</summary>
       <div id="other-slot"></div>
@@ -145,9 +179,11 @@
     const slot = document.getElementById('other-slot');
     const iphone = document.getElementById('iphone-steps');
     const droid = document.getElementById('android-steps');
-    if (apple) slot.append(droid);
-    else if (android) slot.append(iphone);
-    else document.getElementById('other-steps').remove();   // a computer: show both
+    const computer = document.getElementById('computer-steps');
+    if (apple) slot.append(droid, computer);
+    else if (android) slot.append(iphone, computer);
+    else slot.append(iphone, droid);   // a computer: its steps first, phones folded away
+    document.getElementById('local-address').textContent = `http://localhost:${location.port || 80}`;
   }
 
   // Can this device open the secure address without a warning?

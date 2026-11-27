@@ -34,8 +34,9 @@ names (its network name, the same name with `.local`, and its home-network
 addresses), in `data/certs/`. Restart Audio Central and it also serves
 `https://<computer-name>.local:3443` (set `HTTPS_PORT` to change the port). Then, on
 each phone, open `http://<computer-name>.local:3000/setup` and follow the steps to
-install the home certificate (iPhone, iPad and Android are covered; once per
-device), and use the secure address from then on.
+install the home certificate (iPhone, iPad, Android, and Windows and Mac computers,
+including Firefox, which keeps its own list; once per device), and use the secure
+address from then on.
 
 - Run `npm run setup` again any time: the home certificate authority is kept, so
   phones never need redoing. Add another name with `npm run setup -- --name music.home`.
