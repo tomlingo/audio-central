@@ -225,6 +225,7 @@ function updateButtons() {
   });
   const { row, source, isPlaying } = activeRow();
   source?.classList.add('now-playing');
+  applyAccent(source);
   if (!row) return;
   row.classList.add('playing');
   if (isPlaying) {
@@ -1180,6 +1181,7 @@ function playAllButton(name, onClick) {
 
 function renderAlbum(album) {
   const details = el('details', 'album');
+  if (album.art) details.dataset.art = album.art;
   const summary = el('summary');
   summary.append(coverImage(album.art, 'album-cover'));
   const heading = el('div', 'album-heading');
@@ -1272,6 +1274,128 @@ async function loadLibrary() {
   }
 }
 
+// ---- Cover colours ----
+// The now-playing highlight takes the main colour of the album cover. Black, white
+// and grey don't count, so a mostly black cover with some red gives red. Covers with
+// no real colour keep the plain white highlight.
+
+const accentCache = new Map();   // cover URL -> Promise of [r, g, b] or null
+
+function coverAccent(src) {
+  if (!src) return Promise.resolve(null);
+  if (!accentCache.has(src)) {
+    accentCache.set(src, new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          resolve(mainColour(img));
+        } catch {
+          resolve(null);
+        }
+      };
+      img.onerror = () => resolve(null);
+      img.src = src;
+    }));
+  }
+  return accentCache.get(src);
+}
+
+// The most common colourful hue in the image, as the average of its pixels.
+function mainColour(img) {
+  const size = 32;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, size, size);
+  const data = ctx.getImageData(0, 0, size, size).data;
+
+  const buckets = new Map();   // hue band -> { weight, count, r, g, b }
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b, a] = [data[i], data[i + 1], data[i + 2], data[i + 3]];
+    if (a < 128) continue;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const saturation = max ? (max - min) / max : 0;
+    const value = max / 255;
+    if (saturation < 0.3 || value < 0.18) continue;   // grey, black or white
+    const hue = rgbHue(r, g, b, max, min);
+    const band = Math.round(hue / 15) % 24;
+    const bucket = buckets.get(band) ?? { weight: 0, count: 0, r: 0, g: 0, b: 0 };
+    bucket.weight += 0.5 + saturation * value;   // vivid pixels count a little more
+    bucket.count++;
+    bucket.r += r;
+    bucket.g += g;
+    bucket.b += b;
+    buckets.set(band, bucket);
+  }
+
+  let best = null;
+  for (const bucket of buckets.values()) {
+    if (!best || bucket.weight > best.weight) best = bucket;
+  }
+  // A few stray pixels aren't a colour: need at least about 1% of the cover.
+  if (!best || best.count < (size * size) / 100) return null;
+  return readableAccent(best.r / best.count, best.g / best.count, best.b / best.count);
+}
+
+function rgbHue(r, g, b, max, min) {
+  const d = max - min;
+  if (!d) return 0;
+  let h;
+  if (max === r) h = ((g - b) / d) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return (h * 60 + 360) % 360;
+}
+
+// Keep the hue but make it bright and strong enough to glow on the dark page.
+function readableAccent(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  let h = 0;
+  let s = 0;
+  let l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    h = rgbHue(r, g, b, max, min) / 360;
+  }
+  s = Math.max(s, 0.5);
+  l = Math.min(Math.max(l, 0.5), 0.68);
+  const hueToRgb = (p, q, t) => {
+    if (t < 0) t += 1;
+    if (t > 1) t -= 1;
+    if (t < 1 / 6) return p + (q - p) * 6 * t;
+    if (t < 1 / 2) return q;
+    if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+    return p;
+  };
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  return [hueToRgb(p, q, h + 1 / 3), hueToRgb(p, q, h), hueToRgb(p, q, h - 1 / 3)].map(v => Math.round(v * 255));
+}
+
+// Colour the highlighted album or playlist once its cover colour is known.
+function applyAccent(details) {
+  if (!details || details.dataset.accentFor === details.dataset.art) return;
+  const src = details.dataset.art;
+  details.dataset.accentFor = src ?? '';
+  coverAccent(src).then(rgb => {
+    if (details.dataset.accentFor !== (src ?? '')) return;   // cover changed meanwhile
+    if (!rgb) {
+      details.style.removeProperty('--accent-rgb');
+      details.style.removeProperty('--accent-text');
+      return;
+    }
+    const [r, g, b] = rgb;
+    details.style.setProperty('--accent-rgb', `${r} ${g} ${b}`);
+    // Dark text on light colours, white text on darker ones.
+    const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    details.style.setProperty('--accent-text', luminance > 150 ? '#111' : '#fff');
+  });
+}
+
 // ---- Playlists ----
 // Kept on the host in cache/playlist. Songs are found in the library by path, so a
 // playlist plays the same files (and uses the same AAC cache) as the albums.
@@ -1351,7 +1475,9 @@ function renderPlaylist(list) {
   playlistState.views.set(list.id, { tracks, rows, details });
 
   const summary = el('summary');
-  summary.append(coverImage(tracks.length ? songsByPath.get(tracks[0].path)?.art : null, 'album-cover'));
+  const art = tracks.length ? songsByPath.get(tracks[0].path)?.art : null;
+  if (art) details.dataset.art = art;
+  summary.append(coverImage(art, 'album-cover'));
   const heading = el('div', 'album-heading');
   heading.append(el('div', 'album-title', list.name));
   const total = tracks.reduce((n, t) => n + (t.duration || 0), 0);

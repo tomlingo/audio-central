@@ -1187,11 +1187,11 @@ main {
 }
 
 .album.now-playing {
-  /* a soft glow from the left edge that fades into the card */
+  /* a soft glow from the left edge in the cover's colour (white if it has none) */
   background:
-    linear-gradient(to right, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0.05) 18%, transparent 45%),
+    linear-gradient(to right, rgb(var(--accent-rgb, 255 255 255) / 0.22), rgb(var(--accent-rgb, 255 255 255) / 0.07) 18%, transparent 45%),
     #222;
-  border-color: #555;
+  border-color: rgb(var(--accent-rgb, 140 140 140) / 0.55);
 }
 
 .album.now-playing .album-title::after {
@@ -1199,8 +1199,8 @@ main {
   margin-left: 0.6rem;
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
-  background: #ddd;
-  color: #111;
+  background: rgb(var(--accent-rgb, 221 221 221));
+  color: var(--accent-text, #111);
   font-size: 0.68rem;
   font-weight: 600;
   vertical-align: 0.15em;
