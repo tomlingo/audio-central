@@ -2198,14 +2198,15 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   transition: none !important;
 }
 
-/* While closing, the cover already heads back to its small size */
-html:not(.layout-grid) .album.closing .album-cover {
+/* While closing, the cover already heads back to its small size (list view only:
+   in the grid and carousel the cover stays the size of the tile or card) */
+html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
   width: 64px;
   height: 64px;
 }
 
 @media (max-width: 480px) {
-  html:not(.layout-grid) .album.closing .album-cover {
+  html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
     width: 52px;
     height: 52px;
   }
@@ -2217,14 +2218,15 @@ html:not(.layout-grid) .album.closing .album-cover {
   }
 }
 
-/* The selected tile: a ring, and a small pointer down to its panel */
-:is(.layout-grid, .layout-carousel) .album[open] summary {
+/* The selected tile: a ring, and a small pointer down to its panel. (Not in the
+   carousel: there the open album stays an ordinary card, centred in the peek.) */
+.layout-grid .album[open] summary {
   position: relative;
   background: #1f1f1f;
   box-shadow: inset 0 0 0 2px #4a4a4a;
 }
 
-:is(.layout-grid, .layout-carousel) .album[open] summary::after {
+.layout-grid .album[open] summary::after {
   content: '';
   position: absolute;
   left: 50%;
@@ -2236,7 +2238,7 @@ html:not(.layout-grid) .album.closing .album-cover {
   border-bottom-color: #1b1b1b;
 }
 
-:is(.layout-grid, .layout-carousel) .album.now-playing[open] summary {
+.layout-grid .album.now-playing[open] summary {
   box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb, 120 120 120) / 0.7);
 }
 
@@ -2280,7 +2282,7 @@ html:not(.layout-grid) .album.closing .album-cover {
   padding-bottom: 0.5rem;
 }
 
-:is(.layout-grid, .layout-carousel) .album.closing summary::after {
+.layout-grid .album.closing summary::after {
   opacity: 0;
 }
 
