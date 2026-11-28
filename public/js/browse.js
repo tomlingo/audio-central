@@ -164,7 +164,7 @@ function applySearch() {
 
 // ---- Browsing by artist, genre or decade ----
 
-const GROUP_NAMES = { artist: 'Artists', genre: 'Genres', decade: 'Decades' };
+const GROUP_NAMES = { artist: 'Artists', genre: 'Genres', decade: 'Decades', collection: 'Collections' };
 
 // The groups an album belongs to (an album can have several genres).
 function groupsOf(album, mode) {
@@ -177,6 +177,11 @@ function groupsOf(album, mode) {
   if (mode === 'decade') {
     const decade = album.year ? Math.floor(album.year / 10) * 10 : null;
     return decade ? [{ key: String(decade), name: `${decade}s` }] : [{ key: '~none', name: 'No year' }];
+  }
+  // Collections sort by name; the id keeps two with similar names apart. An album
+  // in no collection isn't listed under any.
+  if (mode === 'collection') {
+    return collectionsOf(album.folder).map(c => ({ key: `${sortName(c.name)}|${c.id}`, name: c.name }));
   }
   return [];
 }
@@ -195,8 +200,18 @@ function applyGroups() {
       ? !isFavourite(albumKey(a.album))
       : byGroups && browse.group && !groupsOf(a.album, browse.mode).some(g => g.key === browse.group.key);
     a.details.classList.toggle('group-miss', Boolean(outside));
+    // An open album that's now filtered out closes, so its songs don't linger
+    // below albums it isn't among.
+    if (a.details.open && (outside || a.details.classList.contains('search-miss'))) {
+      setItemOpen(a.details, false, { animate: false });
+    }
   }
   libraryEl.hidden = listing || atRoot;
+  // The albums aren't showing (the carousel's choices, or a list of groups): an open
+  // album closes too, so its songs don't show under the wrong level.
+  if (libraryEl.hidden) {
+    for (const open of libraryEl.querySelectorAll(':scope > details.album[open]')) setItemOpen(open, false, { animate: false });
+  }
   browse.crumb.hidden = !(byGroups && browse.group);
   if (byGroups && browse.group) {
     browse.back.textContent = `‹ ${GROUP_NAMES[browse.mode]}`;
@@ -311,7 +326,7 @@ const tree = {
   crumbs: 0,
 };
 browse.atRoot = true;
-const LEVEL_NAMES = { all: 'All albums', artist: 'Artists', genre: 'Genres', decade: 'Decades', favourites: 'Favourites' };
+const LEVEL_NAMES = { all: 'All albums', artist: 'Artists', genre: 'Genres', decade: 'Decades', collection: 'Collections', favourites: 'Favourites' };
 
 // A new level rises into place.
 function enterLevel(level, container) {
@@ -349,6 +364,7 @@ function renderRoot() {
     { mode: 'artist', sub: count(groupCount('artist'), 'artist', 'artists'), art: groupArt('artist') },
     { mode: 'genre', sub: count(groupCount('genre'), 'genre', 'genres'), art: groupArt('genre') },
     { mode: 'decade', sub: count(groupCount('decade'), 'decade', 'decades'), art: groupArt('decade') },
+    { mode: 'collection', sub: count(groupCount('collection'), 'collection', 'collections'), art: groupArt('collection') },
     { mode: 'favourites', sub: count(favourites.length, 'album', 'albums'), art: favourites.map(a => a.album.art).filter(Boolean).slice(0, 4) },
   ];
   tree.root.replaceChildren(...choices.map(choice => {

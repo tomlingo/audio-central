@@ -166,6 +166,7 @@ function renderAlbum(album) {
   });
   tools.append(
     editAlbumButton(album),
+    collectionsButton(album),
     addAlbum,
   );
   details.append(tools);

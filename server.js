@@ -17,6 +17,7 @@ import { sameOriginOnly } from './security.js';
 import { canWriteTags, readTags, writeTags } from './tags.js';
 import { followsNaming, planNames, renameAlbum } from './names.js';
 import { Activity } from './activity.js';
+import { Collections } from './collections.js';
 import { appPaths, defaultMusicDir, moveOldFiles } from './paths.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -55,6 +56,8 @@ if (movedPlaylists) console.log(`Moved ${movedPlaylists} playlist(s) from ${path
 const playlists = new Playlists(PLAYLIST_DIR);
 // Favourites and what's been played, shared by the whole household.
 const activity = new Activity(DATA_DIR);
+// The household's own groups of albums.
+const collections = new Collections(DATA_DIR);
 const library = new LibraryIndex({ root: musicDir, file: path.join(CACHE_DIR, 'library-index.json') });
 let albumsByFolder = new Map();   // album folder -> album, from the latest library scan
 
@@ -359,6 +362,7 @@ app.post('/api/albums/tags', async (req, res) => {
           coverArt.moveFolder(folder, renamed.folder);
           await activity.moveAlbum(folder, renamed.folder);
           deviceHub.broadcast('activity', activity.state());
+          if (await collections.moveAlbum(folder, renamed.folder)) deviceHub.broadcast('collections', collections.all());
         }
         // Playlists keep pointing at the renamed songs.
         const moves = new Map(result.moved.map(m => {
@@ -483,6 +487,28 @@ app.delete('/api/playlists/:id', playlistRoute(async (b, p) => {
   await activity.forget(`playlist:${p.id}`);
   deviceHub.broadcast('activity', activity.state());
 }));
+
+// ---- Collections: the household's own groups of albums ----
+// Every change tells open pages, which redraw them.
+function collectionRoute(change) {
+  return async (req, res) => {
+    try {
+      const result = await change(req.body ?? {}, req.params);
+      deviceHub.broadcast('collections', collections.all());
+      res.json(result ?? { collections: collections.all() });
+    } catch (err) {
+      res.status(err.status || 500).json({ error: err.message });
+    }
+  };
+}
+app.get('/api/collections', (req, res) => res.json({ collections: collections.all() }));
+// { name, albums?: ['<folder>', ...] }
+app.post('/api/collections', collectionRoute(async b => ({ collection: await collections.create(b.name, Array.isArray(b.albums) ? b.albums : []) })));
+// { name }
+app.post('/api/collections/:id/name', collectionRoute((b, p) => collections.rename(p.id, b.name)));
+// { folder, in: true | false }
+app.post('/api/collections/:id/album', collectionRoute((b, p) => collections.setAlbum(p.id, b.folder, b.in !== false)));
+app.delete('/api/collections/:id', collectionRoute((b, p) => collections.remove(p.id)));
 
 // ---- Favourites and what's been played (the whole household's) ----
 app.get('/api/activity', (req, res) => res.json(activity.state()));

@@ -92,6 +92,7 @@
         <button type="button" data-mode="artist" aria-pressed="false">Artists</button>
         <button type="button" data-mode="genre" aria-pressed="false">Genres</button>
         <button type="button" data-mode="decade" aria-pressed="false">Decades</button>
+        <button type="button" data-mode="collection" aria-pressed="false">Collections</button>
         <button type="button" data-mode="favourites" aria-pressed="false">Favourites</button>
       </div>
         <select id="library-sort" class="sort-select" aria-label="Sort albums by" title="Sort albums by">
@@ -393,6 +394,23 @@
       </div>
     </form>
   </dialog>
+  <!-- An album's collections: tick to put it in or take it out; new, rename, delete -->
+  <dialog id="collections-dialog" class="settings-dialog confirm-dialog collections-dialog" aria-labelledby="collections-title">
+    <form method="dialog">
+      <h2 id="collections-title">Collections</h2>
+      <p id="collections-album" class="add-song"></p>
+      <ul id="collections-list" class="collections-list"></ul>
+      <div class="collections-new">
+        <input id="collections-name" class="text-input" type="text" maxlength="60" autocomplete="off"
+               placeholder="Sunday morning" aria-label="Name for a new collection">
+        <button type="button" id="collections-create">+ New collection</button>
+      </div>
+      <p id="collections-message" class="settings-message" role="status"></p>
+      <div class="dialog-actions">
+        <button type="submit" value="done" class="primary">Done</button>
+      </div>
+    </form>
+  </dialog>
   <script src="js/core.js"></script>
   <script src="js/cache.js"></script>
   <script src="js/playback.js"></script>
@@ -405,6 +423,7 @@
   <script src="js/library.js"></script>
   <script src="js/playlists.js"></script>
   <script src="js/browse.js"></script>
+  <script src="js/collections.js"></script>
   <script src="js/home.js"></script>
   <script src="js/covers.js"></script>
   <script src="js/edit-album.js"></script>

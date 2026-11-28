@@ -37,6 +37,10 @@ open. It's made for your home network: nothing is exposed to the internet.
   album, ↓ ↑ move through the songs and Enter plays one. Type a name to jump to it
   ("kh" for Khruangbin; the same letter again goes to the next one). On a tablet,
   swipe sideways to move and swipe up to go back.
+- **Collections** are your own groups of albums: "Sunday morning", "Road trip",
+  "Christmas". Open an album and choose **Collections…** to tick the ones it belongs
+  in or start a new one; an album can be in any number. Browse them like artists or
+  genres. They're shared by everyone at home.
 - **Search** albums, artists, songs and playlists as you type (press /) in the list
   and grid, and sort by artist, album, year or recently added. On phones, an A–Z bar
   jumps through long lists.
@@ -111,7 +115,7 @@ or use Edit album or Change cover. Its own files are kept in
 
 | Folder | What's in it |
 | --- | --- |
-| `data\` | Playlists, favourites and plays. **Back this up.** |
+| `data\` | Playlists, collections, favourites and plays. **Back this up.** |
 | `cache\` | Things that can be rebuilt, like converted songs. Safe to clear. |
 | `logs\` | What the server has been doing, for when something goes wrong. |
 | `settings.json` | The music folder and CD options. |
@@ -182,6 +186,7 @@ hostplayer.js    Plays music through the PC's speakers (ffplay)
 devices.js       Open pages that can control each other (live events)
 playlists.js     Playlists, one JSON file each in data\playlists
 activity.js      Favourites and play history (data\activity.json)
+collections.js   Collections: the household's own groups of albums (data\collections.json)
 art.js           Album covers (folder, embedded, or MusicBrainz) and Change cover
 tags.js          Reads and writes songs' tags (Edit album)
 names.js         Folder and file names for ripped and renamed albums

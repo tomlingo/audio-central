@@ -4,7 +4,7 @@
 // (applying the remembered target), then join the other devices.
 async function init() {
   forgetOfflineCopies();
-  const library = Promise.all([loadLibrary().then(loadPlaylists), loadActivity()]);
+  const library = Promise.all([loadLibrary().then(loadPlaylists), loadActivity(), loadCollections()]);
   const host = (async () => {
     try {
       setHostState(await (await fetchQuick('/api/host/state')).json());
