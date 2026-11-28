@@ -12,6 +12,8 @@ All notable changes to Audio Central are listed here. The format follows
   folder and whether phones may download music.
 - **Turn on phone access** in Settings on the host sets up the secure address from
   the browser, with no restart (`npm run setup` still works).
+- An ffmpeg installed with Audio Central (in an `ffmpeg` folder next to it) is
+  used before one on the PATH.
 
 ### Changed
 

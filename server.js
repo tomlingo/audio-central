@@ -38,7 +38,7 @@ const PLAYLIST_DIR = path.join(DATA_DIR, 'playlists');
 const CERT_DIR = path.join(DATA_DIR, 'certs');
 const HTTPS_PORT = Number(process.env.HTTPS_PORT) || 3443;
 const settings = new Settings(PATHS.settingsFile);
-const FFMPEG = findFfmpeg();
+const FFMPEG = findFfmpeg({ appDir: __dirname });
 const FFPLAY = findFfplay(FFMPEG);
 
 // The music folder: chosen on the settings page, else MUSIC_DIR, else the user's
