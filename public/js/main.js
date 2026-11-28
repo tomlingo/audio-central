@@ -20,6 +20,7 @@ async function init() {
   })();
   await Promise.all([library, host, loadCd()]);
   connectEvents();
+  welcomeIfNew();
 }
 
 // Things that use code from several files run here, once every file has loaded.

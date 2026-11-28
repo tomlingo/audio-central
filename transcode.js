@@ -4,12 +4,18 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
-// Find ffmpeg: FFMPEG_PATH, then PATH, then the folder winget installs it to.
-export function findFfmpeg() {
-  if (process.env.FFMPEG_PATH) return process.env.FFMPEG_PATH;
+// Find ffmpeg: FFMPEG_PATH, then the copy installed with Audio Central (in an
+// ffmpeg folder next to the program), then PATH, then the folder winget installs it
+// to. ffplay and ffprobe are looked for next to whichever is found.
+export function findFfmpeg({ appDir = null, env = process.env, platform = process.platform } = {}) {
+  if (env.FFMPEG_PATH) return env.FFMPEG_PATH;
+  if (appDir) {
+    const bundled = path.join(appDir, 'ffmpeg', platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
+    if (fs.existsSync(bundled)) return bundled;
+  }
   if (spawnSync('ffmpeg', ['-version']).status === 0) return 'ffmpeg';
 
-  const packages = path.join(process.env.LOCALAPPDATA || '', 'Microsoft', 'WinGet', 'Packages');
+  const packages = path.join(env.LOCALAPPDATA || '', 'Microsoft', 'WinGet', 'Packages');
   try {
     for (const pkg of fs.readdirSync(packages).filter(d => d.startsWith('Gyan.FFmpeg'))) {
       for (const build of fs.readdirSync(path.join(packages, pkg))) {

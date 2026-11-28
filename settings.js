@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
-// Settings changed from the web page, saved next to the app.
+// Settings changed from the web page, saved in the app data folder (see paths.js).
 export class Settings {
   constructor(file) {
     this.file = file;
@@ -21,6 +21,7 @@ export class Settings {
   async set(key, value) {
     this.values[key] = value;
     const temp = `${this.file}.tmp`;
+    await fsp.mkdir(path.dirname(this.file), { recursive: true });
     await fsp.writeFile(temp, JSON.stringify(this.values, null, 2));
     await fsp.rename(temp, this.file);
   }

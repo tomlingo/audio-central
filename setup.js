@@ -14,9 +14,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defaultNames, describeCert, ensureCerts } from './certs.js';
 import fs from 'node:fs';
+import { appPaths, moveOldFiles } from './paths.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+// Older versions kept their files next to the program; move them first, so the
+// certificates land beside the rest.
+const PATHS = appPaths();
+moveOldFiles(__dirname, PATHS, { log: console.log });
+const DATA_DIR = PATHS.dataDir;
 const CERT_DIR = path.join(DATA_DIR, 'certs');
 const HTTPS_PORT = Number(process.env.HTTPS_PORT) || 3443;
 const PORT = Number(process.env.PORT) || 3000;

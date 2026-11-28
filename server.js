@@ -19,24 +19,31 @@ import { caCertDer, defaultNames, describeCert, ensureCerts, loadCerts } from '.
 import { canWriteTags, readTags, writeTags } from './tags.js';
 import { followsNaming, planNames, renameAlbum } from './names.js';
 import { Activity } from './activity.js';
+import { appPaths, defaultMusicDir, moveOldFiles } from './paths.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 3000;
-const CACHE_DIR = process.env.CACHE_DIR || path.join(__dirname, 'cache');
+// Audio Central's own files live in the user's app data folder (see paths.js), not
+// next to the program. Older versions kept them here; they're moved across once.
+const PATHS = appPaths();
+moveOldFiles(__dirname, PATHS, { log: console.log });
+const CACHE_DIR = PATHS.cacheDir;
 // Things worth keeping (playlists), apart from the cache, which can be cleared.
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const DATA_DIR = PATHS.dataDir;
 const PLAYLIST_DIR = path.join(DATA_DIR, 'playlists');
-// The secure address (needed for offline downloads on phones). Set up with
-// `npm run setup`; until then only the plain address runs.
+// The secure address (needed for offline downloads on phones). Turned on from the
+// welcome or Settings on the host (or `npm run setup`); until then only the plain
+// address runs.
 const CERT_DIR = path.join(DATA_DIR, 'certs');
 const HTTPS_PORT = Number(process.env.HTTPS_PORT) || 3443;
-const settings = new Settings(process.env.SETTINGS_FILE || path.join(__dirname, 'settings.json'));
-const FFMPEG = findFfmpeg();
+const settings = new Settings(PATHS.settingsFile);
+const FFMPEG = findFfmpeg({ appDir: __dirname });
 const FFPLAY = findFfplay(FFMPEG);
 
-// The music folder: chosen on the settings page, else MUSIC_DIR, else C:\Music.
-let musicDir = path.resolve(settings.get('musicDir') || process.env.MUSIC_DIR || 'C:/Music');
+// The music folder: chosen on the settings page, else MUSIC_DIR, else the user's
+// Music folder.
+let musicDir = path.resolve(settings.get('musicDir') || process.env.MUSIC_DIR || defaultMusicDir());
 
 // Both tell open pages about changes as they happen (see the 'host-state' and
 // 'cache-status' events), so pages don't need to keep asking.
@@ -146,7 +153,7 @@ app.get('/setup/info', (req, res) => {
 });
 app.get('/setup/audio-central-home-ca.crt', (req, res) => {
   const certs = loadCerts(CERT_DIR);
-  if (!certs) return res.status(404).send('Run "npm run setup" on the server first.');
+  if (!certs) return res.status(404).send('Turn on phone access in Settings on the host computer first.');
   res.set('Content-Type', 'application/x-x509-ca-cert');
   res.set('Content-Disposition', 'attachment; filename="audio-central-home-ca.crt"');
   res.send(caCertDer(certs.caCert));
@@ -587,7 +594,26 @@ setInterval(async () => {
 app.get('/api/settings', (req, res) => {
   // Only the host computer is told where the music lives.
   const host = isFromHost(req);
-  res.json({ musicDir: host ? musicDir : null, canEdit: host, isHost: host });
+  res.json({
+    musicDir: host ? musicDir : null, canEdit: host, isHost: host,
+    // No music folder chosen yet: the host is welcomed and asked for one.
+    firstRun: host && !settings.get('musicDir') && !process.env.MUSIC_DIR,
+    secure: Boolean(httpsServer),
+    secureAddress: httpsServer ? `https://${defaultNames().dns[1]}:${HTTPS_PORT}` : null,
+  });
+});
+
+// Turns on the secure address (phones need it to download music): makes the home
+// certificates if needed and starts serving it, no restart needed.
+app.post('/api/setup/secure', (req, res) => {
+  if (!isFromHost(req)) return res.status(403).json({ error: 'Phone access can only be turned on at the host computer' });
+  try {
+    ensureCerts(CERT_DIR, { createCa: true });
+    startSecure();
+  } catch (err) {
+    return res.status(500).json({ error: `Couldn't set up the secure address: ${err.message}` });
+  }
+  res.json({ secure: Boolean(httpsServer), secureAddress: `https://${defaultNames().dns[1]}:${HTTPS_PORT}` });
 });
 
 app.get('/api/folders', async (req, res) => {
@@ -697,12 +723,19 @@ app.post('/api/host/previous', hostAction(() => hostPlayer.previous()));
 app.post('/api/host/stop', hostAction(() => hostPlayer.stop()));
 
 // Don't leave music playing on the host after the server stops.
-for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => {
-    hostPlayer.stop();
-    cdRipper.cancel();
-    process.exit(0);
-  });
+function shutDown() {
+  hostPlayer.stop();
+  cdRipper.cancel();
+  process.exit(0);
+}
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, shutDown);
+// Started by the Windows tray app: it asks the server to stop by closing its input
+// (Windows has no gentle signal to send), and if the tray app goes away, so does
+// the server.
+if (process.env.AUDIO_CENTRAL_STDIN_STOP === '1') {
+  process.stdin.on('end', shutDown);
+  process.stdin.on('error', shutDown);
+  process.stdin.resume();
 }
 
 watchMusicFolder();
@@ -720,12 +753,15 @@ function refreshCerts() {
   }
 }
 let httpsServer = null;
-refreshCerts();
-const certs = loadCerts(CERT_DIR);
-if (certs) {
+// Serves the secure address once there are certificates (at start-up, or when phone
+// access is turned on). Does nothing if it's already running.
+function startSecure() {
+  if (httpsServer) return;
+  const certs = loadCerts(CERT_DIR);
+  if (!certs) return;
   httpsServer = https.createServer({ key: certs.key, cert: certs.cert }, app);
   httpsServer.on('error', err => console.error(`Secure address unavailable: ${err.message}`));
-  httpsServer.listen(HTTPS_PORT);
+  httpsServer.listen(HTTPS_PORT, () => console.log(`Secure address: https://${defaultNames().dns[1]}:${HTTPS_PORT}`));
   // Check once a day, so a server left running never ends up with an expired certificate.
   setInterval(() => {
     if (!refreshCerts()) return;
@@ -733,15 +769,17 @@ if (certs) {
     if (fresh) httpsServer.setSecureContext({ key: fresh.key, cert: fresh.cert });
   }, 24 * 60 * 60 * 1000).unref();
 }
+refreshCerts();
+startSecure();
 
 // Scan in the background at startup, so the first page load is quick too.
 library.get().catch(err => console.error(`Library scan failed: ${err.message}`));
 
 app.listen(PORT, () => {
   console.log(`Audio Central running at http://localhost:${PORT}`);
-  if (httpsServer) console.log(`Secure address: https://${defaultNames().dns[1]}:${HTTPS_PORT}`);
-  else console.log('No secure address yet: run "npm run setup" to allow offline downloads on phones');
+  if (!httpsServer) console.log('No secure address yet: turn on phone access in Settings (on this computer) to allow offline downloads on phones');
   console.log(`Music folder: ${musicDir}`);
+  console.log(`Data: ${DATA_DIR}`);
   console.log(`Conversion cache: ${CACHE_DIR}`);
   console.log(`Playlists: ${PLAYLIST_DIR}`);
   console.log(FFMPEG ? `ffmpeg: ${FFMPEG}` : 'ffmpeg not found: Apple Lossless songs will not play');

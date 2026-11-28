@@ -21,6 +21,7 @@ const settingsUi = {
   cancel: document.getElementById('settings-cancel'),
   browsePath: '',
   parentPath: null,
+  target: null,      // the field "Use this folder" fills (the welcome borrows the browser)
 };
 
 function settingsMessage(text, isError = false) {
@@ -59,6 +60,7 @@ async function openSettings() {
     settingsUi.input.placeholder = s.canEdit ? '' : 'Set on the host computer';
     settingsUi.input.disabled = !s.canEdit;
     settingsUi.browse.disabled = !s.canEdit;
+    showPhoneAccess(s);
     settingsUi.note.textContent = s.canEdit
       ? 'Albums and songs are read from this folder and its subfolders.'
       : 'The music folder can only be changed on the host computer itself (open http://localhost:3000 there).';
@@ -208,7 +210,7 @@ settingsUi.browse.addEventListener('click', () => {
 });
 settingsUi.up.addEventListener('click', () => showFolder(settingsUi.parentPath ?? ''));
 settingsUi.choose.addEventListener('click', () => {
-  settingsUi.input.value = settingsUi.browsePath;
+  (settingsUi.target ?? settingsUi.input).value = settingsUi.browsePath;
   settingsUi.browser.hidden = true;
 });
 

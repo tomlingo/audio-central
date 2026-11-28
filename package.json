@@ -1,6 +1,6 @@
 {
   "name": "audio-central",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A central home for your music library, played through a web interface.",
   "main": "server.js",
   "type": "module",
@@ -11,7 +11,11 @@
     "dev": "node --watch server.js",
     "test": "node --test \"test/*.test.js\""
   },
-  "license": "UNLICENSED",
+  "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tomlingo/audio-central.git"
+  },
   "dependencies": {
     "compression": "^1.8.2",
     "express": "^5.3.0",

@@ -70,3 +70,14 @@ test('pages are told when a conversion starts and when it fails', async () => {
   ]);
   assert.equal(await t.status('Album/song.m4a'), 'needed');
 });
+
+test('the ffmpeg installed with Audio Central comes before the one on PATH', async () => {
+  const { findFfmpeg } = await import('../transcode.js');
+  const app = tempDir();
+  fs.mkdirSync(path.join(app, 'ffmpeg'));
+  const exe = path.join(app, 'ffmpeg', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
+  fs.writeFileSync(exe, '');
+  assert.equal(findFfmpeg({ appDir: app, env: {} }), exe);
+  // FFMPEG_PATH still wins.
+  assert.equal(findFfmpeg({ appDir: app, env: { FFMPEG_PATH: 'X:\ffmpeg.exe' } }), 'X:\ffmpeg.exe');
+});
