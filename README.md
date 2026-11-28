@@ -50,6 +50,12 @@ artist's albums, then an album's songs. Every level is the same size; the level
 above peeks in, small, and tapping it goes back, as does the trail at the top
 (Browse › Artists › Black Sabbath).
 
+Keys in the carousel (Albums and Playlists tabs): **← →** move along a level,
+**Enter** (or **↓**) goes into the middle card, **↑** goes back up a level. With an
+album's songs open, **↓ ↑** move through them, **Enter** plays the highlighted song
+(or the whole album from the heading), and **↑** from the heading or **Esc** closes
+it. On a tablet, swipe sideways to move and **swipe up** to go back; picking stays a tap.
+
 Big libraries: **search** (the magnifying glass in the header, or press /) filters as you type, with **All ·
 Albums · Artists · Songs · Playlists** to choose the kind of results (each kind is found by its
 own name: albums by title, artists by name, songs by title, playlists by name); the **sort** menu (at the end of the browse chips) orders albums by

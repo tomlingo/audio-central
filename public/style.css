@@ -4035,3 +4035,13 @@ html.layout-carousel .peek-leave {
     animation: none;
   }
 }
+
+/* ---- Keyboard: the song (or the panel's play button) the arrow keys are on ---- */
+.tracks li.key-focus {
+  background: #262626;
+  box-shadow: inset 3px 0 0 #eba040;
+}
+
+.grid-detail-play.key-focus {
+  box-shadow: 0 0 0 3px rgb(235 160 64 / 0.7);
+}
