@@ -28,12 +28,17 @@ function settingsMessage(text, isError = false) {
   settingsUi.message.classList.toggle('error', isError);
 }
 
+// The music folder, CD ripping and converted songs affect everyone, so they're
+// only shown (and can only be changed) on the host computer itself.
+const hostSettings = document.getElementById('host-settings');
+
 async function openSettings() {
   settingsMessage('');
   settingsUi.browser.hidden = true;
   settingsUi.nameInput.value = me.name;
+  hostSettings.hidden = !isHost;
   showCdSettings(cdUi.state);
-  showCacheSummary();
+  if (isHost) showCacheSummary();
   showDownloadsSummary();
   for (const radio of document.querySelectorAll('input[name="remote-play"]')) {
     radio.checked = radio.value === me.remotePolicy;
@@ -42,6 +47,12 @@ async function openSettings() {
   settingsUi.dialog.showModal();
   try {
     const s = await (await fetch('/api/settings')).json();
+    isHost = Boolean(s.isHost);
+    document.documentElement.classList.toggle('is-host', isHost);
+    if (hostSettings.hidden === isHost) {
+      hostSettings.hidden = !isHost;
+      if (isHost) showCacheSummary();
+    }
     settingsUi.savedMusicDir = s.musicDir ?? '';
     settingsUi.canEdit = s.canEdit;
     settingsUi.input.value = s.musicDir ?? '';
@@ -251,8 +262,8 @@ const cdSettingsUi = {
 };
 
 function showCdSettings(s) {
-  cdSettingsUi.group.hidden = !s?.supported;
-  if (!s?.supported) return;
+  cdSettingsUi.group.hidden = !s?.supported || !isHost;
+  if (!s?.supported || !isHost) return;
   cdSettingsUi.formats.forEach(r => { r.checked = r.value === s.options.format; });
   cdSettingsUi.autoRip.checked = s.options.autoRip;
   cdSettingsUi.eject.checked = s.options.eject;
@@ -261,7 +272,7 @@ function showCdSettings(s) {
 // The options to save, or null if nothing changed.
 function readCdSettings() {
   const s = cdUi.state;
-  if (!s?.supported) return null;
+  if (!s?.supported || !isHost) return null;
   const format = [...cdSettingsUi.formats].find(r => r.checked)?.value ?? s.options.format;
   const options = { format, autoRip: cdSettingsUi.autoRip.checked, eject: cdSettingsUi.eject.checked };
   const changed = Object.entries(options).some(([k, v]) => s.options[k] !== v);

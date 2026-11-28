@@ -14,6 +14,14 @@ Then open http://localhost:3000.
 Use `npm run dev` to restart the server automatically when files change, and
 `npm test` to run the tests (in `test/`; they use throwaway folders, never your music).
 
+Album covers come from an image in the album folder, the music files' own artwork,
+or MusicBrainz (only when the album's title and artist match, or the files carry
+MusicBrainz IDs); a cover found online is saved as `cover.jpg` in the album folder.
+If one is wrong, open the album on the host computer and use **Change cover…** to
+pick another from MusicBrainz, choose an image file, or have no cover. A `cover.*`
+image that Audio Central didn't save itself is moved to `cache/replaced-covers/`
+rather than deleted.
+
 Your music is read from `C:\Music` (change it in Settings on the host computer, or
 set `MUSIC_DIR`). Playlists are kept in `data/playlists/` (back this folder up);
 `cache/` only holds things that can be rebuilt, like converted songs, and is safe
@@ -61,7 +69,7 @@ transcode.js     Converts Apple Lossless to AAC for browsers (cached)
 hostplayer.js    Plays music through the host's speakers (ffplay)
 devices.js       Open pages that can control each other (live events)
 playlists.js     Playlists, one JSON file each in data/playlists
-art.js           Album covers (folder, embedded, or MusicBrainz)
+art.js           Album covers (folder, embedded, or MusicBrainz) and Change cover
 cdrip.js         Rips audio CDs to AAC or FLAC
 settings.js      settings.json (music folder, CD options)
 security.js      Refuses changes sent from other websites

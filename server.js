@@ -198,7 +198,8 @@ app.get('/api/library', async (req, res) => {
     // A copy, so the conversion status and cover link aren't stored in the index.
     const albums = scanned.map(a => ({
       ...a,
-      art: `/api/art?folder=${encodeURIComponent(a.folder)}`,
+      // The version makes pages fetch a cover again after "Change cover".
+      art: `/api/art?folder=${encodeURIComponent(a.folder)}${coverArt.version(a.folder) ? `&v=${coverArt.version(a.folder)}` : ''}`,
       tracks: a.tracks.map(t => ({ ...t })),
     }));
     for (const track of albums.flatMap(a => a.tracks)) {
@@ -213,6 +214,7 @@ app.get('/api/library', async (req, res) => {
 
 // Scan the music folder again now (normally changes are picked up automatically).
 app.post('/api/library/rescan', async (req, res) => {
+  if (!isFromHost(req)) return res.status(403).json({ error: 'The library can only be rescanned on the host computer' });
   try {
     const changed = await rescanLibrary();
     const albums = await library.get();
@@ -249,6 +251,48 @@ app.get('/api/art', async (req, res) => {
   }
 });
 
+// ---- Change cover (host only) ----
+async function albumForCover(req) {
+  if (!albumsByFolder.size) albumsByFolder = new Map((await library.get()).map(a => [a.folder, a]));
+  return albumsByFolder.get(String(req.query.folder ?? ''));
+}
+
+// Covers to choose from on MusicBrainz. ?artist= and ?album= search for something
+// other than the album's own tags.
+app.get('/api/art/candidates', async (req, res) => {
+  if (!isFromHost(req)) return res.status(403).json({ error: 'Covers can only be changed on the host computer' });
+  try {
+    const album = await albumForCover(req);
+    if (!album) return res.status(404).json({ error: 'No such album' });
+    const candidates = await coverArt.candidates({
+      artist: req.query.artist ?? album.artist,
+      album: req.query.album ?? album.album,
+    });
+    res.json({ candidates, current: coverArt.describe(album.folder) });
+  } catch (err) {
+    res.status(502).json({ error: `Couldn't search MusicBrainz: ${err.message}` });
+  }
+});
+
+// Set the cover: JSON { id } or { none: true }, or an image file as the body.
+app.post('/api/art/cover', express.raw({ type: 'image/*', limit: '25mb' }), async (req, res) => {
+  if (!isFromHost(req)) return res.status(403).json({ error: 'Covers can only be changed on the host computer' });
+  try {
+    const album = await albumForCover(req);
+    if (!album) return res.status(404).json({ error: 'No such album' });
+    const choice = Buffer.isBuffer(req.body)
+      ? { data: req.body, type: req.get('Content-Type') }
+      : { id: req.body?.id, none: req.body?.none === true };
+    if (!choice.data && !choice.id && !choice.none) return res.status(400).json({ error: 'Choose a cover' });
+    await coverArt.setCover(album.folder, choice);
+    deviceHub.broadcast('library-updated', {});
+    res.json({ ok: true });
+  } catch (err) {
+    if (!err.status) console.error(`Changing the cover failed: ${err.message}`);
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
 // Conversion status for the given songs: { statuses: { [path]: 'needed' | 'converting' | 'cached' } }
 app.post('/api/cache/status', async (req, res) => {
   const paths = Array.isArray(req.body?.paths) ? req.body.paths : [];
@@ -266,6 +310,7 @@ app.get('/api/cache', async (req, res) => {
 
 // Delete every converted song. Open pages refresh their status badges.
 app.post('/api/cache/clear', async (req, res) => {
+  if (!isFromHost(req)) return res.status(403).json({ error: 'Converted songs can only be cleared on the host computer' });
   try {
     const result = await transcoder.clear();
     deviceHub.broadcast('library-updated', {});
@@ -386,6 +431,7 @@ app.post('/api/cd/eject', (req, res) => {
 });
 
 app.post('/api/cd/options', async (req, res) => {
+  if (!isFromHost(req)) return res.status(403).json({ error: 'CD settings can only be changed on the host computer' });
   try {
     const { format, autoRip, eject } = req.body || {};
     await cdRipper.setOptions({ format, autoRip, eject });

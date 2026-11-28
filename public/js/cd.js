@@ -131,6 +131,7 @@ let isHost = false;
 async function loadCd() {
   try {
     isHost = Boolean((await (await fetchQuick('/api/settings')).json()).isHost);
+    document.documentElement.classList.toggle('is-host', isHost);
     renderCd(await (await fetchQuick('/api/cd')).json());
   } catch {
     // No CD support; the panel stays hidden.

@@ -181,6 +181,8 @@
           <button type="button" id="downloads-clear" class="danger" disabled>Remove all downloads</button>
         </div>
       </fieldset>
+      <!-- The host's own settings: shown only on the host computer -->
+      <div id="host-settings" class="host-settings" hidden>
       <label for="music-dir">Music folder</label>
       <div class="folder-row">
         <input id="music-dir" type="text" spellcheck="false" autocomplete="off">
@@ -216,6 +218,7 @@
           <button type="button" id="cache-clear" class="danger" disabled>Clear converted songs</button>
         </div>
       </fieldset>
+      </div>
       <p id="settings-message" class="settings-message" role="status"></p>
       <div class="dialog-actions">
         <button type="button" id="settings-cancel">Cancel</button>
@@ -266,6 +269,28 @@
       </div>
     </form>
   </dialog>
+  <!-- Change an album's cover (host only) -->
+  <dialog id="cover-dialog" class="settings-dialog cover-dialog" aria-labelledby="cover-title">
+    <form method="dialog">
+      <h2 id="cover-title">Change cover</h2>
+      <p id="cover-album-name" class="add-song"></p>
+      <div class="cover-search">
+        <input id="cover-artist" class="text-input" type="text" placeholder="Artist" aria-label="Artist" autocomplete="off">
+        <input id="cover-album" class="text-input" type="text" placeholder="Album" aria-label="Album" autocomplete="off">
+        <button type="button" id="cover-search" class="section-btn">Search</button>
+      </div>
+      <p id="cover-status" class="settings-note" role="status"></p>
+      <div id="cover-results" class="cover-results"></div>
+      <div class="cover-other">
+        <label class="section-btn cover-file-btn">Choose an image file…
+          <input type="file" id="cover-file" accept="image/jpeg,image/png,image/webp" hidden></label>
+        <button type="button" id="cover-none" class="section-btn">No cover</button>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="cover-cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
   <!-- Pick the playlist a song goes into -->
   <dialog id="add-dialog" class="settings-dialog confirm-dialog" aria-labelledby="add-title">
     <form method="dialog">
@@ -291,6 +316,7 @@
   <script src="js/settings.js"></script>
   <script src="js/library.js"></script>
   <script src="js/playlists.js"></script>
+  <script src="js/covers.js"></script>
   <script src="js/layouts.js"></script>
   <script src="js/grid-panel.js"></script>
   <script src="js/main.js"></script>
