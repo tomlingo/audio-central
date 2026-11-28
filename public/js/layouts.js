@@ -308,6 +308,7 @@ function setTab(tab) {
     btn.tabIndex = selected ? 0 : -1;
   }
   storageSet(localStorage, 'tab', tab);
+  updateAzBar();
   // Carousel cards are measured, which only works once their tab is showing.
   if (isCarouselLayout()) layoutAllCarousels();
 }

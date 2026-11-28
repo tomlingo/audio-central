@@ -320,8 +320,8 @@ function markOfflineContent() {
     setTabCount('albums', albums.length, `${albums.length} albums · ${songsByPath.size} songs`);
     setTabCount('playlists', playlistState.lists.length);
   }
-  // The search results follow what can be shown.
-  if (browse.query) applySearch();
+  // The search results and group lists follow what can be shown.
+  if (browse.query || browse.mode !== 'all') applySearch();
   if (offline.on) {
     offline.note.hidden = false;
     offline.note.textContent = !downloads.supported

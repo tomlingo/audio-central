@@ -131,6 +131,7 @@ function compactInfo(meta) {
     tags: {
       albumartist: c.albumArtist, artist: c.artist, album: c.album, year: c.year,
       title: c.title, track: { no: c.trackNumber ?? null }, disk: { no: c.discNumber ?? null },
+      genres: c.genres ?? [],
     },
     format: {
       duration: f.duration ?? null, codec: f.codec ?? '', lossless: f.lossless,
@@ -187,6 +188,12 @@ export async function scanLibrary(root, tagCache = new Map()) {
     }
     // An album was added when its first song was.
     albums.get(key).added = Math.min(albums.get(key).added, added);
+    // Genres from any of the album's songs; "Pop, Rock" counts as two.
+    for (const genre of (tags.genres ?? []).flatMap(g => String(g).split(/[,;]/))) {
+      const name = genre.trim();
+      const list = albums.get(key).genres ??= [];
+      if (name && !list.some(g => g.toLowerCase() === name.toLowerCase())) list.push(name);
+    }
     albums.get(key).tracks.push({
       title: tags.title || guess.title,
       artist: tags.artist || artist,
@@ -225,7 +232,7 @@ export async function scanLibrary(root, tagCache = new Map()) {
 // The library, kept in memory so pages load it instantly. Each song's tags are
 // remembered (and saved to a file between runs), so a rescan only reads songs that
 // were added or changed. Several requests for a scan at once share one scan.
-const INDEX_VERSION = 2;
+const INDEX_VERSION = 3;
 
 export class LibraryIndex {
   constructor({ root, file }) {
@@ -238,7 +245,8 @@ export class LibraryIndex {
     this.saved = Promise.resolve();
     try {
       const saved = JSON.parse(fsSync.readFileSync(file, 'utf8'));
-      // Version 2 reads album artists and track/disc numbers (missed before).
+      // Version 2 reads album artists and track/disc numbers (missed before);
+      // version 3 adds genres.
       if (saved.version === INDEX_VERSION) this.tags = new Map(Object.entries(saved.files));
     } catch {
       // No saved index yet (or it's unreadable): the first scan reads everything.

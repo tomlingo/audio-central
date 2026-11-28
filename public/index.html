@@ -86,8 +86,27 @@
     </section>
     <p id="summary">Loading library…</p>
     <section id="albums-section" class="library-section" role="tabpanel" aria-labelledby="tab-albums">
+      <div id="browse-chips" class="browse-chips" role="group" aria-label="Browse albums by">
+        <button type="button" data-mode="all" aria-pressed="true">All</button>
+        <button type="button" data-mode="artist" aria-pressed="false">Artists</button>
+        <button type="button" data-mode="genre" aria-pressed="false">Genres</button>
+        <button type="button" data-mode="decade" aria-pressed="false">Decades</button>
+      </div>
+      <!-- While searching: which kind of results to show -->
+      <div id="search-scope" class="browse-chips search-scope" role="group" aria-label="Show results for" hidden>
+        <button type="button" data-scope="all" aria-pressed="true">All</button>
+        <button type="button" data-scope="albums" aria-pressed="false">Albums</button>
+        <button type="button" data-scope="artists" aria-pressed="false">Artists</button>
+        <button type="button" data-scope="songs" aria-pressed="false">Songs</button>
+        <button type="button" data-scope="playlists" aria-pressed="false">Playlists</button>
+      </div>
+      <div id="group-crumb" class="group-crumb" hidden>
+        <button type="button" id="group-back" class="section-btn">‹ Artists</button>
+        <h2 id="group-title" class="group-title"></h2>
+      </div>
       <div id="search-songs" class="search-songs" hidden></div>
       <p id="search-empty" class="section-empty" hidden></p>
+      <div id="group-list" class="group-list" hidden></div>
       <div id="library"></div>
     </section>
     <section id="playlists-section" class="library-section" role="tabpanel" aria-labelledby="tab-playlists" hidden>
@@ -98,6 +117,9 @@
     </section>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <!-- Phones: jump through a long list by letter -->
+  <nav id="az-bar" class="az-bar" aria-label="Jump to letter" hidden></nav>
+  <div id="az-bubble" class="az-bubble" aria-hidden="true" hidden></div>
   <footer class="player" hidden>
     <!-- Only shown in the full-screen player on phones -->
     <div class="np-top">

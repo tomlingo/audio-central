@@ -31,6 +31,7 @@ function showPlayingSong() {
   const { source } = activeRow();
   if (!source) return;
   setTab(source.closest('#playlists') ? 'playlists' : 'albums');
+  revealAlbum(source);
   openOnly(source, { animate: false });
   const { row } = activeRow();   // drawn now, if it wasn't
   const goTo = row ?? source;

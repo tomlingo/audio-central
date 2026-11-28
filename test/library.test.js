@@ -124,3 +124,19 @@ test('an album keeps its "added" date when its songs are rewritten (tag edits)',
   const [again] = await scanLibrary(root, cache);
   assert.equal(again.added, first.added);
 });
+
+test('genres are collected per album, and "Pop, Rock" counts as two', async () => {
+  // Genres given as already-read tags, so no real tag reading is needed.
+  const root = tempDir();
+  const a = path.join(root, 'Band - Album', '01 A.wav');
+  const b = path.join(root, 'Band - Album', '02 B.wav');
+  writeWav(a);
+  writeWav(b);
+  const cache = new Map();
+  for (const [file, genres] of [[a, ['Pop, Rock']], [b, ['rock; Metal']]]) {
+    const stat = fs.statSync(file);
+    cache.set(file, { size: stat.size, mtimeMs: stat.mtimeMs, added: 1, info: { tags: { album: 'Album', albumartist: 'Band', title: path.basename(file), genres }, format: null } });
+  }
+  const [album] = await scanLibrary(root, cache);
+  assert.deepEqual(album.genres, ['Pop', 'Rock', 'Metal']);
+});
