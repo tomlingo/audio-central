@@ -1,6 +1,6 @@
 {
   "name": "audio-central",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A central home for your music library, played through a web interface.",
   "main": "server.js",
   "type": "module",
