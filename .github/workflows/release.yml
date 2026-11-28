@@ -1,0 +1,65 @@
+# Pushing a version tag (v0.4.0) builds the Windows installer and publishes a GitHub
+# release with it, its notes taken from CHANGELOG.md and the installer's SHA-256.
+# A tag with a dash (v0.4.0-rc.1) makes a pre-release, to try things out first.
+#
+# To release: set the version in package.json (npm version 0.4.0 --no-git-tag-version),
+# move the changelog's Unreleased notes under the new version, merge into main, then
+#   git tag -a v0.4.0 -m "Audio Central 0.4.0" && git push origin v0.4.0
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write   # to publish the release
+
+jobs:
+  release:
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.1'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+      - name: Check the version
+        shell: pwsh
+        run: |
+          $version = $env:TAG.Substring(1)
+          $package = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          # A release's tag must match package.json; a pre-release may be ahead of it.
+          if (-not $version.Contains('-') -and $version -ne $package) {
+            throw "The tag $env:TAG doesn't match package.json's version ($package)"
+          }
+          "VERSION=$version" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Build the installer
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Version $env:VERSION
+
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $exe = "dist\windows\AudioCentral-Setup-$env:VERSION.exe"
+          if (-not (Test-Path $exe)) { throw 'The installer was not made' }
+          node packaging/release-notes.mjs $env:VERSION $exe | Out-File notes.md -Encoding utf8
+          if ($LASTEXITCODE -ne 0) { throw 'No release notes' }
+          $flags = @()
+          if ($env:VERSION.Contains('-')) { $flags += '--prerelease' }
+          gh release create $env:TAG $exe --title "Audio Central $env:VERSION" --notes-file notes.md --verify-tag @flags
+          if ($LASTEXITCODE -ne 0) { throw 'Publishing the release failed' }
