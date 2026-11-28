@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Set up this device · Audio Central</title>
+  <link rel="icon" href="/icons/favicon.svg" type="image/svg+xml">
   <style>
     :root {
       color-scheme: dark;
@@ -65,11 +66,21 @@
     }
     b { color: #fff; }
     a { color: #9cc3ff; }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--text);
+      font-size: 1.15rem;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    .brand-accent { color: #eba040; }
   </style>
 </head>
 <body>
 <main>
-  <p><a href="/">‹ Audio Central</a></p>
+  <p><a class="brand" href="/"><img src="/logo.svg" alt="" width="36" height="36"><span>Audio <span class="brand-accent">Central</span></span></a></p>
   <h1>Set up this device for downloads</h1>
   <p class="lead">To keep songs on this device for listening offline, Audio Central needs its secure
     address. That only works once this device trusts Audio Central's home certificate.

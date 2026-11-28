@@ -55,6 +55,7 @@ function connectEvents() {
   // (Re)connected: catch up on anything missed while the connection was down.
   events.addEventListener('hello', () => {
     setOffline(false);
+    refreshCd();
     reportState();
     pollHost();
     checkConverting();

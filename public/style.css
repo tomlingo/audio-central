@@ -3163,3 +3163,60 @@ html.is-host.is-computer:not(.offline, .mobile-ui) .edit-album-btn {
 #cover-status.error {
   color: #ff8a80;
 }
+
+/* ---- Brand: the logo in the page header ---- */
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  letter-spacing: 0.01em;
+}
+
+.brand-mark {
+  flex: none;
+  width: 1.75em;
+  height: 1.75em;
+  margin: -0.2em 0;   /* bigger than the text without making the header taller */
+  overflow: visible;  /* the spinning outer wave swings past the drawing's edges */
+  cursor: pointer;    /* click it to see it spin */
+}
+
+.brand-accent {
+  color: #eba040;
+}
+
+/* While a CD is ripping, the logo's sound waves spin round the record: the inner
+   wave goes first, the outer one follows once the inner has moved its own length
+   (42.4 degrees), and both come back to where they started. 1.5 s in all; each
+   wave turns for 1.202 s, the outer starting 0.298 s in. Repeats while ripping;
+   clicking the logo plays it once. */
+.brand-wave {
+  transform-box: view-box;
+  transform-origin: 26px 32px;   /* the middle of the waves' own circle */
+}
+
+html.logo-spinning .brand-wave-inner {
+  animation: brand-wave-inner 1.5s linear infinite;
+}
+
+html.logo-spinning .brand-wave-outer {
+  animation: brand-wave-outer 1.5s linear infinite;
+}
+
+@keyframes brand-wave-inner {
+  0% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  80.15% { transform: rotate(360deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes brand-wave-outer {
+  0% { transform: rotate(0deg); }
+  19.85% { transform: rotate(0deg); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+  100% { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.logo-spinning .brand-wave {
+    animation: none;
+  }
+}

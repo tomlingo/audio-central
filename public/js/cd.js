@@ -32,12 +32,54 @@ function cdOverallPercent(rip) {
 
 // The host always shows the CD panel. Other devices show a small "Ripping" indicator
 // while a rip is running, and open the panel only when it's clicked.
+// The header logo spins while a CD is ripping (on every page: they all get the
+// CD's state), and once when it's clicked. A spin always finishes its turn rather
+// than jumping back.
+const logoOuterWave = document.querySelector('.brand-wave-outer');
+let logoSpinWanted = false;
+function setRippingLogo(ripping) {
+  logoSpinWanted = ripping;
+  if (ripping) document.documentElement.classList.add('logo-spinning');
+}
+logoOuterWave?.addEventListener('animationiteration', () => {
+  if (!logoSpinWanted) document.documentElement.classList.remove('logo-spinning');
+});
+// One turn (or, while ripping, nothing new: it's already spinning).
+document.querySelector('.brand-mark')?.addEventListener('click', () => {
+  document.documentElement.classList.add('logo-spinning');
+});
+
+// The CD's state, asked for again: after the live connection to the server comes
+// back, when the page comes back on screen, or when a rip shown as in progress
+// goes quiet. (Phones pause pages in the background and miss updates, such as a
+// rip being cancelled, so they'd otherwise keep showing an old rip.)
+async function refreshCd() {
+  try {
+    renderCd(await (await fetchQuick('/api/cd')).json());
+  } catch {
+    // Can't reach the server: offline mode takes over.
+  }
+}
+
+// While a rip is shown, the server sends progress every second or so; if nothing
+// arrives for a while, check.
+let cdQuietTimer = null;
+function watchRipUpdates(ripping) {
+  clearTimeout(cdQuietTimer);
+  if (ripping) cdQuietTimer = setTimeout(refreshCd, 8000);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) refreshCd();
+});
+
 function renderCd(s) {
   // The CD panel sits above the carousel, so it changes how much room the covers have.
   requestAnimationFrame(() => { if (isCarouselLayout()) layoutAllCarousels(); });
   cdUi.state = s;
   const hasDrive = s.supported && s.status !== 'no-drive' && s.status !== 'unsupported';
   const ripping = s.status === 'ripping';
+  setRippingLogo(ripping);
+  watchRipUpdates(ripping);
 
   cdUi.indicator.hidden = isHost || !ripping;
   cdUi.indicatorText.textContent = s.rip ? `Ripping · ${Math.floor(cdOverallPercent(s.rip))}%` : 'Ripping';

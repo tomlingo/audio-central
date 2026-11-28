@@ -9,7 +9,7 @@
 // Downloads are made by the page (js/downloads.js) into the 'downloads' cache,
 // under each song's normal address.
 
-const APP_CACHE = 'app-v1';
+const APP_CACHE = 'app-v2';   // new icons
 const DATA_CACHE = 'data-v1';
 const DOWNLOADS = 'downloads';   // the user's songs: never cleared by an update
 
@@ -18,6 +18,7 @@ const APP_FILES = [
   '/style.css',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
+  '/icons/favicon.svg',
   '/icons/apple-touch-icon.png',
   ...['core', 'cache', 'downloads', 'playback', 'remote', 'device-picker', 'full-player',
     'connection', 'cd', 'settings', 'library', 'playlists', 'covers', 'edit-album', 'layouts', 'grid-panel', 'main']
