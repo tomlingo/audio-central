@@ -161,7 +161,7 @@ function renderAlbum(album) {
   });
   tools.append(
     downloadControl({ key: `album:${album.folder}`, tracks: () => album.tracks, art: album.art, name: album.album }),
-    changeCoverButton(album),
+    editAlbumButton(album),
     addAlbum,
   );
   details.append(tools);

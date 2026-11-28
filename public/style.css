@@ -2941,15 +2941,139 @@ html.offline :is(#new-playlist, .add-album-btn, .add-btn, .remove-btn, .playlist
   display: none;
 }
 
-/* ---- Change cover (host only) ---- */
-.change-cover-btn {
+/* ---- Edit album and Change cover (host only) ---- */
+.edit-album-btn {
   display: none;
 }
 
 /* On the host computer only, in the desktop layout (not phones, tablets or a
    narrow window) */
-html.is-host.is-computer:not(.offline, .mobile-ui) .change-cover-btn {
+html.is-host.is-computer:not(.offline, .mobile-ui) .edit-album-btn {
   display: inline-block;
+}
+
+.edit-dialog {
+  width: min(900px, calc(100vw - 32px));
+}
+
+.edit-top {
+  display: flex;
+  gap: 1.25rem;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+}
+
+.edit-cover-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: stretch;
+  flex: none;
+  width: 9rem;
+}
+
+.edit-cover {
+  width: 9rem;
+  height: 9rem;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.edit-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.edit-fields {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.edit-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: #bbb;
+  font-size: 0.85rem;
+}
+
+.edit-pair {
+  display: grid;
+  grid-template-columns: 7rem 1fr;
+  gap: 0.75rem;
+}
+
+.edit-head,
+.edit-row {
+  display: grid;
+  grid-template-columns: 3.6rem 3.6rem minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.edit-head {
+  padding: 0 0.15rem 0.3rem;
+  color: #888;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.edit-tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-height: min(45vh, 28rem);
+  overflow-y: auto;
+  padding: 0.15rem;
+}
+
+.edit-row .text-input {
+  width: 100%;
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+}
+
+.edit-row .text-input:disabled {
+  opacity: 0.5;
+}
+
+.edit-status.error {
+  color: #ff8a80;
+}
+
+.edit-rename {
+  margin: 0 0 0.9rem;
+}
+
+.edit-rename-preview {
+  margin-top: 0.4rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: #151515;
+  color: #ccc;
+  font-size: 0.85rem;
+}
+
+.edit-rename-preview[hidden] {
+  display: none;
+}
+
+.edit-rename-preview p {
+  margin: 0.15rem 0;
+  overflow-wrap: anywhere;
+}
+
+.edit-rename-old {
+  color: #888;
+}
+
+.edit-rename-note {
+  color: #999;
 }
 
 .cover-dialog {

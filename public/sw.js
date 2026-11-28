@@ -20,7 +20,7 @@ const APP_FILES = [
   '/icons/icon-192.png',
   '/icons/apple-touch-icon.png',
   ...['core', 'cache', 'downloads', 'playback', 'remote', 'device-picker', 'full-player',
-    'connection', 'cd', 'settings', 'library', 'playlists', 'covers', 'layouts', 'grid-panel', 'main']
+    'connection', 'cd', 'settings', 'library', 'playlists', 'covers', 'edit-album', 'layouts', 'grid-panel', 'main']
     .map(name => `/js/${name}.js`),
 ];
 // Lists the app can show offline (from the last time it was online).

@@ -129,8 +129,8 @@ function compactInfo(meta) {
   const f = meta.format;
   return {
     tags: {
-      albumartist: c.albumartist, artist: c.artist, album: c.album, year: c.year,
-      title: c.title, track: { no: c.track?.no ?? null }, disk: { no: c.disk?.no ?? null },
+      albumartist: c.albumArtist, artist: c.artist, album: c.album, year: c.year,
+      title: c.title, track: { no: c.trackNumber ?? null }, disk: { no: c.discNumber ?? null },
     },
     format: {
       duration: f.duration ?? null, codec: f.codec ?? '', lossless: f.lossless,
@@ -218,6 +218,8 @@ export async function scanLibrary(root, tagCache = new Map()) {
 // The library, kept in memory so pages load it instantly. Each song's tags are
 // remembered (and saved to a file between runs), so a rescan only reads songs that
 // were added or changed. Several requests for a scan at once share one scan.
+const INDEX_VERSION = 2;
+
 export class LibraryIndex {
   constructor({ root, file }) {
     this.root = root;
@@ -229,7 +231,8 @@ export class LibraryIndex {
     this.saved = Promise.resolve();
     try {
       const saved = JSON.parse(fsSync.readFileSync(file, 'utf8'));
-      if (saved.version === 1) this.tags = new Map(Object.entries(saved.files));
+      // Version 2 reads album artists and track/disc numbers (missed before).
+      if (saved.version === INDEX_VERSION) this.tags = new Map(Object.entries(saved.files));
     } catch {
       // No saved index yet (or it's unreadable): the first scan reads everything.
     }
@@ -275,7 +278,7 @@ export class LibraryIndex {
 
   async save() {
     const temp = `${this.file}.tmp`;
-    await fs.writeFile(temp, JSON.stringify({ version: 1, files: Object.fromEntries(this.tags) }));
+    await fs.writeFile(temp, JSON.stringify({ version: INDEX_VERSION, files: Object.fromEntries(this.tags) }));
     await fs.rename(temp, this.file);
   }
 }

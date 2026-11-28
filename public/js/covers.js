@@ -21,14 +21,6 @@ const coverUi = {
 // Desktop computers only (with the host check, this is the host computer itself).
 document.documentElement.classList.toggle('is-computer', guessDeviceKind() === 'computer');
 
-// The "Change cover…" button in an open album (shown on the host's desktop only, by CSS).
-function changeCoverButton(album) {
-  const btn = el('button', 'section-btn change-cover-btn', 'Change cover…');
-  btn.type = 'button';
-  btn.addEventListener('click', () => openCoverDialog(album));
-  return btn;
-}
-
 function openCoverDialog(album) {
   coverUi.folder = album.folder;
   coverUi.album.textContent = `${album.album} — ${album.artist}`;
@@ -100,7 +92,8 @@ async function saveCover(choice) {
     if (!res.ok) throw new Error(data.error || res.statusText);
     coverUi.dialog.close();
     showToast(choice.none ? 'Cover removed' : 'Cover changed');
-    refreshLibrary();   // other pages are told by the server
+    await refreshLibrary();   // other pages are told by the server
+    if (editUi.dialog.open) showEditCover();
   } catch (err) {
     coverUi.status.textContent = `Couldn't change the cover: ${err.message}`;
     coverUi.status.classList.add('error');

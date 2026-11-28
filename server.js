@@ -15,6 +15,8 @@ import { CdRipper } from './cdrip.js';
 import { Playlists, moveOldPlaylists } from './playlists.js';
 import { sameOriginOnly } from './security.js';
 import { caCertDer, defaultNames, describeCert, ensureCerts, loadCerts } from './certs.js';
+import { canWriteTags, readTags, writeTags } from './tags.js';
+import { followsNaming, planNames, renameAlbum } from './names.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -76,7 +78,7 @@ function watchMusicFolder() {
       if (name && ext && !AUDIO_EXTENSIONS.has(ext)) return;   // folders have no extension
       clearTimeout(rescanTimer);
       rescanTimer = setTimeout(() => {
-        if (cdRipper.status === 'ripping') return;
+        if (cdRipper.status === 'ripping' || editingAlbum) return;
         rescanLibrary().catch(err => console.error(`Library rescan failed: ${err.message}`));
       }, 2000);
     });
@@ -249,6 +251,176 @@ app.get('/api/art', async (req, res) => {
     console.error(`Cover art error: ${err.message}`);
     res.sendStatus(500);
   }
+});
+
+// ---- Edit album (host only) ----
+// Album title, album artist, year and genre, and each song's number, disc, title
+// and artist, saved into the music files' own tags.
+let editingAlbum = false;
+
+// The album's songs (from the library) in the given folder.
+async function albumSongs(folder, albumName, artist) {
+  const all = await library.get();
+  const album = all.find(a => a.folder === folder && (albumName == null || (a.album === albumName && a.artist === artist)))
+    ?? all.find(a => a.folder === folder);
+  return album ?? null;
+}
+
+app.get('/api/albums/tags', async (req, res) => {
+  if (!isFromHost(req)) return res.status(403).json({ error: 'Albums can only be edited on the host computer' });
+  try {
+    const album = await albumSongs(String(req.query.folder ?? ''), req.query.album, req.query.artist);
+    if (!album) return res.status(404).json({ error: 'No such album' });
+    const tracks = [];
+    for (const t of album.tracks) {
+      const tags = await readTags(path.join(musicDir, t.path)).catch(() => ({}));
+      tracks.push({
+        path: t.path.split(path.sep).join('/'),
+        file: path.basename(t.path),
+        title: tags.title || t.title,
+        artist: tags.artist || t.artist,
+        track: tags.track ?? t.track ?? null,
+        disc: tags.disc ?? null,
+        editable: canWriteTags(t.path),
+        album: tags.album, albumArtist: tags.albumArtist, year: tags.year, genre: tags.genre,
+      });
+    }
+    // The album's details from its songs (the first song that has each).
+    const first = key => tracks.find(t => t[key])?.[key] ?? '';
+    res.json({
+      album: {
+        album: first('album') || album.album,
+        albumArtist: first('albumArtist') || album.artist,
+        year: first('year') || album.year || '',
+        genre: first('genre'),
+      },
+      tracks: tracks.map(({ album: _a, albumArtist: _b, year: _c, genre: _d, ...t }) => t),
+      canSave: Boolean(FFMPEG),
+      // Tick "Rename to match" for albums already named the way Audio Central names them.
+      renameByDefault: followsNaming(album.folder.split(path.sep).join('/'), tracks.map(t => t.path)),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Body: { folder, album: { album, albumArtist, year, genre }, tracks: [{ path, title, artist, track, disc }] }.
+// Only songs whose tags change are rewritten.
+// With rename: true, the folder and files are renamed to match ("Artist - Album
+// (Year)/01 Title.ext"); with dryRun: true, nothing is saved and the new names are
+// returned, for the editor's preview.
+app.post('/api/albums/tags', async (req, res) => {
+  if (!isFromHost(req)) return res.status(403).json({ error: 'Albums can only be edited on the host computer' });
+  const { folder, album = {}, tracks = [], rename = false, dryRun = false } = req.body ?? {};
+  if (!dryRun && !FFMPEG) return res.status(500).json({ error: 'Saving tags needs ffmpeg, which isn\'t installed' });
+  if (!dryRun && editingAlbum) return res.status(409).json({ error: 'Another album is being saved; try again in a moment' });
+  const albumTitle = String(album.album ?? '').trim();
+  const albumArtist = String(album.albumArtist ?? '').trim();
+  if (!albumTitle || !albumArtist) return res.status(400).json({ error: 'An album needs a title and an album artist' });
+  const year = album.year === '' || album.year == null ? null : Number(album.year);
+  if (year !== null && !(Number.isInteger(year) && year >= 1000 && year <= 9999)) {
+    return res.status(400).json({ error: 'The year should be four digits' });
+  }
+
+  // Only songs of this album folder, as the library knows them.
+  const known = new Map((await library.get()).filter(a => a.folder === folder).flatMap(a => a.tracks)
+    .map(t => [t.path.split(path.sep).join('/'), t]));
+  const edits = (Array.isArray(tracks) ? tracks : []).filter(t => known.has(String(t?.path)));
+  if (!edits.length) return res.status(400).json({ error: 'No songs of this album to save' });
+
+  const discs = edits.map(t => Number(t.disc) || 0);
+  const discTotal = Math.max(...discs) > 1 ? Math.max(...discs) : null;
+  const perDisc = new Map();
+  for (const d of discs) perDisc.set(d, (perDisc.get(d) ?? 0) + 1);
+
+  // The new names, if renaming. A folder that holds other albums too keeps its name.
+  const folderPosix = String(folder).split(path.sep).join('/');
+  const sharedFolder = (await library.get()).filter(a => a.folder === folder).length > 1;
+  const plan = rename ? planNames({
+    folder: folderPosix || '.',
+    albumArtist, album: albumTitle, year,
+    tracks: edits.map(t => ({ path: String(t.path), title: String(t.title ?? '').trim(), track: Number(t.track) || null, disc: Number(t.disc) || null })),
+    keepFolder: sharedFolder,
+  }) : null;
+  if (dryRun) {
+    return res.json({
+      preview: plan && {
+        folder: plan.folder,
+        folderChanges: plan.folder !== plan.from,
+        keptBecause: sharedFolder ? 'This folder holds other albums too, so only the songs are renamed.'
+          : plan.from === '.' ? 'These songs are directly in the music folder, so only the songs are renamed.' : null,
+        files: plan.files.filter(f => f.from !== f.to).map(f => ({ from: path.posix.basename(f.from), to: path.posix.basename(f.to) })),
+      },
+    });
+  }
+
+  editingAlbum = true;
+  const failed = [];
+  let saved = 0;
+  let renamed = null;
+  try {
+    for (const t of edits) {
+      const relPath = known.get(String(t.path)).path;
+      const file = path.join(musicDir, relPath);
+      if (!canWriteTags(file)) {
+        failed.push({ path: t.path, error: `${path.extname(file)} files can't hold tags` });
+        continue;
+      }
+      const disc = Number(t.disc) || null;
+      const wanted = {
+        title: String(t.title ?? '').trim(),
+        artist: String(t.artist ?? '').trim() || albumArtist,
+        album: albumTitle,
+        albumArtist,
+        year,
+        genre: String(album.genre ?? '').trim(),
+        track: Number(t.track) || null,
+        trackTotal: perDisc.get(disc ?? 0) ?? null,
+        disc,
+        discTotal: disc ? discTotal ?? disc : null,
+      };
+      try {
+        const now = await readTags(file);
+        const changed = ['title', 'artist', 'album', 'albumArtist', 'year', 'genre', 'track', 'disc']
+          .some(k => String(now[k] ?? '') !== String(wanted[k] ?? ''));
+        if (!changed) continue;
+        // Leave totals as they were unless the numbers themselves change.
+        if (now.track === wanted.track && !now.trackTotal) delete wanted.trackTotal;
+        if (now.disc === wanted.disc && !now.discTotal) delete wanted.discTotal;
+        await writeTags(file, wanted, { ffmpegPath: FFMPEG });
+        saved++;
+      } catch (err) {
+        failed.push({ path: t.path, error: err.message });
+      }
+    }
+    // Rename only when every song's tags saved, so names and tags agree.
+    if (plan && !failed.length) {
+      try {
+        const result = await renameAlbum(musicDir, plan);
+        renamed = { folder: result.folder.split('/').join(path.sep), songs: result.moved.length, folderError: result.folderError };
+        if (result.folder !== plan.from) coverArt.moveFolder(folder, renamed.folder);
+        // Playlists keep pointing at the renamed songs.
+        const moves = new Map(result.moved.map(m => {
+          const edit = edits.find(t => t.path === m.from);
+          return [m.from.split('/').join(path.sep), {
+            path: m.to.split('/').join(path.sep),
+            title: String(edit?.title ?? '').trim(), artist: String(edit?.artist ?? '').trim() || albumArtist, album: albumTitle,
+          }];
+        }));
+        if (moves.size && await playlists.renamePaths(moves)) deviceHub.broadcast('playlists-changed', {});
+      } catch (err) {
+        renamed = { error: err.message };
+      }
+    }
+  } finally {
+    editingAlbum = false;
+  }
+  if (saved || renamed?.songs || renamed?.folder) {
+    await rescanLibrary().catch(err => console.error(`Library rescan failed: ${err.message}`));
+  }
+  console.log(`Edit album: saved ${saved} song(s)${failed.length ? `, ${failed.length} failed` : ''}` +
+    `${renamed?.songs ? `, renamed ${renamed.songs}` : ''}${renamed?.error ? `, rename failed: ${renamed.error}` : ''} in ${folder}`);
+  res.json({ saved, failed, renamed });
 });
 
 // ---- Change cover (host only) ----

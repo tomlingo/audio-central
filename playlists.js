@@ -144,6 +144,29 @@ export class Playlists {
     });
   }
 
+  // Songs that moved (an album renamed in Edit album): { oldPath: { path, title,
+  // artist, album } }. Returns how many playlists changed.
+  renamePaths(moves) {
+    return this.change(async () => {
+      let changed = 0;
+      for (const playlist of await this.list()) {
+        let touched = false;
+        for (const track of playlist.tracks) {
+          const to = moves.get(track.path);
+          if (!to) continue;
+          Object.assign(track, cleanTrack({ ...track, ...to }));
+          touched = true;
+        }
+        if (touched) {
+          playlist.updated = new Date().toISOString();
+          await this.write(playlist);
+          changed++;
+        }
+      }
+      return changed;
+    });
+  }
+
   remove(id) {
     return this.change(async () => {
       await fsp.rm(this.file(id));

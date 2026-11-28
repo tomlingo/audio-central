@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { safeName } from './names.js';
 
 const USER_AGENT = 'AudioCentral/0.1 (self-hosted music player)';
 // Give up on an online lookup that hangs, so later ones aren't stuck behind it.
@@ -479,11 +480,3 @@ function isRunning(pid) {
   }
 }
 
-// Folder and file names can't contain these characters on Windows.
-function safeName(name) {
-  return String(name)
-    .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
-    .replace(/[. ]+$/, '')
-    .trim()
-    .slice(0, 150) || 'Untitled';
-}

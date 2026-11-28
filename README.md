@@ -17,8 +17,18 @@ Use `npm run dev` to restart the server automatically when files change, and
 Album covers come from an image in the album folder, the music files' own artwork,
 or MusicBrainz (only when the album's title and artist match, or the files carry
 MusicBrainz IDs); a cover found online is saved as `cover.jpg` in the album folder.
-If one is wrong, open the album on the host computer and use **Change cover…** to
-pick another from MusicBrainz, choose an image file, or have no cover. A `cover.*`
+**Edit album…** (on the host computer, in an open album) changes the album's title,
+album artist, year and genre, each song's number, disc, title and artist, and the
+cover: handy for mixes and CDs MusicBrainz doesn't know. Changes are saved into the
+music files' own tags (with ffmpeg; the audio itself is copied untouched), so they
+survive losing Audio Central's data. WAV and plain AAC files can't hold tags.
+Ticking **Rename the folder and files to match** (ticked already for albums named
+that way, like ripped CDs) renames them "Artist - Album (Year)/01 Title.flac",
+with a preview first; playlists and cover settings follow the new names. A folder
+that holds other albums too keeps its name. Phones see renamed songs as not
+downloaded, so download the album again.
+From the editor, **Change cover…** picks a cover from MusicBrainz, an image file,
+or no cover. A `cover.*`
 image that Audio Central didn't save itself is moved to `cache/replaced-covers/`
 rather than deleted.
 
@@ -70,6 +80,8 @@ hostplayer.js    Plays music through the host's speakers (ffplay)
 devices.js       Open pages that can control each other (live events)
 playlists.js     Playlists, one JSON file each in data/playlists
 art.js           Album covers (folder, embedded, or MusicBrainz) and Change cover
+tags.js          Reads and writes songs' tags (Edit album)
+names.js         Folder and file names for ripped and renamed albums
 cdrip.js         Rips audio CDs to AAC or FLAC
 settings.js      settings.json (music folder, CD options)
 security.js      Refuses changes sent from other websites

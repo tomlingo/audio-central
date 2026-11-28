@@ -159,6 +159,16 @@ export class CoverArt {
     return (dir && this.lookups[dir]?.version) || null;
   }
 
+  // An album folder was renamed: its cover record goes with it.
+  moveFolder(fromFolder, toFolder) {
+    const from = this.albumDir(fromFolder);
+    const to = this.albumDir(toFolder);
+    if (!from || !to || from === to || !this.lookups[from]) return;
+    this.lookups[to] = this.lookups[from];
+    delete this.lookups[from];
+    this.saveLookups();
+  }
+
   // What the "Change cover" picker shows as the current choice.
   describe(folder) {
     const rec = this.lookups[this.albumDir(folder)] ?? {};
@@ -213,8 +223,8 @@ export class CoverArt {
     try {
       const { common } = await parseFile(file, { skipCovers: true });
       return {
-        releaseGroupId: MBID.test(common.musicbrainz_releasegroupid ?? '') ? common.musicbrainz_releasegroupid : null,
-        releaseId: MBID.test(common.musicbrainz_albumid ?? '') ? common.musicbrainz_albumid : null,
+        releaseGroupId: MBID.test(common.mbReleaseGroupId ?? '') ? common.mbReleaseGroupId : null,
+        releaseId: MBID.test(common.mbReleaseId ?? '') ? common.mbReleaseId : null,
         year: common.year || null,
       };
     } catch {

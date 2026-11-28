@@ -269,6 +269,38 @@
       </div>
     </form>
   </dialog>
+  <!-- Edit an album's details, saved into the music files (host only) -->
+  <dialog id="edit-dialog" class="settings-dialog edit-dialog" aria-labelledby="edit-title">
+    <form id="edit-form" method="dialog">
+      <h2 id="edit-title">Edit album</h2>
+      <div class="edit-top">
+        <div class="edit-cover-col">
+          <div id="edit-cover" class="cover edit-cover"></div>
+          <button type="button" id="edit-change-cover" class="section-btn">Change cover…</button>
+        </div>
+        <div class="edit-fields">
+          <label>Album <input id="edit-album-title" class="text-input" type="text" autocomplete="off" required></label>
+          <label>Album artist <input id="edit-album-artist" class="text-input" type="text" autocomplete="off" required
+                 placeholder="e.g. Various Artists for a mix"></label>
+          <div class="edit-pair">
+            <label>Year <input id="edit-year" class="text-input" type="text" inputmode="numeric" maxlength="4" autocomplete="off"></label>
+            <label>Genre <input id="edit-genre" class="text-input" type="text" autocomplete="off"></label>
+          </div>
+        </div>
+      </div>
+      <div class="edit-rename">
+        <label class="check-row"><input type="checkbox" id="edit-rename"> Rename the folder and files to match</label>
+        <div id="edit-rename-preview" class="edit-rename-preview" hidden></div>
+      </div>
+      <div class="edit-head" aria-hidden="true"><span>Disc</span><span>#</span><span>Title</span><span>Artist</span></div>
+      <div id="edit-tracks" class="edit-tracks"></div>
+      <p id="edit-status" class="settings-note edit-status" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" id="edit-cancel">Cancel</button>
+        <button type="submit" id="edit-save" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
   <!-- Change an album's cover (host only) -->
   <dialog id="cover-dialog" class="settings-dialog cover-dialog" aria-labelledby="cover-title">
     <form method="dialog">
@@ -317,6 +349,7 @@
   <script src="js/library.js"></script>
   <script src="js/playlists.js"></script>
   <script src="js/covers.js"></script>
+  <script src="js/edit-album.js"></script>
   <script src="js/layouts.js"></script>
   <script src="js/grid-panel.js"></script>
   <script src="js/main.js"></script>
