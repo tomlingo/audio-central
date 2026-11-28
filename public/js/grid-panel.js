@@ -106,10 +106,6 @@ function placePanel(details) {
   last.after(panel);
 }
 
-function revealPanel(panel) {
-  requestAnimationFrame(() => panel.scrollIntoView({ block: 'nearest', behavior: motionAllowed() ? 'smooth' : 'auto' }));
-}
-
 function animatePanelIn(panel) {
   if (!motionAllowed()) return;
   const height = panel.getBoundingClientRect().height;
@@ -173,10 +169,7 @@ function gridOpenItem(details, animate) {
   details.open = true;
   const panel = details._panel ?? buildPanel(details);
   placePanel(details);
-  if (animate) {
-    animatePanelIn(panel);
-    revealPanel(panel);   // a jump to the playing song does its own scrolling
-  }
+  if (animate) animatePanelIn(panel);   // clicking an album scrolls it into view (revealOpened)
 }
 
 // Make the panels match the layout and what's open (after a layout switch, a

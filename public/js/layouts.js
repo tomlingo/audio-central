@@ -109,8 +109,35 @@ document.addEventListener('click', event => {
   }
   const isOpen = details.open && !details.classList.contains('closing');
   if (isOpen) setItemOpen(details, false);
-  else openOnly(details);
+  else {
+    openOnly(details);
+    revealOpened(details);
+  }
 });
+
+// After an album or playlist is opened, scroll so its heading and as much of its
+// song list as fits are on screen, above the player bar. The heading always stays
+// in view, and nothing moves if it all fits already. (The carousel has its own
+// layout.) It waits for the opening, and any closing above it, to finish, since
+// those change where everything ends up.
+const OPEN_ANIMATION_MS = 340;
+function revealOpened(details) {
+  if (isCarouselLayout()) return;
+  setTimeout(() => {
+    if (!details.open) return;
+    const margin = 8;
+    const player = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--player-height')) || 0;
+    const viewTop = margin;
+    const viewBottom = window.innerHeight - player - margin;
+    const top = details.getBoundingClientRect().top;
+    const bottom = (details._panel ?? details).getBoundingClientRect().bottom;
+    let by = 0;
+    if (top < viewTop) by = top - viewTop;                               // heading above the screen
+    else if (bottom > viewBottom) by = Math.min(bottom - viewBottom, top - viewTop);   // songs below it
+    if (Math.abs(by) < 2) return;
+    window.scrollBy({ top: by, behavior: motionAllowed() ? 'smooth' : 'auto' });
+  }, motionAllowed() ? OPEN_ANIMATION_MS : 0);
+}
 
 
 // ---- Carousel layout ----
