@@ -66,7 +66,7 @@ function renderPlaylists() {
   if (browse.query) applySearch();
   syncGridPanels();
   updateButtons();
-  refreshDownloads();
+  renderHome();
 }
 
 function renderPlaylist(list) {
@@ -147,10 +147,7 @@ function renderPlaylist(list) {
   const del = el('button', 'section-btn danger', 'Delete playlist');
   del.type = 'button';
   del.addEventListener('click', () => deletePlaylist(list));
-  tools.append(
-    downloadControl({ key: `playlist:${list.id}`, tracks: () => tracks, art, name: list.name }),
-    rename, del,
-  );
+  tools.append(rename, del);
   details.append(tools);
   return details;
 }

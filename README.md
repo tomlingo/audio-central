@@ -16,7 +16,7 @@
 Audio Central turns a Windows PC with a music folder into a music server for the
 whole household. Open it in any web browser at home and play your albums on that
 device, through the PC's own speakers, or on another device that has Audio Central
-open. Phones can download albums and playlists to play away from home.
+open. It's made for your home network: nothing is exposed to the internet.
 
 > **Windows only for now.** The server runs on Windows 10 and 11. The web app works
 > in any modern browser: Edge, Chrome, Firefox and Safari, on iPhone, iPad, Android,
@@ -64,15 +64,12 @@ plays belong to the whole household, so everyone's devices show the same shelves
 
 ![The full-screen player](docs/images/player.jpg)
 
-### On your phone, even away from home
+### Made for phones too
 
 ![Audio Central on a phone: Home, an album, and the player](docs/images/phones.jpg)
 
-Phones get a layout made for them, and can **download albums and playlists** to play
-with no connection, on the bus or on a plane. Downloads need Audio Central's secure
-address, which it sets up itself for your home network: no outside service is
-involved (see [Phones and the secure address](#phones-and-the-secure-address)). On an
-iPhone, add Audio Central to the home screen to use it like an app.
+Phones get a layout made for them, with an A–Z bar for long lists and a full-screen
+player. Add Audio Central to the home screen to open it like an app.
 
 ### Look after your collection (on the PC)
 
@@ -93,7 +90,7 @@ iPhone, add Audio Central to the home screen to use it like an app.
 2. Run it. Windows may warn that the publisher is unknown (the installer isn't
    code-signed yet): choose **More info**, then **Run anyway**.
 3. Audio Central opens in your browser. The first time, it asks where your music is
-   (your Music folder is suggested) and whether phones may download music.
+   (your Music folder is suggested).
 
 Audio Central then runs in the background while you're signed in, with an icon by the
 clock: right-click it to open Audio Central, start it with Windows, open its log
@@ -101,25 +98,7 @@ folder, or quit. Everything it needs is included: Node.js and ffmpeg come with i
 
 On other devices at home, open `http://<your-pc-name>:3000` in a browser. The
 installer lets devices on private (home) networks through the Windows firewall, on
-ports 3000 and 3443 only. Make sure Windows treats your home network as private.
-
-### Phones and the secure address
-
-Phones can only keep songs for offline listening on a secure (`https://`) address.
-Audio Central makes its own certificate for this, for your home network only: no
-outside service is involved, and nothing is exposed to the internet.
-
-1. Turn it on in the welcome, or later with **Turn on phone access** in Settings on
-   the PC. Audio Central then also answers at `https://<your-pc-name>.local:3443`.
-2. On each phone, open **Settings › Set up this device**
-   (`http://<your-pc-name>.local:3000/setup`) and follow the steps to trust Audio
-   Central's home certificate. This is needed once per device, and there are steps
-   for iPhone, iPad, Android, Windows, Mac and Firefox.
-3. Use the secure address from then on. Albums and playlists get a **Download**
-   button. Computers and tablets play from the PC and don't download.
-
-The certificate is renewed by itself before it runs out (it lasts about two years),
-and again if the PC is renamed. Phones don't need setting up again.
+port 3000 only. Make sure Windows treats your home network as private.
 
 ### Your music and your data
 
@@ -129,7 +108,7 @@ or use Edit album or Change cover. Its own files are kept in
 
 | Folder | What's in it |
 | --- | --- |
-| `data\` | Playlists, favourites and plays, and the home certificates. **Back this up.** Keep `data\certs\ca.key` private: anyone with it could make certificates your phones trust. |
+| `data\` | Playlists, favourites and plays. **Back this up.** |
 | `cache\` | Things that can be rebuilt, like converted songs. Safe to clear. |
 | `logs\` | What the server has been doing, for when something goes wrong. |
 | `settings.json` | The music folder and CD options. |
@@ -151,10 +130,8 @@ Then open http://localhost:3000.
 
 - `npm run dev` restarts the server when files change. `npm test` runs the tests,
   which use throwaway folders and never your music.
-- `npm run setup` sets up the secure address from the command line. Add another name
-  for the PC with `npm run setup -- --name music.home`.
-- Settings: `MUSIC_DIR` sets the music folder before one is chosen, `PORT` and
-  `HTTPS_PORT` set the ports (3000 and 3443), and `AUDIO_CENTRAL_HOME` keeps all of
+- Settings: `MUSIC_DIR` sets the music folder before one is chosen, `PORT` sets the
+  port (3000), and `AUDIO_CENTRAL_HOME` keeps all of
   Audio Central's files in a folder of your choosing (`DATA_DIR`, `CACHE_DIR` and
   `SETTINGS_FILE` set each one).
 - Versions up to 0.1.0 kept their files next to the program. They're moved to
@@ -198,12 +175,10 @@ cdrip.js         Rips audio CDs to AAC or FLAC
 settings.js      settings.json (music folder, CD options)
 paths.js         Where Audio Central keeps its own files
 security.js      Refuses changes sent from other websites
-certs.js         Home certificates for the secure address (npm run setup: setup.js)
 test/            Automated tests (npm test)
 public/          The web app: index.html, style.css, and js/ with its code split by
-                 feature, loaded in order (main.js starts it). sw.js (the service
-                 worker: offline app and downloaded songs), manifest.webmanifest and
-                 icons/ make it installable
+                 feature, loaded in order (main.js starts it). manifest.webmanifest
+                 and icons/ let phones add it to the home screen
 packaging/       The Windows installer: build.ps1, installer.iss, and the tray app
 docs/            The README's pictures and the script that takes them
 TODO.md          Planned features

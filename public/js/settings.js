@@ -40,7 +40,6 @@ async function openSettings() {
   hostSettings.hidden = !isHost;
   showCdSettings(cdUi.state);
   if (isHost) showCacheSummary();
-  showDownloadsSummary();
   for (const radio of document.querySelectorAll('input[name="remote-play"]')) {
     radio.checked = radio.value === me.remotePolicy;
   }
@@ -60,7 +59,6 @@ async function openSettings() {
     settingsUi.input.placeholder = s.canEdit ? '' : 'Set on the host computer';
     settingsUi.input.disabled = !s.canEdit;
     settingsUi.browse.disabled = !s.canEdit;
-    showPhoneAccess(s);
     settingsUi.note.textContent = s.canEdit
       ? 'Albums and songs are read from this folder and its subfolders.'
       : 'The music folder can only be changed on the host computer itself (open http://localhost:3000 there).';
@@ -318,9 +316,4 @@ function reloadLibrary() {
   libraryEl.replaceChildren();
   if (target === 'host') pollHost();
   loadLibrary();
-}
-
-// Already able to download: say what downloads do instead of asking to set up.
-if (downloads.supported) {
-  document.getElementById('secure-note').textContent = 'Albums and playlists downloaded on this device play without a connection to Audio Central.';
 }

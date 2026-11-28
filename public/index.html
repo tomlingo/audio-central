@@ -25,7 +25,7 @@
       <h1 class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" class="brand-mark" aria-hidden="true" focusable="false"> <circle cx="27" cy="32" r="22" fill="#232326"/> <circle cx="27" cy="32" r="17.5" fill="none" stroke="#34343a" stroke-width="1.2"/> <circle cx="27" cy="32" r="13.5" fill="none" stroke="#34343a" stroke-width="1.2"/> <circle cx="27" cy="32" r="8" fill="#EBA040"/> <circle cx="27" cy="32" r="2.2" fill="#141414"/> <path class="brand-wave brand-wave-inner" d="M50.2 22.6a26 26 0 0 1 0 18.8" fill="none" stroke="#EBA040" stroke-width="3.2" stroke-linecap="round"/> <path class="brand-wave brand-wave-outer" d="M55.6 17.4a33 33 0 0 1 0 29.2" fill="none" stroke="#EBA040" stroke-width="3.2" stroke-linecap="round" opacity="0.55"/> </svg><span class="brand-name">Audio <span class="brand-accent">Central</span></span></h1>
       <div class="header-actions">
         <span id="offline-badge" class="offline-badge" hidden
-              title="Can't reach Audio Central: showing what's downloaded on this device">Offline</span>
+              title="Can't reach Audio Central">Offline</span>
         <button type="button" id="cd-indicator" class="cd-indicator" hidden
                 aria-controls="cd-panel" aria-expanded="false" title="A CD is being ripped on the host">
           <span class="cd-indicator-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path fill-rule="evenodd" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm0 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm0 2.3a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"/><path class="disc-shine" d="M6.3 8.2A6.8 6.8 0 0 1 9.4 5.6a.75.75 0 1 1 .6 1.4 5.3 5.3 0 0 0-2.4 2 .75.75 0 0 1-1.3-.8Z"/></svg></span>
@@ -53,8 +53,6 @@
           Playlists <span class="tab-count" id="playlists-count"></span></button>
       </div>
       <div class="view-tools">
-      <button type="button" id="downloaded-filter" class="filter-btn" aria-pressed="false" hidden
-              title="Show only what's downloaded on this phone" aria-label="Show only downloaded music"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 3a1.5 1.5 0 0 1 1.5 1.5v9.4l3-3a1.5 1.5 0 1 1 2.1 2.1l-5.5 5.5a1.5 1.5 0 0 1-2.1 0L5.4 13a1.5 1.5 0 1 1 2.1-2.1l3 3V4.5A1.5 1.5 0 0 1 12 3Zm-7 17h14a1.5 1.5 0 0 1 0 3H5a1.5 1.5 0 0 1 0-3Z"/></svg></button>
       <div id="layout-switch" class="layout-switch" role="group" aria-label="Layout">
         <button type="button" data-layout="list" aria-pressed="true" title="List" aria-label="List"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 5.5h2v2H4Zm4 0h12v2H8ZM4 11h2v2H4Zm4 0h12v2H8Zm-4 5.5h2v2H4Zm4 0h12v2H8Z"/></svg></button>
         <button type="button" data-layout="grid" aria-pressed="false" title="Grid" aria-label="Grid"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M4 4h7v7H4Zm9 0h7v7h-7ZM4 13h7v7H4Zm9 0h7v7h-7Z"/></svg></button>
@@ -221,15 +219,6 @@
           </ul>
         </details>
       </fieldset>
-      <fieldset id="downloads-settings" class="settings-group">
-        <legend>Offline downloads</legend>
-        <p id="secure-note" class="settings-note">Keeping songs on this device needs Audio Central's secure address, set up once per device.</p>
-        <a id="secure-setup-link" class="section-btn" href="/setup" target="_blank" rel="noopener">Set up this device…</a>
-        <div id="downloads-row" class="cache-row" hidden>
-          <span id="downloads-summary" class="cache-summary">Checking…</span>
-          <button type="button" id="downloads-clear" class="danger" disabled>Remove all downloads</button>
-        </div>
-      </fieldset>
       <!-- The host's own settings: shown only on the host computer -->
       <div id="host-settings" class="host-settings" hidden>
       <label for="music-dir">Music folder</label>
@@ -250,11 +239,6 @@
         <ul id="folder-list" class="folder-list"></ul>
         <button type="button" id="folder-choose">Use this folder</button>
       </div>
-      <fieldset class="settings-group">
-        <legend>Phone access</legend>
-        <p id="phone-access-note" class="settings-note">Phones need Audio Central's secure address to download music and play it offline.</p>
-        <button type="button" id="phone-access-on" class="section-btn">Turn on phone access</button>
-      </fieldset>
       <fieldset id="cd-settings" class="settings-group" hidden>
         <legend>CD ripping</legend>
         <div class="radio-row">
@@ -280,11 +264,11 @@
       </div>
     </form>
   </dialog>
-  <!-- First start, on the host: where the music is, and whether phones may download -->
+  <!-- First start, on the host: where the music is -->
   <dialog id="welcome-dialog" class="settings-dialog welcome-dialog" aria-labelledby="welcome-title">
     <form id="welcome-form" method="dialog">
       <h2 id="welcome-title">Welcome to Audio Central</h2>
-      <p class="settings-note">Your music, played on any phone, tablet or computer at home. Two things first:</p>
+      <p class="settings-note">Your music, played on any phone, tablet or computer at home. First:</p>
       <div class="settings-field">
         <label for="welcome-music-dir">Where's your music?</label>
         <div class="folder-row">
@@ -293,9 +277,6 @@
         </div>
         <p class="settings-note">Albums and songs are read from this folder and its subfolders.</p>
       </div>
-      <label class="check-row"><input type="checkbox" id="welcome-phones" checked>
-        Let phones download music to play offline
-        <span class="hint">sets up a secure address for your home network; each phone is set up once</span></label>
       <p id="welcome-message" class="settings-message" role="status"></p>
       <div class="dialog-actions">
         <button type="submit" id="welcome-start" class="primary">Start</button>
@@ -414,7 +395,6 @@
   </dialog>
   <script src="js/core.js"></script>
   <script src="js/cache.js"></script>
-  <script src="js/downloads.js"></script>
   <script src="js/playback.js"></script>
   <script src="js/remote.js"></script>
   <script src="js/device-picker.js"></script>

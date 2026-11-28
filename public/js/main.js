@@ -1,11 +1,9 @@
 // Audio Central: Start-up.
 
 // Load the library and playlists, find out whether the host can play music
-// (applying the remembered target), then join the other devices. The library
-// doesn't wait for the rest: away from home the server can't be reached, and the
-// saved library with its downloaded songs should show straight away.
+// (applying the remembered target), then join the other devices.
 async function init() {
-  await loadDownloads();
+  forgetOfflineCopies();
   const library = Promise.all([loadLibrary().then(loadPlaylists), loadActivity()]);
   const host = (async () => {
     try {
@@ -21,6 +19,17 @@ async function init() {
   await Promise.all([library, host, loadCd()]);
   connectEvents();
   welcomeIfNew();
+}
+
+// Versions up to 0.2.0 kept downloaded songs and a copy of the app on the device
+// (with a service worker). Clear them away: they're no longer used.
+function forgetOfflineCopies() {
+  navigator.serviceWorker?.getRegistrations?.()
+    .then(registrations => registrations.forEach(r => r.unregister()))
+    .catch(() => {});
+  window.caches?.keys?.()
+    .then(keys => keys.forEach(key => caches.delete(key)))
+    .catch(() => {});
 }
 
 // Things that use code from several files run here, once every file has loaded.
