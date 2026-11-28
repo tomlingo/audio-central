@@ -63,6 +63,7 @@ function renderPlaylists() {
     player.rows = view.rows;
     player.index = index;
   }
+  if (browse.query) applySearch();
   syncGridPanels();
   updateButtons();
   refreshDownloads();

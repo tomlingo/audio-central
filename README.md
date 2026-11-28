@@ -37,6 +37,11 @@ set `MUSIC_DIR`). Playlists are kept in `data/playlists/` (back this folder up);
 `cache/` only holds things that can be rebuilt, like converted songs, and is safe
 to clear.
 
+Big libraries: **search** (above the tabs) filters albums and playlists as you
+type and lists matching songs, ready to play; the **sort** menu orders albums by
+artist, album, year or recently added. Albums draw their songs only when opened,
+and the server compresses what it sends, so thousands of albums stay quick.
+
 ## Secure address (for offline downloads on phones)
 
 Phones can only keep songs for offline listening on a secure (`https://`) address.
@@ -88,7 +93,7 @@ security.js      Refuses changes sent from other websites
 certs.js         Home certificates for the secure address (npm run setup: setup.js)
 test/            Automated tests (npm test)
 public/          Web interface: index.html, style.css, and js/ with the page's
-                 code split by feature (core, downloads, playback, remote control,
+                 code split by feature (core, downloads, search and sorting (browse), playback, remote control,
                  device picker, full-screen player, CD, settings, library,
                  playlists, layouts, grid panel), loaded in order; main.js starts it.
                  sw.js (service worker: offline app and downloaded songs),

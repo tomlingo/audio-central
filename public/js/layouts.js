@@ -15,6 +15,9 @@ function finishItemAnimation(details) {
 }
 
 function setItemOpen(details, open, { animate = motionAllowed() } = {}) {
+  // An album's songs are drawn the first time it opens (before the grid moves them
+  // into its panel).
+  if (open) drawSongs(details);
   if (isGridLayout()) {
     if (open) gridOpenItem(details, animate);
     else gridCloseItem(details, animate);

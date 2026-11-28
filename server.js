@@ -1,4 +1,5 @@
 import express from 'express';
+import compression from 'compression';
 import https from 'node:https';
 import fs from 'node:fs/promises';
 import { watch as watchFolder } from 'node:fs';
@@ -101,6 +102,9 @@ const cdRipper = new CdRipper({
   },
 });
 
+// Compress what's sent (the library list shrinks to about a tenth). Not the live
+// updates (compressing would hold them back) or audio (already compressed).
+app.use(compression({ filter: (req, res) => req.path !== '/api/events' && compression.filter(req, res) }));
 app.use(express.json());
 
 app.use(sameOriginOnly);
@@ -397,6 +401,8 @@ app.post('/api/albums/tags', async (req, res) => {
     if (plan && !failed.length) {
       try {
         const result = await renameAlbum(musicDir, plan);
+        const full = rel => path.join(musicDir, ...rel.split('/'));
+        library.movePaths(result.moved.map(m => [full(m.from), full(m.to)]));
         renamed = { folder: result.folder.split('/').join(path.sep), songs: result.moved.length, folderError: result.folderError };
         if (result.folder !== plan.from) coverArt.moveFolder(folder, renamed.folder);
         // Playlists keep pointing at the renamed songs.

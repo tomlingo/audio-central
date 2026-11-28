@@ -110,3 +110,17 @@ test('several scans asked for at once share one', async () => {
   assert.equal(x, y);
   await index.saved;
 });
+
+test('an album keeps its "added" date when its songs are rewritten (tag edits)', async () => {
+  const root = tempDir();
+  const song = path.join(root, 'Band - Album', '01 Song.wav');
+  writeWav(song);
+  const cache = new Map();
+  const [first] = await scanLibrary(root, cache);
+  assert.ok(first.added > 0);
+  // Rewritten later (new size and dates), as saving tags does.
+  await new Promise(r => setTimeout(r, 30));
+  writeWav(song, { seconds: 0.2 });
+  const [again] = await scanLibrary(root, cache);
+  assert.equal(again.added, first.added);
+});

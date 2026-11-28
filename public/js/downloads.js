@@ -77,10 +77,9 @@ async function adoptOlderDownloads() {
   downloads.adopting = true;
   try {
     const seen = new Set();
-    for (const { tracks, rows, index } of songsByPath.values()) {
+    for (const { tracks, details } of songsByPath.values()) {
       if (seen.has(tracks)) continue;
       seen.add(tracks);
-      const details = rows[index]?.closest('details.album');
       if (details && tracks.length && tracks.every(isDownloaded)) {
         downloads.collections.set(`album:${details.dataset.folder}`, {
           name: details.querySelector('.album-title')?.textContent ?? '',
@@ -303,8 +302,8 @@ function markOfflineContent() {
   const albums = [...libraryEl.querySelectorAll('details.album')];
   const lists = [...playlistsEl.querySelectorAll('details.album')];
   const albumHas = new Set();
-  for (const { tracks, rows, index } of songsByPath.values()) {
-    if (isDownloaded(tracks[index])) albumHas.add(rows[index]?.closest('details.album'));
+  for (const { tracks, index, details } of songsByPath.values()) {
+    if (isDownloaded(tracks[index])) albumHas.add(details);
   }
   for (const a of albums) a.classList.toggle('has-downloads', albumHas.has(a));
   const listsWith = new Set();
@@ -321,6 +320,8 @@ function markOfflineContent() {
     setTabCount('albums', albums.length, `${albums.length} albums · ${songsByPath.size} songs`);
     setTabCount('playlists', playlistState.lists.length);
   }
+  // The search results follow what can be shown.
+  if (browse.query) applySearch();
   if (offline.on) {
     offline.note.hidden = false;
     offline.note.textContent = !downloads.supported

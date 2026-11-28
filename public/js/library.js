@@ -28,10 +28,11 @@ function coverImage(src, className) {
 // Tapping the cover in the player bar opens the album or playlist that is playing
 // (if it is closed), scrolls to the song and flashes it.
 function showPlayingSong() {
-  const { row, source } = activeRow();
+  const { source } = activeRow();
   if (!source) return;
   setTab(source.closest('#playlists') ? 'playlists' : 'albums');
   openOnly(source, { animate: false });
+  const { row } = activeRow();   // drawn now, if it wasn't
   const goTo = row ?? source;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   goTo.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
@@ -166,6 +167,29 @@ function renderAlbum(album) {
   );
   details.append(tools);
 
+  // Every song is known straight away (to play it, find it, show what's playing),
+  // but its row is only drawn when the album is first opened: with thousands of
+  // albums, drawing every song up front makes the page slow to open.
+  album.tracks.forEach((track, index) => {
+    songsByPath.set(track.path, { tracks: album.tracks, rows, index, art: album.art, album: album.album, details });
+  });
+  details._drawSongs = () => drawAlbumSongs(album, details, rows);
+  details.addEventListener('toggle', () => {
+    if (details.open) drawSongs(details);
+  });
+  return details;
+}
+
+// Draws an album's song rows, the first time it's opened.
+function drawSongs(details) {
+  const draw = details._drawSongs;
+  if (!draw) return;
+  details._drawSongs = null;
+  draw();
+  updateButtons();   // the playing song's row, if it's in this album
+}
+
+function drawAlbumSongs(album, details, rows) {
   const discs = new Set(album.tracks.map(t => t.disc ?? 1));
   let currentDisc = null;
   let list = null;
@@ -192,14 +216,14 @@ function renderAlbum(album) {
       const badge = el('span');
       cache.badges.set(track.path, badge);
       li.append(badge);
+      setStatus(track.path, cache.status.get(track.path) ?? 'needed');
     }
     li.append(el('span', 'track-time', formatTime(track.duration)));
     li.append(addToPlaylistButton(track, album.album));
+    li.classList.toggle('downloaded', isDownloaded(track));
     list.append(li);
     rows.push(li);
-    songsByPath.set(track.path, { tracks: album.tracks, rows, index, art: album.art, album: album.album });
   });
-  return details;
 }
 
 async function loadLibrary() {
@@ -212,13 +236,14 @@ async function loadLibrary() {
     summaryEl.textContent = '';
     summaryEl.hidden = true;
     setTabCount('albums', data.albums.length, `${data.albums.length} albums · ${songTotal} songs`);
-    libraryEl.replaceChildren(...data.albums.map(renderAlbum));
+    // In the chosen order, with the current search applied.
+    libraryEl.replaceChildren(...arrangeLibrary(data.albums.map(album => ({ album, details: renderAlbum(album) }))));
 
     for (const track of data.albums.flatMap(a => a.tracks)) {
       if (track.transcode) setStatus(track.path, track.cacheStatus || 'needed');
     }
     if (playlistState.loaded) renderPlaylists();
-    syncGridPanels();
+    applySearch();
     updateButtons();
     refreshDownloads();
   } catch (err) {

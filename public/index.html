@@ -36,6 +36,16 @@
       </div>
     </header>
     <p id="offline-note" class="offline-note" hidden></p>
+    <div class="find-bar">
+      <input type="search" id="library-search" class="text-input search-input" placeholder="Search albums, artists and songs"
+             aria-label="Search albums, artists and songs" autocomplete="off" spellcheck="false">
+      <select id="library-sort" class="sort-select" aria-label="Sort albums by">
+        <option value="artist">Artist</option>
+        <option value="album">Album</option>
+        <option value="year">Year</option>
+        <option value="added">Recently added</option>
+      </select>
+    </div>
     <div class="view-bar">
       <div class="section-tabs" role="tablist" aria-label="Library">
         <button type="button" role="tab" id="tab-albums" data-tab="albums" aria-controls="albums-section" aria-selected="true">
@@ -76,6 +86,8 @@
     </section>
     <p id="summary">Loading library…</p>
     <section id="albums-section" class="library-section" role="tabpanel" aria-labelledby="tab-albums">
+      <div id="search-songs" class="search-songs" hidden></div>
+      <p id="search-empty" class="section-empty" hidden></p>
       <div id="library"></div>
     </section>
     <section id="playlists-section" class="library-section" role="tabpanel" aria-labelledby="tab-playlists" hidden>
@@ -349,6 +361,7 @@
   <script src="js/settings.js"></script>
   <script src="js/library.js"></script>
   <script src="js/playlists.js"></script>
+  <script src="js/browse.js"></script>
   <script src="js/covers.js"></script>
   <script src="js/edit-album.js"></script>
   <script src="js/layouts.js"></script>

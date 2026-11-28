@@ -151,18 +151,23 @@ export async function scanLibrary(root, tagCache = new Map()) {
   for (const filePath of files) {
     const guess = guessFromPath(filePath, root);
     let info = null;
+    let added;
     try {
       const stat = await fs.stat(filePath);
       const cached = tagCache.get(filePath);
+      // When the song first appeared in the library ("Recently added"). Kept when
+      // its tags change (which rewrites the file, giving it new dates).
+      added = cached?.added ?? Math.round(stat.birthtimeMs || stat.mtimeMs);
       if (cached && cached.size === stat.size && cached.mtimeMs === stat.mtimeMs) {
         info = cached.info;
+        cached.added = added;
       } else {
         try {
           info = compactInfo(await parseFile(filePath, { skipCovers: true }));
         } catch {
           info = null;   // unreadable tags: rely on the path guess
         }
-        tagCache.set(filePath, { size: stat.size, mtimeMs: stat.mtimeMs, info });
+        tagCache.set(filePath, { size: stat.size, mtimeMs: stat.mtimeMs, info, added });
       }
       seen.add(filePath);
     } catch {
@@ -178,8 +183,10 @@ export async function scanLibrary(root, tagCache = new Map()) {
     const key = `${artist}\u0000${album}`.toLowerCase();
 
     if (!albums.has(key)) {
-      albums.set(key, { artist, album, year: tags.year ?? null, folder: albumFolder(filePath, root), tracks: [] });
+      albums.set(key, { artist, album, year: tags.year ?? null, folder: albumFolder(filePath, root), added, tracks: [] });
     }
+    // An album was added when its first song was.
+    albums.get(key).added = Math.min(albums.get(key).added, added);
     albums.get(key).tracks.push({
       title: tags.title || guess.title,
       artist: tags.artist || artist,
@@ -274,6 +281,17 @@ export class LibraryIndex {
       }
     })();
     return this.scanning;
+  }
+
+  // Songs that were renamed (Edit album) keep what's known about them, including
+  // when they were added. moves: [[old full path, new full path], ...]
+  movePaths(moves) {
+    for (const [from, to] of moves) {
+      const entry = this.tags.get(from);
+      if (!entry) continue;
+      this.tags.set(to, entry);
+      this.tags.delete(from);
+    }
   }
 
   async save() {

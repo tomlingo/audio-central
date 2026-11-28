@@ -3220,3 +3220,62 @@ html.logo-spinning .brand-wave-outer {
     animation: none;
   }
 }
+
+/* Large libraries: the browser skips laying out and painting closed albums that
+   are off screen (the sizes are a first guess; "auto" remembers each album's real
+   size once it has been seen). Not in the carousel, which measures its cards. */
+html:not(.layout-carousel) details.album:not([open]) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 90px;
+}
+
+html.layout-grid details.album:not([open]) {
+  contain-intrinsic-size: auto 260px;
+}
+
+/* ---- Search and sorting ---- */
+.find-bar {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.sort-select {
+  flex: none;
+  border: 1px solid #444;
+  border-radius: 6px;
+  background: #111;
+  color: #eee;
+  font: inherit;
+  padding: 0 0.5rem;
+}
+
+html.searching details.album.search-miss,
+details.album.search-miss {
+  display: none;
+}
+
+.search-songs[hidden] {
+  display: none;
+}
+
+.search-heading {
+  margin: 0.5rem 0 0.4rem;
+  color: #999;
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.search-song-list {
+  margin-bottom: 0.75rem;
+  border-radius: 8px;
+  background: #181818;
+}

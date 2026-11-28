@@ -28,7 +28,8 @@ function activeRow() {
   if (target === 'client') {
     const row = player.rows[player.index] ?? null;
     const view = player.playlistId && playlistState.views.get(player.playlistId);
-    return { row, source: view ? view.details : albumOfRow(row), isPlaying: !audio.paused };
+    const album = albumOfRow(row) ?? songsByPath.get(player.tracks[player.index]?.path)?.details ?? null;
+    return { row, source: view ? view.details : album, isPlaying: !audio.paused };
   }
   const s = targetState();
   const path = s?.track?.path;
@@ -36,8 +37,8 @@ function activeRow() {
   const index = view ? view.tracks.findIndex(t => t.path === path) : -1;
   if (index >= 0) return { row: view.rows[index], source: view.details, isPlaying: Boolean(s.playing) };
   const entry = path && songsByPath.get(path);
-  const row = entry ? entry.rows[entry.index] : null;
-  return { row, source: albumOfRow(row), isPlaying: Boolean(s?.playing) };
+  const row = entry?.rows[entry.index] ?? null;
+  return { row, source: albumOfRow(row) ?? entry?.details ?? null, isPlaying: Boolean(s?.playing) };
 }
 
 function updateButtons() {
