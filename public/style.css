@@ -2167,12 +2167,33 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
     opacity: 1;
     transform: none;
   }
+
+  /* Home's cards too */
+  .home-card .home-play {
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.15s, transform 0.15s var(--ease-out);
+  }
+
+  .home-card:hover .home-play,
+  .home-card:focus-within .home-play {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-:is(.layout-grid, .layout-carousel) .album .play-all-btn::before {
+/* Play buttons over covers (the grid, the carousel, Home's cards): a dark, see-through
+   circle with a white arrow, the same in any theme */
+:is(.layout-grid, .layout-carousel) .album .play-all-btn,
+.home-card .home-play {
+  color: #fff;
+}
+
+:is(.layout-grid, .layout-carousel) .album .play-all-btn::before,
+.home-card .home-play::before {
   background: rgb(20 20 20 / 0.78);
   border-color: rgb(255 255 255 / 0.25);
-  box-shadow: 0 4px 12px rgb(var(--shadow) / 0.23);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.3);
 }
 
 /* Now playing: the tile gets a soft frame in the cover's colour */
