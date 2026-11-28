@@ -43,7 +43,7 @@ added, your favourites (the ☆ on any album or playlist), and albums to redisco
 household's, saved in `data/activity.json`; a song counts as played after 30
 seconds, wherever it plays. **Favourites** is also one of the browse chips.
 
-In the **carousel** layout everything is a carousel (Home's shelves, search
+In the **carousel** layout (on computers and tablets held sideways, not phones) everything is a carousel (Home's shelves, search
 results), and the Albums tab browses in levels: a carousel of choices (all albums,
 artists, genres, decades, favourites), then e.g. a carousel of artists, then one
 artist's albums, then an album's songs. Every level is the same size; the level

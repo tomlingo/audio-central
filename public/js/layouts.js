@@ -400,14 +400,16 @@ for (const btn of tabButtons) {
 
 const layoutButtons = [...document.querySelectorAll('#layout-switch button')];
 
-// The carousel needs a wide screen held sideways (computers, or a phone or tablet
-// turned on its side). Elsewhere a device that chose it shows the grid instead.
+// The carousel needs a wide screen held sideways: computers, or a tablet turned
+// on its side (never a phone). Elsewhere a device that chose it shows the grid.
 const carouselQuery = matchMedia('(orientation: landscape) and (min-width: 600px)');
+// Not on phones at all: the carousel is meant for computers and tablets.
+const carouselAllowed = () => guessDeviceKind() !== 'phone' && carouselQuery.matches;
 let preferredLayout = ['grid', 'carousel'].includes(storageGet(localStorage, 'layout'))
   ? storageGet(localStorage, 'layout') : 'list';
 
 function effectiveLayout() {
-  return preferredLayout === 'carousel' && !carouselQuery.matches ? 'grid' : preferredLayout;
+  return preferredLayout === 'carousel' && !carouselAllowed() ? 'grid' : preferredLayout;
 }
 
 function applyLayout() {
@@ -423,7 +425,7 @@ function applyLayout() {
   html.toggle('layout-grid', layout === 'grid');
   html.toggle('layout-carousel', layout === 'carousel');
   for (const btn of layoutButtons) {
-    if (btn.dataset.layout === 'carousel') btn.hidden = !carouselQuery.matches;
+    if (btn.dataset.layout === 'carousel') btn.hidden = !carouselAllowed();
     btn.setAttribute('aria-pressed', String(btn.dataset.layout === layout));
   }
   syncGridPanels();
