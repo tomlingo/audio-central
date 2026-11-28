@@ -874,41 +874,41 @@ main {
   fill: currentColor;
 }
 
-/* ---- Colours: Paper and coral ----
+/* ---- Colours: Storm and coral ----
    Every colour in the app comes from here (the full-screen player keeps its own,
    dark over the blurred cover). */
 :root {
-  color-scheme: light;
-  --page: #f3efe8;          /* the page */
-  --sunken: #ebe5db;        /* wells: the tab bar, inputs */
-  --card: #fbf9f5;          /* albums, panels, dialogs */
-  --surface: #ffffff;       /* the player bar, menus, floating pills */
-  --raised: #e8e2d8;        /* buttons, covers without art, hover */
-  --raised-hover: #ddd5c8;
-  --line: #ddd5c8;          /* borders and dividers */
-  --line-strong: #c4baab;
-  --text: #2a2420;
-  --text-soft: #4a423c;
-  --muted: #6f655d;
-  --faint: #9a9086;
-  --accent: #c8452a;        /* coral: text, links, outlines */
-  --accent-fill: #e2593a;   /* coral: buttons and marks */
-  --accent-fill-hover: #cf4b2d;
-  --accent-soft: rgb(226 89 58 / 0.12);
-  --accent-rgb-default: 226 89 58;
-  --on-accent: #ffffff;
-  --danger: #b3261e;
-  --danger-fill: #c0392b;
-  --danger-soft: #f6dcd7;
-  --danger-line: #e0a49b;
-  --success: #2e7d4f;
-  --success-soft: #dcefe2;
-  --success-line: #9fcdb0;
-  --warning: #8a5a00;
-  --warning-line: #d9b35a;
-  --hover-wash: rgb(42 36 32 / 0.06);
-  --press-wash: rgb(42 36 32 / 0.12);
-  --shadow: 60 45 35;       /* shadows are warm brown, and lighter than on dark */
+  color-scheme: dark;
+  --page: #33363d;          /* the page */
+  --sunken: #2c2f35;        /* wells: the tab bar, inputs */
+  --card: #3d4048;          /* albums, panels, dialogs */
+  --surface: #43464e;       /* the player bar, menus, floating pills */
+  --raised: #4a4e57;        /* buttons, covers without art, hover */
+  --raised-hover: #565a64;
+  --line: #50545d;          /* borders and dividers */
+  --line-strong: #686d78;
+  --text: #f1f2f4;
+  --text-soft: #d6d9de;
+  --muted: #b0b4bc;
+  --faint: #8c919b;
+  --accent: #ff8a6e;        /* coral: text, links, outlines */
+  --accent-fill: #ff7a5c;   /* coral: buttons and marks */
+  --accent-fill-hover: #ff9378;
+  --accent-soft: rgb(255 122 92 / 0.16);
+  --accent-rgb-default: 255 122 92;
+  --on-accent: #23252a;     /* dark text on coral reads better than white */
+  --danger: #ff9a90;
+  --danger-fill: #d9463a;
+  --danger-soft: #4d3236;
+  --danger-line: #8a4a4a;
+  --success: #93d9ad;
+  --success-soft: #2f4a3b;
+  --success-line: #4f7f62;
+  --warning: #f0c36b;
+  --warning-line: rgb(240 195 107 / 0.55);
+  --hover-wash: rgb(255 255 255 / 0.07);
+  --press-wash: rgb(255 255 255 / 0.13);
+  --shadow: 0 0 0;
 }
 
 /* The full-screen player stays dark over the blurred cover: inside it the colours
@@ -928,8 +928,8 @@ main {
   --text-soft: #cccccc;
   --muted: #999999;
   --faint: #777777;
-  --accent: #f08a6c;
-  --accent-soft: rgb(240 138 108 / 0.18);
+  --accent: #ff8a6e;
+  --accent-soft: rgb(255 122 92 / 0.18);
   --hover-wash: rgb(255 255 255 / 0.08);
   --press-wash: rgb(255 255 255 / 0.15);
   --shadow: 0 0 0;
@@ -2541,7 +2541,7 @@ html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
   min-width: 1.4rem;
   padding: 0.05rem 0.4rem;
   border-radius: 999px;
-  background: rgb(var(--shadow) / 0.05);
+  background: var(--hover-wash);
   color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
@@ -2553,7 +2553,7 @@ html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
 }
 
 .section-tabs [role="tab"][aria-selected="true"] .tab-count {
-  background: rgb(var(--shadow) / 0.09);
+  background: var(--press-wash);
   color: var(--text);
 }
 
@@ -3398,7 +3398,7 @@ details.album.group-miss,
 }
 
 .az-bar.active {
-  background: rgb(var(--shadow) / 0.05);
+  background: var(--hover-wash);
 }
 
 .az-bar[hidden],

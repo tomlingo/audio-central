@@ -14,11 +14,11 @@ All notable changes to Audio Central are listed here. The format follows
 
 ### Changed
 
-- New colours: a light "paper" background with a coral accent, instead of the dark
-  grey and amber that looked a lot like Plex. The logo and app icons follow; the
-  full-screen player stays dark over the blurred cover. Every colour now comes from
-  a few named ones at the top of the stylesheet, so changing them (or adding a dark
-  theme later) is a small edit.
+- New colours: a mid-grey "storm" background with a coral accent, instead of the
+  near-black and amber that looked a lot like Plex. The logo (a record with a coral
+  label) and app icons follow. Every colour now comes from a few named ones at the
+  top of the stylesheet, so changing them (or adding a light theme later) is a
+  small edit.
 - The carousel has no search any more: its results didn't fit browsing in levels.
   Instead, typing jumps along the level showing to the first name starting with
   what's typed ("The" can be left off), or to a song in an open album; the same

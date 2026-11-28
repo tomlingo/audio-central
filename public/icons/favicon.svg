@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <!-- The Audio Central mark on a paper tile: a record with a coral label, sending
+  <!-- The Audio Central mark on a Storm tile: a record with a coral label, sending
        out sound. Used for the browser tab, and (by packaging/make-icons.mjs) for the
        app icons. -->
-  <rect width="64" height="64" rx="14" fill="#f3efe8"/>
-  <circle cx="27" cy="32" r="20" fill="#2a2420"/>
-  <circle cx="27" cy="32" r="15.5" fill="none" stroke="#3d3530" stroke-width="1.2"/>
-  <circle cx="27" cy="32" r="12" fill="none" stroke="#3d3530" stroke-width="1.2"/>
-  <circle cx="27" cy="32" r="8.5" fill="#e2593a"/>
-  <circle cx="27" cy="32" r="2.4" fill="#f3efe8"/>
-  <path d="M50 22.6a26 26 0 0 1 0 18.8" fill="none" stroke="#e2593a" stroke-width="4.5" stroke-linecap="round"/>
+  <rect width="64" height="64" rx="14" fill="#33363d"/>
+  <circle cx="27" cy="32" r="20" fill="#1f2125"/>
+  <circle cx="27" cy="32" r="15.5" fill="none" stroke="#34373e" stroke-width="1.2"/>
+  <circle cx="27" cy="32" r="12" fill="none" stroke="#34373e" stroke-width="1.2"/>
+  <circle cx="27" cy="32" r="8.5" fill="#ff7a5c"/>
+  <circle cx="27" cy="32" r="2.4" fill="#33363d"/>
+  <path d="M50 22.6a26 26 0 0 1 0 18.8" fill="none" stroke="#ff7a5c" stroke-width="4.5" stroke-linecap="round"/>
 </svg>
