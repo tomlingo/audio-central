@@ -4084,3 +4084,11 @@ html.layout-carousel :is(#open-search, #find-bar) {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+
+/* ---- Home is the same width in every layout: the grid's ---- */
+html[data-tab="home"] main,
+html[data-tab="home"]:not(.mobile-ui).layout-carousel main {
+  max-width: 1100px;
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
