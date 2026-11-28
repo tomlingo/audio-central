@@ -6,6 +6,12 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Releases are built and published by GitHub when a version tag is pushed, and the
+  tests run on every push. The installer build downloads a pinned, checked ffmpeg
+  instead of using the one on the build machine.
+
 ## [0.3.0] - 2026-11-28
 
 Audio Central is for use at home, over the home network.

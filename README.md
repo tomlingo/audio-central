@@ -139,16 +139,24 @@ Then open http://localhost:3000.
 
 ### Build the installer
 
+Releases are built by GitHub: pushing a version tag (`v0.4.0`) runs the tests, builds
+the installer on a clean Windows machine and publishes it on the Releases page, with
+notes from `CHANGELOG.md` and its SHA-256 (see `.github\workflows\release.yml`). A tag
+with a dash (`v0.4.0-rc.1`) makes a pre-release. The tests also run on every push.
+
+To build one yourself:
+
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -FfmpegDir <folder with ffmpeg.exe>
+powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1
 ```
 
 This makes `dist\windows\AudioCentral-Setup-<version>.exe`. It needs Inno Setup 6
 (`winget install JRSoftware.InnoSetup`). It bundles:
 - Node.js, downloaded from nodejs.org and checked against its published checksums;
 - the app;
-- ffmpeg, ffplay and ffprobe. Use a GPL build with libcdio, for CD ripping, such as
-  Gyan's "full shared" build, the smallest one that has it.
+- ffmpeg, ffplay and ffprobe: Gyan's "full shared" build, the smallest that includes
+  libcdio for CD ripping, downloaded and checked against a checksum pinned in the
+  script (or your own with `-FfmpegDir`).
 
 The tray app is compiled with the C# compiler that comes with Windows.
 

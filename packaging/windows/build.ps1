@@ -12,15 +12,26 @@
   then, if Inno Setup 6 is installed, makes dist\windows\AudioCentral-Setup-<version>.exe.
 
   Options:
-    -FfmpegDir <folder>   where ffmpeg.exe, ffplay.exe and ffprobe.exe are (default:
-                          the ffmpeg on the PATH). It must be a GPL build with libcdio
-                          (CD ripping); its LICENSE and README are copied if found.
+    -Version <x.y.z>      the version to build (default: package.json's). A release
+                          build from a tag passes the tag's version.
+    -FfmpegDir <folder>   use the ffmpeg.exe, ffplay.exe and ffprobe.exe in this folder
+                          instead of downloading the pinned build below. It must be a
+                          GPL build with libcdio (CD ripping); its LICENSE and README
+                          are copied if found one level up.
     -NodeVersion <x.y.z>  the Node.js to bundle (default below)
     -SkipInstaller        stop after putting the folder together
+
+  Everything downloaded is checked: Node.js against nodejs.org's published checksums,
+  ffmpeg against the checksum pinned below (Gyan's versioned "full shared" build: the
+  smallest that includes libcdio). To move to a newer ffmpeg, change the version and
+  the checksum together (GitHub shows each file's SHA-256 on the release page).
 #>
 param(
+  [string]$Version = '',
   [string]$FfmpegDir = '',
   [string]$NodeVersion = '26.13.1',
+  [string]$FfmpegVersion = '9.1',
+  [string]$FfmpegSha256 = 'd010a19b78d5eae62dca8d4c7f195acd56dae8ed6fb85f72821edd9437da2898',
   [switch]$SkipInstaller
 )
 
@@ -29,7 +40,7 @@ $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is much faster wi
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $package = Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json
-$version = $package.version
+$version = if ($Version) { $Version } else { $package.version }
 $dist = Join-Path $root 'dist\windows'
 $stage = Join-Path $dist 'Audio Central'
 $downloads = Join-Path $root 'dist\downloads'
@@ -81,9 +92,22 @@ Copy-Item (Join-Path $nodeUnpacked 'LICENSE') (Join-Path $stage 'licenses\Node.j
 # ---- ffmpeg ----
 Step 'ffmpeg'
 if (-not $FfmpegDir) {
-  $found = Get-Command ffmpeg -ErrorAction SilentlyContinue
-  if (-not $found) { throw 'No ffmpeg on the PATH; pass -FfmpegDir' }
-  $FfmpegDir = Split-Path $found.Source
+  $ffmpegName = "ffmpeg-$FfmpegVersion-full_build-shared"
+  $ffmpegZip = Join-Path $downloads "$ffmpegName.zip"
+  if (-not (Test-Path $ffmpegZip)) {
+    Invoke-WebRequest "https://github.com/GyanD/codexffmpeg/releases/download/$FfmpegVersion/$ffmpegName.zip" -OutFile "$ffmpegZip.part"
+    Move-Item "$ffmpegZip.part" $ffmpegZip
+  }
+  if ((Get-FileHash $ffmpegZip -Algorithm SHA256).Hash.ToLower() -ne $FfmpegSha256) {
+    Remove-Item $ffmpegZip
+    throw "$ffmpegName.zip doesn't match the pinned checksum; deleted it, try again"
+  }
+  $ffmpegUnpacked = Join-Path $downloads $ffmpegName
+  if (-not (Test-Path $ffmpegUnpacked)) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($ffmpegZip, $downloads)
+  }
+  $FfmpegDir = Join-Path $ffmpegUnpacked 'bin'
 }
 $ffmpegOut = Join-Path $app 'ffmpeg'
 New-Item -ItemType Directory -Force $ffmpegOut | Out-Null
