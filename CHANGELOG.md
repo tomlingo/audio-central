@@ -6,6 +6,13 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A welcome the first time Audio Central is opened on the host: choose the music
+  folder and whether phones may download music.
+- **Turn on phone access** in Settings on the host sets up the secure address from
+  the browser, with no restart (`npm run setup` still works).
+
 ### Changed
 
 - Settings, data and the cache live in the user's app data folder

@@ -9,7 +9,9 @@ npm install
 npm start
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:3000. The first time, on the computer running it, a
+welcome asks where your music is (your Music folder is suggested) and whether phones
+may download music (which sets up the secure address, below).
 
 Use `npm run dev` to restart the server automatically when files change, and
 `npm test` to run the tests (in `test/`; they use throwaway folders, never your music).
@@ -76,14 +78,12 @@ Phones can only keep songs for offline listening on a secure (`https://`) addres
 Audio Central makes its own certificate for this, on your home network only: no
 outside service, and nothing is exposed to the internet.
 
-```bash
-npm run setup
-```
-
-This creates a home certificate authority and a certificate for this computer's
-names (its network name, the same name with `.local`, and its home-network
-addresses), in `data/certs/`. Restart Audio Central and it also serves
-`https://<computer-name>.local:3443` (set `HTTPS_PORT` to change the port). Then, on
+Turn it on in the welcome, or later with **Turn on phone access** in Settings on
+the host computer (or run `npm run setup`). This creates a home certificate
+authority and a certificate for this computer's names (its network name, the same
+name with `.local`, and its home-network addresses), in `data\certs\`, and Audio
+Central starts serving `https://<computer-name>.local:3443` straight away (set
+`HTTPS_PORT` to change the port). Then, on
 each phone, open `http://<computer-name>.local:3000/setup` and follow the steps to
 install the home certificate (iPhone, iPad, Android, and Windows and Mac computers,
 including Firefox, which keeps its own list; once per device), and use the secure

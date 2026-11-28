@@ -4045,3 +4045,20 @@ html.layout-carousel .peek-leave {
 .grid-detail-play.key-focus {
   box-shadow: 0 0 0 3px rgb(235 160 64 / 0.7);
 }
+
+/* ---- The welcome on first start ---- */
+.welcome-dialog .check-row {
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.welcome-dialog .check-row .hint {
+  flex-basis: 100%;
+  margin-left: 1.6rem;
+  color: #888;
+  font-size: 0.8rem;
+}
+
+.welcome-dialog .folder-browser {
+  margin-top: 0.5rem;
+}

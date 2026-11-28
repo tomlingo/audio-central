@@ -233,7 +233,7 @@
     }
     if (!info.ready) {
       setStatus('warn', '<p><b>The server isn\'t set up for the secure address yet.</b></p>'
-        + '<p>On the computer running Audio Central, run <code>npm run setup</code>, restart Audio Central, then reload this page.</p>');
+        + '<p>On the computer running Audio Central, open Settings and choose <b>Turn on phone access</b>, then reload this page.</p>');
       return;
     }
     secureUrl = `https://${info.host}:${info.httpsPort}`;

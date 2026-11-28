@@ -250,6 +250,11 @@
         <ul id="folder-list" class="folder-list"></ul>
         <button type="button" id="folder-choose">Use this folder</button>
       </div>
+      <fieldset class="settings-group">
+        <legend>Phone access</legend>
+        <p id="phone-access-note" class="settings-note">Phones need Audio Central's secure address to download music and play it offline.</p>
+        <button type="button" id="phone-access-on" class="section-btn">Turn on phone access</button>
+      </fieldset>
       <fieldset id="cd-settings" class="settings-group" hidden>
         <legend>CD ripping</legend>
         <div class="radio-row">
@@ -272,6 +277,28 @@
       <div class="dialog-actions">
         <button type="button" id="settings-cancel">Cancel</button>
         <button type="submit" id="settings-save" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <!-- First start, on the host: where the music is, and whether phones may download -->
+  <dialog id="welcome-dialog" class="settings-dialog welcome-dialog" aria-labelledby="welcome-title">
+    <form id="welcome-form" method="dialog">
+      <h2 id="welcome-title">Welcome to Audio Central</h2>
+      <p class="settings-note">Your music, played on any phone, tablet or computer at home. Two things first:</p>
+      <div class="settings-field">
+        <label for="welcome-music-dir">Where's your music?</label>
+        <div class="folder-row">
+          <input id="welcome-music-dir" type="text" spellcheck="false" autocomplete="off">
+          <button type="button" id="welcome-browse">Browse…</button>
+        </div>
+        <p class="settings-note">Albums and songs are read from this folder and its subfolders.</p>
+      </div>
+      <label class="check-row"><input type="checkbox" id="welcome-phones" checked>
+        Let phones download music to play offline
+        <span class="hint">sets up a secure address for your home network; each phone is set up once</span></label>
+      <p id="welcome-message" class="settings-message" role="status"></p>
+      <div class="dialog-actions">
+        <button type="submit" id="welcome-start" class="primary">Start</button>
       </div>
     </form>
   </dialog>
@@ -404,6 +431,7 @@
   <script src="js/layouts.js"></script>
   <script src="js/grid-panel.js"></script>
   <script src="js/keys.js"></script>
+  <script src="js/welcome.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
