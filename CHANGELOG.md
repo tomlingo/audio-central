@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes to Audio Central are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-11-28
+
+The first version: a home music server played through a web app, run from source
+(`npm install`, `npm start`).
+
+### Added
+
+- Music library read from a folder, with covers from the album folder, the files'
+  own artwork or MusicBrainz, and conversion of formats browsers can't play.
+- Playback in the browser or through the host computer's speakers, with a device
+  picker to control playback on other devices, and a full-screen player.
+- Home shelves (recently played, recently added, favourites, rediscover), with
+  favourites and plays shared by the whole household.
+- Browsing by artist, genre and decade, search by kind (albums, artists, songs,
+  playlists), sorting, and an A–Z bar on phones.
+- List, grid and carousel layouts; the carousel browses in levels, with keyboard
+  and swipe controls.
+- Playlists.
+- CD ripping on the host, identified with MusicBrainz.
+- Album editing on the host (titles, artists, numbers, year, genre, cover), saved
+  into the files' tags, with optional renaming of folders and files.
+- A home certificate authority (`npm run setup`) for a secure address on the home
+  network, so phones can install the app and download albums and playlists to play
+  offline.
+
+[Unreleased]: https://github.com/tomlingo/audio-central/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/tomlingo/audio-central/releases/tag/v0.1.0
