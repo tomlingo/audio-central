@@ -6,26 +6,29 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28
+
+Runs as an installed Windows app.
+
 ### Added
 
-- Licensed under the GNU General Public License, version 3 or later. The installer
-  shows the licence.
-- A README describing Audio Central and its features, with screenshots and a short
-  preview, and `docs/capture-screenshots.mjs` to retake them.
-
+- A Windows installer (`packaging\windows\build.ps1`, Inno Setup) with Node.js and
+  ffmpeg included, a firewall rule for home networks, and a tray app that keeps the
+  server running, restarts it if it stops, and offers Open, Start with Windows,
+  Open log folder and Quit.
 - A welcome the first time Audio Central is opened on the host: choose the music
   folder and whether phones may download music.
 - **Turn on phone access** in Settings on the host sets up the secure address from
   the browser, with no restart (`npm run setup` still works).
 - An ffmpeg installed with Audio Central (in an `ffmpeg` folder next to it) is
   used before one on the PATH.
-- A Windows installer (`packaging\windows\build.ps1`, Inno Setup) with Node.js and
-  ffmpeg included, a firewall rule for home networks, and a tray app that keeps the
-  server running, restarts it if it stops, and offers Open, Start with Windows,
-  Open log folder and Quit.
+- A README describing Audio Central and its features, with screenshots and a short
+  preview, and `docs/capture-screenshots.mjs` to retake them.
 
 ### Changed
 
+- Licensed under the GNU General Public License, version 3 or later (was
+  unlicensed). The installer shows the licence.
 - Settings, data and the cache live in the user's app data folder
   (`%LOCALAPPDATA%\Audio Central` on Windows) instead of next to the program, ready
   for installing it in Program Files. Older copies are moved across on first start.
@@ -57,5 +60,6 @@ The first version: a home music server played through a web app, run from source
   network, so phones can install the app and download albums and playlists to play
   offline.
 
-[Unreleased]: https://github.com/tomlingo/audio-central/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/tomlingo/audio-central/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/tomlingo/audio-central/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/tomlingo/audio-central/releases/tag/v0.1.0
