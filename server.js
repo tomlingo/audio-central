@@ -19,24 +19,30 @@ import { caCertDer, defaultNames, describeCert, ensureCerts, loadCerts } from '.
 import { canWriteTags, readTags, writeTags } from './tags.js';
 import { followsNaming, planNames, renameAlbum } from './names.js';
 import { Activity } from './activity.js';
+import { appPaths, defaultMusicDir, moveOldFiles } from './paths.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const PORT = process.env.PORT || 3000;
-const CACHE_DIR = process.env.CACHE_DIR || path.join(__dirname, 'cache');
+// Audio Central's own files live in the user's app data folder (see paths.js), not
+// next to the program. Older versions kept them here; they're moved across once.
+const PATHS = appPaths();
+moveOldFiles(__dirname, PATHS, { log: console.log });
+const CACHE_DIR = PATHS.cacheDir;
 // Things worth keeping (playlists), apart from the cache, which can be cleared.
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const DATA_DIR = PATHS.dataDir;
 const PLAYLIST_DIR = path.join(DATA_DIR, 'playlists');
 // The secure address (needed for offline downloads on phones). Set up with
 // `npm run setup`; until then only the plain address runs.
 const CERT_DIR = path.join(DATA_DIR, 'certs');
 const HTTPS_PORT = Number(process.env.HTTPS_PORT) || 3443;
-const settings = new Settings(process.env.SETTINGS_FILE || path.join(__dirname, 'settings.json'));
+const settings = new Settings(PATHS.settingsFile);
 const FFMPEG = findFfmpeg();
 const FFPLAY = findFfplay(FFMPEG);
 
-// The music folder: chosen on the settings page, else MUSIC_DIR, else C:\Music.
-let musicDir = path.resolve(settings.get('musicDir') || process.env.MUSIC_DIR || 'C:/Music');
+// The music folder: chosen on the settings page, else MUSIC_DIR, else the user's
+// Music folder.
+let musicDir = path.resolve(settings.get('musicDir') || process.env.MUSIC_DIR || defaultMusicDir());
 
 // Both tell open pages about changes as they happen (see the 'host-state' and
 // 'cache-status' events), so pages don't need to keep asking.
@@ -742,6 +748,7 @@ app.listen(PORT, () => {
   if (httpsServer) console.log(`Secure address: https://${defaultNames().dns[1]}:${HTTPS_PORT}`);
   else console.log('No secure address yet: run "npm run setup" to allow offline downloads on phones');
   console.log(`Music folder: ${musicDir}`);
+  console.log(`Data: ${DATA_DIR}`);
   console.log(`Conversion cache: ${CACHE_DIR}`);
   console.log(`Playlists: ${PLAYLIST_DIR}`);
   console.log(FFMPEG ? `ffmpeg: ${FFMPEG}` : 'ffmpeg not found: Apple Lossless songs will not play');

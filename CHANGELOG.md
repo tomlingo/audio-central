@@ -6,6 +6,14 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Settings, data and the cache live in the user's app data folder
+  (`%LOCALAPPDATA%\Audio Central` on Windows) instead of next to the program, ready
+  for installing it in Program Files. Older copies are moved across on first start.
+- Before a music folder is chosen, the user's own Music folder is used (was
+  `C:\Music`).
+
 ## [0.1.0] - 2026-11-28
 
 The first version: a home music server played through a web app, run from source

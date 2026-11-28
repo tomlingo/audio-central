@@ -32,15 +32,20 @@ or no cover. A `cover.*`
 image that Audio Central didn't save itself is moved to `cache/replaced-covers/`
 rather than deleted.
 
-Your music is read from `C:\Music` (change it in Settings on the host computer, or
-set `MUSIC_DIR`). Playlists are kept in `data/playlists/` (back this folder up);
-`cache/` only holds things that can be rebuilt, like converted songs, and is safe
-to clear.
+Your music is read from your Music folder (change it in Settings on the host
+computer, or set `MUSIC_DIR`). Audio Central keeps its own files in
+`%LOCALAPPDATA%\Audio Central` on Windows (`~/.local/share/audio-central` on Linux,
+`~/Library/Application Support/Audio Central` on a Mac): `settings.json`, `data\`
+(playlists, favourites and plays, certificates: back this folder up) and `cache\`
+(only things that can be rebuilt, like converted songs; safe to clear). Versions up
+to 0.1.0 kept them next to the program; they're moved across the first time a newer
+version starts. `AUDIO_CENTRAL_HOME` puts them all in one folder of your choosing,
+and `DATA_DIR`, `CACHE_DIR` and `SETTINGS_FILE` set each one.
 
 **Home** (the first tab) has shelves of what's been played lately, what's newly
 added, your favourites (the ☆ on any album or playlist), and albums to rediscover
 (not played for three months, or ever). Favourites and plays are the whole
-household's, saved in `data/activity.json`; a song counts as played after 30
+household's, saved in `datactivity.json`; a song counts as played after 30
 seconds, wherever it plays. **Favourites** is also one of the browse chips.
 
 In the **carousel** layout (on computers and tablets held sideways, not phones) everything is a carousel (Home's shelves, search
