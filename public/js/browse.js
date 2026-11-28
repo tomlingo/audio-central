@@ -69,8 +69,17 @@ function sortedAlbums() {
   return [...browse.albums].sort(SORTS[browse.sort.value] ?? SORTS.artist);
 }
 
+// The menu's label says how albums are sorted (on phones it's only an icon).
+function labelSort() {
+  const label = `Albums sorted by ${browse.sort.selectedOptions[0]?.textContent.replace(/^Sort: /, '').toLowerCase()}`;
+  browse.sort.title = label;
+  browse.sort.setAttribute('aria-label', label);
+}
+labelSort();
+
 browse.sort.addEventListener('change', () => {
   storageSet(localStorage, 'albumSort', browse.sort.value);
+  labelSort();
   libraryEl.append(...sortedAlbums().map(a => a.details));
   afterLibraryChange();
 });
@@ -377,14 +386,52 @@ browse.input.addEventListener('input', () => {
     applySearch();
   }, 120);
 });
-// Esc clears the search.
+// Esc clears the search, and closes it when it's already empty.
 browse.input.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && browse.input.value) {
-    event.preventDefault();
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  if (browse.input.value) {
+    browse.input.value = '';
+    browse.query = '';
+    applySearch();
+  } else {
+    closeSearch();
+  }
+});
+
+// ---- The search box, opened from the button in the header ----
+
+const findBar = document.getElementById('find-bar');
+const openSearchBtn = document.getElementById('open-search');
+
+function openSearch() {
+  findBar.hidden = false;
+  openSearchBtn.setAttribute('aria-expanded', 'true');
+  openSearchBtn.classList.add('active');
+  browse.input.focus();
+}
+
+// Closing clears the search.
+function closeSearch() {
+  findBar.hidden = true;
+  openSearchBtn.setAttribute('aria-expanded', 'false');
+  openSearchBtn.classList.remove('active');
+  clearTimeout(browse.timer);
+  if (browse.input.value || browse.query) {
     browse.input.value = '';
     browse.query = '';
     applySearch();
   }
+}
+
+openSearchBtn.addEventListener('click', () => (findBar.hidden ? openSearch() : closeSearch()));
+document.getElementById('close-search').addEventListener('click', closeSearch);
+// "/" opens the search (on a computer), unless typing somewhere already.
+document.addEventListener('keydown', event => {
+  if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  openSearch();
 });
 
 // ---- A–Z bar (phones) ----

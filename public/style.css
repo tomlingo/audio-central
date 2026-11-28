@@ -3240,6 +3240,36 @@ html.layout-grid details.album:not([open]) {
   margin: 0.75rem 0 0;
 }
 
+.find-bar[hidden] {
+  display: none;
+}
+
+/* The search button in the header: just the magnifying glass */
+.search-btn {
+  padding: 0.4rem 0.6rem;
+}
+
+.search-btn svg,
+#close-search svg {
+  fill: currentColor;
+}
+
+.search-btn.active {
+  border-color: #eba040;
+  color: #f5c98a;
+}
+
+/* The sort menu, at the end of the browse chips */
+.browse-chips .sort-select {
+  margin-left: auto;
+  border-radius: 999px;
+  border-color: #3a3a3a;
+  background: transparent;
+  color: #bbb;
+  font-size: 0.85rem;
+  padding: 0.3rem 0.6rem;
+}
+
 .search-input {
   flex: 1;
   min-width: 0;
@@ -3484,5 +3514,25 @@ html.mobile-ui:has(.az-bar:not([hidden])) main {
     flex: none;
     padding: 0.3rem 0.65rem;
     font-size: 0.82rem;
+  }
+}
+
+/* Phones: the sort menu shrinks to an icon (tapping it still opens the
+   phone's own list of choices) */
+@media (max-width: 440px) {
+  .browse-chips .sort-select {
+    flex: none;
+    width: 2.3rem;
+    height: 1.95rem;
+    padding: 0;
+    color: transparent;
+    -webkit-appearance: none;
+    appearance: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23bbbbbb'%3E%3Cpath d='M7 4a1 1 0 0 1 1 1v11.6l1.8-1.8a1 1 0 1 1 1.4 1.4l-3.5 3.5a1 1 0 0 1-1.4 0l-3.5-3.5a1 1 0 1 1 1.4-1.4L6 16.6V5a1 1 0 0 1 1-1Zm6 1h7a1 1 0 0 1 0 2h-7a1 1 0 0 1 0-2Zm0 5h5a1 1 0 0 1 0 2h-5a1 1 0 0 1 0-2Zm0 5h3a1 1 0 0 1 0 2h-3a1 1 0 0 1 0-2Z'/%3E%3C/svg%3E") center / 1.05rem no-repeat;
+  }
+
+  .browse-chips .sort-select option {
+    color: #eee;
+    background: #1b1b1b;
   }
 }

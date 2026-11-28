@@ -37,9 +37,9 @@ set `MUSIC_DIR`). Playlists are kept in `data/playlists/` (back this folder up);
 `cache/` only holds things that can be rebuilt, like converted songs, and is safe
 to clear.
 
-Big libraries: **search** (above the tabs) filters as you type, with **All ·
+Big libraries: **search** (the magnifying glass in the header, or press /) filters as you type, with **All ·
 Albums · Artists · Songs · Playlists** to choose the kind of results (each kind is found by its
-own name: albums by title, artists by name, songs by title, playlists by name); the **sort** menu orders albums by
+own name: albums by title, artists by name, songs by title, playlists by name); the **sort** menu (at the end of the browse chips) orders albums by
 artist, album, year or recently added; the **All · Artists · Genres · Decades**
 chips list albums by artist, genre (read from the tags; "Pop, Rock" counts as both)
 or decade, and on phones an **A–Z bar** down the right edge jumps through long
