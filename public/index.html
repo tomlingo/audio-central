@@ -111,13 +111,16 @@
         <button type="button" data-scope="songs" aria-pressed="false">Songs</button>
         <button type="button" data-scope="playlists" aria-pressed="false">Playlists</button>
       </div>
+      <!-- Carousel layout: where you are (Browse › Artists › ...), and the top level -->
+      <nav id="carousel-trail" class="carousel-trail" aria-label="Where you are" hidden></nav>
+      <div id="browse-root" class="group-list mini-carousel level-carousel browse-root" hidden></div>
       <div id="group-crumb" class="group-crumb" hidden>
         <button type="button" id="group-back" class="section-btn">‹ Artists</button>
         <h2 id="group-title" class="group-title"></h2>
       </div>
       <div id="search-songs" class="search-songs" hidden></div>
       <p id="search-empty" class="section-empty" hidden></p>
-      <div id="group-list" class="group-list" hidden></div>
+      <div id="group-list" class="group-list mini-carousel level-carousel" hidden></div>
       <div id="library"></div>
     </section>
     <section id="playlists-section" class="library-section" role="tabpanel" aria-labelledby="tab-playlists" hidden>

@@ -144,13 +144,19 @@ function revealOpened(details) {
 // Albums (and playlists) in a row across the screen: the middle one large and facing
 // you, the others turned away to the sides. Move with the ‹ › buttons, the arrow keys,
 // a sideways swipe or Shift + mouse wheel, by dragging, or by clicking a side cover.
+// The same goes for the smaller rows of covers ("mini" carousels: Home's shelves,
+// the artist, genre and decade lists, and artists and playlists in search results),
+// so the whole app follows the layout chosen.
 
 function carouselContainers() {
-  return [libraryEl, document.getElementById('playlists')];
+  return [libraryEl, document.getElementById('playlists'), ...document.querySelectorAll('.mini-carousel')];
 }
 
-function carouselCards(container) {
-  return [...container.querySelectorAll(':scope > details.album')];
+// The cards in a carousel: only those showing (a search or filter hides some),
+// so they close up around the gaps. With all: every card, showing or not.
+function carouselCards(container, { all = false } = {}) {
+  const cards = [...container.querySelectorAll(':scope > details.album, :scope > .carousel-card')];
+  return all ? cards : cards.filter(card => card.getClientRects().length > 0);
 }
 
 function focusCarouselOn(details) {
@@ -176,8 +182,12 @@ function layoutAllCarousels() {
 
 function layoutCarousel(container) {
   const cards = carouselCards(container);
+  // Hidden cards keep nothing from the carousel.
+  for (const card of carouselCards(container, { all: true })) {
+    if (!cards.includes(card)) card.classList.remove('is-center', 'is-far');
+  }
   if (!isCarouselLayout()) {
-    for (const card of cards) {
+    for (const card of carouselCards(container, { all: true })) {
       for (const prop of ['--x', '--rot', '--scale', '--depth']) card.style.removeProperty(prop);
       card.style.zIndex = '';
       card.classList.remove('is-center', 'is-far');
@@ -224,16 +234,24 @@ function layoutCarousel(container) {
 // the top of the carousel and the player bar (with room for the title underneath),
 // but no wider than about a third of the window so the neighbours stay in view.
 function sizeCarousel(container) {
-  if (mobileQuery.matches || container.classList.contains('carousel-up')) {
+  // Home's shelves and search results are smaller, set by the styles.
+  if (container.classList.contains('mini-carousel') && !container.classList.contains('level-carousel')) return;
+  if (mobileQuery.matches || container.classList.contains('carousel-up') || container.classList.contains('carousel-peek')) {
     if (mobileQuery.matches) container.style.removeProperty('--card');
     return;
   }
-  const top = container.getBoundingClientRect().top + window.scrollY;
+  // Every level (choices, artists, albums...) has the same size, worked out from
+  // where the section starts, with room for the level above peeking in.
+  const section = container.closest('.library-section') ?? container;
+  const top = section.getBoundingClientRect().top + window.scrollY;
+  const peekSpace = 140;     // the level above, peeking in, and the trail
   const textSpace = 100;     // title, details and the gap above them
   const playerSpace = 80;    // the player bar, whether or not it's showing yet
-  const fromHeight = window.innerHeight - top - textSpace - playerSpace;
+  const fromHeight = window.innerHeight - top - peekSpace - textSpace - playerSpace;
   const fromWidth = Math.min(window.innerWidth * 0.34, 600);
-  const size = Math.round(Math.max(220, Math.min(fromHeight, fromWidth)));
+  // At least 220px, or less on a short window, so a level still fits on screen.
+  const smallest = Math.min(220, Math.round(window.innerHeight * 0.27));
+  const size = Math.round(Math.max(smallest, Math.min(fromHeight, fromWidth)));
   container.style.setProperty('--card', `${size}px`);
 }
 
@@ -268,10 +286,26 @@ function wireCarouselGestures(container) {
       event.preventDefault();
       moveCarousel(container, event.key === 'ArrowRight' ? 1 : -1);
     } else if (event.key === 'Enter') {
-      const center = container.querySelector(':scope > details.album.is-center');
-      if (center) openOnly(center);
+      const center = container.querySelector(':scope > .is-center');
+      if (center?.matches('details.album')) openOnly(center);
+      else (center?.matches('button') ? center : center?.querySelector('button'))?.click();
     }
   });
+
+  // In the smaller carousels, a side card comes to the middle first; the middle
+  // one opens (or plays, with its ▶).
+  if (container.classList.contains('mini-carousel')) {
+    container.addEventListener('click', event => {
+      if (!isCarouselLayout()) return;
+      const card = event.target.closest('.carousel-card');
+      if (!card || card.parentElement !== container) return;
+      if (container._dragged || !card.classList.contains('is-center')) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!container._dragged) focusCarouselOn(card);
+      }
+    }, true);
+  }
 
   // Sideways scrolling (trackpads) or Shift + mouse wheel.
   let wheel = 0;
@@ -293,7 +327,8 @@ function wireCarouselGestures(container) {
   // Dragging with the mouse or a finger.
   let start = null;
   container.addEventListener('pointerdown', event => {
-    if (!isCarouselLayout() || event.button !== 0 || event.target.closest('button')) return;
+    // Not from a button inside a card (play, star...), or the ‹ › buttons.
+    if (!isCarouselLayout() || event.button !== 0 || event.target.closest('.carousel-nav, .icon-btn, .row-btn, .play-btn')) return;
     start = { x: event.clientX, focus: container._focus ?? 0 };
     container._dragged = false;
   });
@@ -392,6 +427,7 @@ function applyLayout() {
     btn.setAttribute('aria-pressed', String(btn.dataset.layout === layout));
   }
   syncGridPanels();
+  if (before !== layout) refreshBrowsing();
 }
 
 function setLayout(layout) {
@@ -402,5 +438,9 @@ function setLayout(layout) {
 
 for (const btn of layoutButtons) btn.addEventListener('click', () => setLayout(btn.dataset.layout));
 carouselQuery.addEventListener('change', applyLayout);
+// The carousel browses in levels, the other layouts with chips.
+function refreshBrowsing() {
+  if (browse.albums.length) applySearch();
+}
 
 // An opened tile moves to its own full-width row; keep it in view.

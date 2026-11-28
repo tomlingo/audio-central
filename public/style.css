@@ -3682,3 +3682,314 @@ html.mobile-ui:has(.az-bar:not([hidden])) main {
     display: none;
   }
 }
+
+/* ---- The smaller carousels (Home's shelves, artist/genre/decade lists, search
+   results) in the carousel layout ---- */
+html.layout-carousel .mini-carousel {
+  --card: 150px;
+  position: relative;
+  display: block;
+  height: calc(var(--card) + 4rem);
+  padding: 0;
+  overflow: hidden;
+  perspective: 1100px;
+  touch-action: pan-y;   /* sideways drags move it; up and down still scroll */
+  outline: none;
+  scroll-snap-type: none;
+}
+
+html.layout-carousel .mini-carousel:focus-visible {
+  box-shadow: inset 0 0 0 2px #555;
+  border-radius: 10px;
+}
+
+html.layout-carousel .mini-carousel > .carousel-card {
+  position: absolute;
+  top: 0.5rem;
+  left: calc(50% - var(--card) / 2);
+  width: var(--card);
+  margin: 0;
+  transform: translateX(var(--x, 0)) translateZ(var(--depth, 0)) rotateY(var(--rot, 0deg)) scale(var(--scale, 1));
+  transition: transform 0.5s var(--ease-out), opacity 0.3s;
+  user-select: none;
+  -webkit-user-drag: none;
+  content-visibility: visible;
+}
+
+html.layout-carousel .mini-carousel img {
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+
+html.layout-carousel .mini-carousel > .carousel-card.is-far {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Side cards: dimmed, without their words or buttons */
+html.layout-carousel .mini-carousel > .carousel-card:not(.is-center) :is(.cover, .group-cover) {
+  filter: brightness(0.7);
+}
+
+html.layout-carousel .mini-carousel > .carousel-card :is(.home-card-title, .home-card-sub, .group-text, .home-play) {
+  transition: opacity 0.25s;
+}
+
+html.layout-carousel .mini-carousel > .carousel-card:not(.is-center) :is(.home-card-title, .home-card-sub, .group-text, .home-play) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+html.layout-carousel .mini-carousel > .carousel-card.is-center :is(.cover, .group-cover) {
+  box-shadow: 0 16px 34px rgb(0 0 0 / 0.6);
+}
+
+/* Home cards: the cover is the card's width */
+html.layout-carousel .mini-carousel > .home-card {
+  width: var(--card);
+}
+
+html.layout-carousel .mini-carousel > .home-card .home-card-open {
+  align-items: center;
+  text-align: center;
+}
+
+html.layout-carousel .mini-carousel > .home-card .home-play {
+  top: calc(var(--card) - 3.2rem);
+}
+
+/* Artist, genre, decade and playlist rows become cards: cover above, name below */
+html.layout-carousel .mini-carousel > .group-row {
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0;
+  background: none;
+  text-align: center;
+  contain-intrinsic-size: none;
+}
+
+html.layout-carousel .mini-carousel > .group-row .group-cover {
+  width: var(--card);
+  height: var(--card);
+  border-radius: 8px;
+}
+
+html.layout-carousel .mini-carousel > .group-row .group-text {
+  align-items: center;
+  width: 100%;
+}
+
+/* ‹ › buttons, smaller */
+html.layout-carousel .mini-carousel > .carousel-nav {
+  top: calc(0.5rem + var(--card) / 2 - 1.25rem);
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
+/* The group list in a carousel is larger: it's what the page is showing */
+html.layout-carousel #group-list.mini-carousel {
+  --card: clamp(160px, 18vw, 240px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.layout-carousel .mini-carousel > .carousel-card {
+    transition: none;
+  }
+}
+
+/* ---- Carousel layout: browsing in levels ---- */
+.browse-root[hidden],
+.carousel-trail[hidden] {
+  display: none;
+}
+
+/* The chips and the plain "‹ Artists" give way to the levels and their trail */
+html.layout-carousel #browse-bar,
+html.layout-carousel #group-crumb {
+  display: none;
+}
+
+html.layout-carousel #browse-root.mini-carousel {
+  --card: clamp(170px, 19vw, 250px);
+}
+
+/* A choice's cover: four covers in a square (or one, when there are fewer) */
+.root-mosaic {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  overflow: hidden;
+  background: #1d1d1d;
+}
+
+.root-mosaic.single {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+
+.root-mosaic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.root-card .group-name {
+  font-size: 1.05rem;
+}
+
+/* Browse › Artists › Black Sabbath › Vol 4 */
+.carousel-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+}
+
+.trail-crumb {
+  border: 1px solid #3a3a3a;
+  border-radius: 999px;
+  background: transparent;
+  color: #bbb;
+  font: inherit;
+  padding: 0.25rem 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+button.trail-crumb {
+  cursor: pointer;
+}
+
+button.trail-crumb:hover {
+  color: #fff;
+  border-color: #666;
+}
+
+.trail-crumb.current {
+  border-color: #eba040;
+  background: rgb(235 160 64 / 0.15);
+  color: #f5c98a;
+}
+
+.trail-sep {
+  color: #666;
+}
+
+/* Moving between levels: the new level rises into place, and the step just
+   taken rises into the trail */
+.carousel-enter {
+  animation: carousel-enter 0.45s var(--ease-out) both;
+}
+
+@keyframes carousel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(40px) scale(0.97);
+  }
+}
+
+.trail-new {
+  animation: trail-new 0.4s var(--ease-out) both;
+}
+
+@keyframes trail-new {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carousel-enter,
+  .trail-new {
+    animation: none;
+  }
+}
+
+/* A hidden carousel stays hidden (its display: block would otherwise win) */
+html.layout-carousel .mini-carousel[hidden] {
+  display: none;
+}
+
+/* Short screens (a phone held sideways): carousel cards also fit the height */
+html.layout-carousel #browse-root.mini-carousel {
+  --card: clamp(110px, min(19vw, 30vh), 250px);
+}
+
+@media (max-height: 520px) {
+  html.layout-carousel .mini-carousel,
+  html.layout-carousel #group-list.mini-carousel {
+    --card: clamp(100px, 30vh, 150px);
+  }
+}
+
+/* ---- Carousel levels: one size, and the level above peeking in ---- */
+/* The choices and the artist / genre / decade carousels match the albums' */
+html.layout-carousel .level-carousel.mini-carousel,
+html.layout-carousel #browse-root.mini-carousel,
+html.layout-carousel #group-list.mini-carousel {
+  --card: clamp(150px, 20vw, 260px);
+  height: calc(var(--card) + 6.5rem);
+  perspective: 1400px;
+}
+
+html.layout-carousel .level-carousel.mini-carousel > .carousel-card {
+  top: 0.75rem;
+}
+
+html.layout-carousel .level-carousel.mini-carousel > .carousel-nav {
+  top: calc(0.75rem + var(--card) / 2 - 1.5rem);
+  width: 3rem;
+  height: 3rem;
+}
+
+/* The level above (or an open album's own carousel, above its songs): half size,
+   cropped to the top of its covers, dimmed. Tapping it goes back. */
+html.layout-carousel :is(#library, #playlists, .level-carousel) {
+  --carousel-h: calc(var(--card) + 6.5rem);
+  transition: height 0.45s var(--ease-out), opacity 0.35s, transform 0.45s var(--ease-out),
+    margin 0.45s var(--ease-out), clip-path 0.45s var(--ease-out);
+}
+
+html.layout-carousel .carousel-peek,
+html.layout-carousel .carousel-up {
+  height: var(--carousel-h) !important;
+  margin-bottom: calc(var(--carousel-h) * -0.72);
+  transform: scale(0.5);
+  transform-origin: top center;
+  /* the top of its covers, fading out towards the bottom */
+  clip-path: inset(0 0 40% 0);
+  -webkit-mask-image: linear-gradient(to bottom, #000 30%, transparent 60%);
+  mask-image: linear-gradient(to bottom, #000 30%, transparent 60%);
+  opacity: 0.55;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+html.layout-carousel :is(.carousel-peek, .carousel-up) > * {
+  pointer-events: none;
+}
+
+html.layout-carousel :is(.carousel-peek, .carousel-up):hover {
+  opacity: 0.85;
+}
+
+/* In the peek, the side cards fade so the chosen one stands out */
+html.layout-carousel :is(.carousel-peek, .carousel-up) > :not(.is-center) {
+  opacity: 0.35;
+}
+
+html.layout-carousel :is(.carousel-peek, .carousel-up) > .carousel-nav {
+  display: none;
+}
+
+/* Short screens (a phone held sideways): every level, albums included, sized to
+   fit the height, still all the same size */
+@media (max-height: 520px) {
+  html.layout-carousel :is(#library, #playlists, .level-carousel) {
+    --card: clamp(90px, 27vh, 150px);
+  }
+}

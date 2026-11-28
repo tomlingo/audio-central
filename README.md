@@ -43,6 +43,13 @@ added, your favourites (the ☆ on any album or playlist), and albums to redisco
 household's, saved in `data/activity.json`; a song counts as played after 30
 seconds, wherever it plays. **Favourites** is also one of the browse chips.
 
+In the **carousel** layout everything is a carousel (Home's shelves, search
+results), and the Albums tab browses in levels: a carousel of choices (all albums,
+artists, genres, decades, favourites), then e.g. a carousel of artists, then one
+artist's albums, then an album's songs. Every level is the same size; the level
+above peeks in, small, and tapping it goes back, as does the trail at the top
+(Browse › Artists › Black Sabbath).
+
 Big libraries: **search** (the magnifying glass in the header, or press /) filters as you type, with **All ·
 Albums · Artists · Songs · Playlists** to choose the kind of results (each kind is found by its
 own name: albums by title, artists by name, songs by title, playlists by name); the **sort** menu (at the end of the browse chips) orders albums by

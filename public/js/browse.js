@@ -191,6 +191,8 @@ function applyGroups() {
   const favourites = browse.mode === 'favourites';
   const byGroups = Boolean(GROUP_NAMES[browse.mode]);
   const listing = byGroups && !browse.group;
+  // The carousel layout browses in levels, starting from a carousel of choices.
+  const atRoot = isCarouselLayout() && browse.atRoot && !browse.query;
   for (const chip of browse.chips) chip.setAttribute('aria-pressed', String(chip.dataset.mode === browse.mode));
   for (const a of browse.albums) {
     const outside = favourites
@@ -198,15 +200,196 @@ function applyGroups() {
       : byGroups && browse.group && !groupsOf(a.album, browse.mode).some(g => g.key === browse.group.key);
     a.details.classList.toggle('group-miss', Boolean(outside));
   }
-  libraryEl.hidden = listing;
-  browse.groupList.hidden = !listing;
+  libraryEl.hidden = listing || atRoot;
   browse.crumb.hidden = !(byGroups && browse.group);
   if (byGroups && browse.group) {
     browse.back.textContent = `‹ ${GROUP_NAMES[browse.mode]}`;
     browse.groupTitle.textContent = browse.group.name;
   }
-  return listing ? renderGroupList() : null;
+  renderTrail();
+  const levels = isCarouselLayout() && !browse.query;
+  let groupsShown = null;
+  // The group list is drawn to show it, or to peek above a group's albums.
+  if (listing && !atRoot) groupsShown = renderGroupList();
+  else if (levels && byGroups && browse.group) {
+    renderGroupList();
+    const at = [...browse.groupList.querySelectorAll('.carousel-card')].findIndex(r => r.dataset.key === browse.group.key);
+    browse.groupList._focus = Math.max(0, at);
+  }
+  // The choices are drawn to show them, or to peek above the next level.
+  if (levels) renderRoot();
+  showLevels();
+  const level = atRoot ? 'root' : `${browse.mode}|${browse.group?.key ?? ''}`;
+  enterLevel(level, atRoot ? tree.root : listing ? browse.groupList : libraryEl);
+  return atRoot ? tree.root.querySelectorAll('.carousel-card').length : groupsShown;
 }
+
+// Which levels show: the current one in full, and (in the carousel layout) the one
+// above it as a small peek, cropped, above it. Tapping the peek goes back up. An
+// open album's own carousel is the peek above its songs (see .carousel-up).
+function showLevels() {
+  const levels = isCarouselLayout() && !browse.query;
+  const byGroups = Boolean(GROUP_NAMES[browse.mode]);
+  const atRoot = levels && browse.atRoot;
+  const listing = byGroups && !browse.group && !atRoot;
+  const albumOpen = Boolean(libraryEl.querySelector(':scope > details.album[open]'));
+  const peekRoot = levels && !browse.atRoot && !browse.group && !albumOpen;
+  const peekGroups = levels && byGroups && Boolean(browse.group) && !albumOpen;
+  tree.root.hidden = !(atRoot || peekRoot);
+  tree.root.classList.toggle('carousel-peek', peekRoot);
+  browse.groupList.hidden = !(listing || peekGroups);
+  browse.groupList.classList.toggle('carousel-peek', peekGroups);
+  for (const peek of [tree.root, browse.groupList]) {
+    if (peek.classList.contains('carousel-peek')) {
+      peek.title = 'Back';
+      peek.setAttribute('aria-label', 'Back');
+    } else {
+      peek.removeAttribute('title');
+      peek.removeAttribute('aria-label');
+    }
+  }
+}
+
+// Tapping a peeking level goes back to it. (Only real taps and clicks: the open
+// album's panel plays the album by clicking its play button, which is in the peek.)
+document.addEventListener('click', event => {
+  if (!event.isTrusted) return;
+  const peek = event.target.closest('.carousel-peek, .layout-carousel .carousel-up');
+  if (!peek) return;
+  event.preventDefault();
+  event.stopPropagation();
+  goBackTo(peek);
+}, true);
+
+function goBackTo(peek) {
+  const open = peek.querySelector(':scope > details.album[open]');
+  if (open) {
+    setItemOpen(open, false);   // an album's own carousel, above its songs
+    return;
+  }
+  const albumOpen = libraryEl.querySelector(':scope > details.album[open]');
+  if (albumOpen) setItemOpen(albumOpen, false);
+  if (peek === tree.root) browse.atRoot = true;
+  browse.group = null;
+  applySearch();
+}
+
+// ---- Carousel layout: browsing in levels ----
+// The top level is a carousel of choices (all albums, artists, genres, decades,
+// favourites). Choosing one brings up the next level (a carousel of artists, say),
+// then an artist's albums, then an album's songs. The levels passed collapse into a
+// trail at the top (Browse › Artists › Black Sabbath), and tapping one goes back.
+
+const tree = {
+  root: document.getElementById('browse-root'),
+  trail: document.getElementById('carousel-trail'),
+  level: null,       // which level is showing, to notice moving to another
+  crumbs: 0,
+};
+browse.atRoot = true;
+const LEVEL_NAMES = { all: 'All albums', artist: 'Artists', genre: 'Genres', decade: 'Decades', favourites: 'Favourites' };
+
+// A new level rises into place.
+function enterLevel(level, container) {
+  const moved = isCarouselLayout() && tree.level !== null && tree.level !== level;
+  tree.level = level;
+  if (!moved || !motionAllowed()) return;
+  container.classList.remove('carousel-enter');
+  void container.offsetWidth;
+  container.classList.add('carousel-enter');
+  container.addEventListener('animationend', () => container.classList.remove('carousel-enter'), { once: true });
+}
+
+// The choices, each with a mosaic of covers and how many there are.
+function renderRoot() {
+  const onlyDownloaded = downloadedOnly();
+  const albums = sortedAlbums().filter(a => !onlyDownloaded || a.album.tracks.some(isDownloaded));
+  const groupCount = mode => new Set(albums.flatMap(a => groupsOf(a.album, mode).map(g => g.key))).size;
+  // One cover per group (an artist's first album, say), up to four.
+  const groupArt = mode => {
+    const seen = new Set();
+    const art = [];
+    for (const a of albums) {
+      const key = groupsOf(a.album, mode)[0]?.key;
+      if (a.album.art && !seen.has(key)) {
+        seen.add(key);
+        art.push(a.album.art);
+      }
+      if (art.length === 4) break;
+    }
+    return art;
+  };
+  const favourites = albums.filter(a => isFavourite(albumKey(a.album)));
+  const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const choices = [
+    { mode: 'all', sub: count(albums.length, 'album', 'albums'), art: albums.map(a => a.album.art).filter(Boolean).slice(0, 4) },
+    { mode: 'artist', sub: count(groupCount('artist'), 'artist', 'artists'), art: groupArt('artist') },
+    { mode: 'genre', sub: count(groupCount('genre'), 'genre', 'genres'), art: groupArt('genre') },
+    { mode: 'decade', sub: count(groupCount('decade'), 'decade', 'decades'), art: groupArt('decade') },
+    { mode: 'favourites', sub: count(favourites.length, 'album', 'albums'), art: favourites.map(a => a.album.art).filter(Boolean).slice(0, 4) },
+  ];
+  tree.root.replaceChildren(...choices.map(choice => {
+    const card = el('button', 'group-row carousel-card root-card');
+    card.type = 'button';
+    const mosaic = el('div', `cover group-cover root-mosaic${choice.art.length < 4 ? ' single' : ''}`);
+    for (const src of choice.art.length < 4 ? choice.art.slice(0, 1) : choice.art) {
+      const img = el('img');
+      img.alt = '';
+      img.loading = 'lazy';
+      img.src = src;
+      mosaic.append(img);
+    }
+    if (!choice.art.length) mosaic.classList.add('no-art');
+    const text = el('span', 'group-text');
+    text.append(el('span', 'group-name', LEVEL_NAMES[choice.mode]), el('span', 'group-count', choice.sub));
+    card.append(mosaic, text);
+    card.addEventListener('click', () => setBrowseMode(choice.mode));
+    return card;
+  }));
+  // On the choice made (when peeking), or last time.
+  if (tree.root._focus === undefined || !browse.atRoot) tree.root._focus = Math.max(0, choices.findIndex(c => c.mode === browse.mode));
+}
+
+// Browse › Artists › Black Sabbath › Vol 4: each earlier step goes back to it.
+function renderTrail() {
+  const show = isCarouselLayout() && !browse.query && !browse.atRoot;
+  tree.trail.hidden = !show;
+  if (!show) {
+    tree.crumbs = 0;
+    return;
+  }
+  const open = libraryEl.querySelector(':scope > details.album[open]');
+  const closeAlbum = () => { if (open) setItemOpen(open, false); };
+  const steps = [{ label: 'Browse', go: () => { closeAlbum(); browse.group = null; browse.atRoot = true; applySearch(); } }];
+  steps.push({ label: LEVEL_NAMES[browse.mode], go: () => { closeAlbum(); browse.group = null; applySearch(); } });
+  if (browse.group) steps.push({ label: browse.group.name, go: closeAlbum });
+  if (open) steps.push({ label: open.querySelector('.album-title')?.textContent ?? '' });
+  const parts = [];
+  steps.forEach((step, i) => {
+    const last = i === steps.length - 1;
+    if (i) parts.push(el('span', 'trail-sep', '›'));
+    const crumb = last ? el('span', 'trail-crumb current', step.label) : el('button', 'trail-crumb', step.label);
+    if (!last) {
+      crumb.type = 'button';
+      crumb.addEventListener('click', step.go);
+    } else {
+      crumb.setAttribute('aria-current', 'location');
+    }
+    // The step just taken rises into the trail.
+    if (last && steps.length > tree.crumbs && tree.crumbs && motionAllowed()) crumb.classList.add('trail-new');
+    parts.push(crumb);
+  });
+  tree.crumbs = steps.length;
+  tree.trail.replaceChildren(...parts);
+}
+
+// Opening or closing an album changes the trail.
+libraryEl.addEventListener('toggle', () => {
+  if (!isCarouselLayout()) return;
+  renderTrail();
+  showLevels();
+  layoutAllCarousels();
+}, true);
 
 // The list of groups, from the albums that can be shown (search, offline, the
 // Downloaded filter), each with a cover and its number of albums.
@@ -227,7 +410,7 @@ function renderGroupList() {
   // Searching a list of groups looks at their names ("hi" finds Hippie Death Cult).
   const named = [...groups.values()].filter(g => terms.every(term => searchText(g.name).includes(term)));
   const rows = named.sort(order).map(g => {
-    const row = el('button', 'group-row');
+    const row = el('button', 'group-row carousel-card');
     row.type = 'button';
     row.dataset.key = g.key;
     row.append(coverImage(g.albums.find(a => a.art)?.art, 'group-cover'));
@@ -243,6 +426,7 @@ function renderGroupList() {
 
 function openGroup(group) {
   browse.listScroll = window.scrollY;
+  browse.atRoot = false;
   browse.group = group;
   applySearch();
   browse.chips[0].closest('section').scrollIntoView({ block: 'start' });
@@ -250,6 +434,7 @@ function openGroup(group) {
 
 function setBrowseMode(mode) {
   browse.mode = mode;
+  browse.atRoot = false;
   browse.group = null;
   storageSet(localStorage, 'browseMode', mode);
   applySearch();
@@ -270,6 +455,7 @@ if (GROUP_NAMES[storageGet(localStorage, 'browseMode')] || storageGet(localStora
 function revealAlbum(details) {
   const a = browse.albums.find(x => x.details === details);
   if (!a) return;
+  browse.atRoot = false;
   if (details.classList.contains('search-miss')) {
     browse.input.value = '';
     browse.query = '';
@@ -318,9 +504,9 @@ function renderSearchResults(results) {
 }
 
 function artistResultList(artists) {
-  const list = el('div', 'group-list search-artists');
+  const list = el('div', 'group-list search-artists mini-carousel');
   for (const a of artists) {
-    const row = el('button', 'group-row');
+    const row = el('button', 'group-row carousel-card');
     row.type = 'button';
     row.append(coverImage(a.albums.find(x => x.art)?.art, 'group-cover'));
     const text = el('span', 'group-text');
@@ -340,9 +526,9 @@ function artistResultList(artists) {
 }
 
 function playlistResultList(playlists) {
-  const list = el('div', 'group-list search-artists');
+  const list = el('div', 'group-list search-artists mini-carousel');
   for (const p of playlists) {
-    const row = el('button', 'group-row');
+    const row = el('button', 'group-row carousel-card');
     row.type = 'button';
     row.append(coverImage(p.view.details.dataset.art, 'group-cover'));
     const text = el('span', 'group-text');
@@ -472,7 +658,7 @@ const letterOf = text => {
 // What the bar jumps through right now: [{ letter, el }], or null when it doesn't
 // apply (computers, playlists, searching, sorting by year or date, decades...).
 function azItems() {
-  if (!document.documentElement.classList.contains('mobile-ui') || currentTab !== 'albums' || browse.query) return null;
+  if (!document.documentElement.classList.contains('mobile-ui') || currentTab !== 'albums' || browse.query || isCarouselLayout()) return null;
   if (!browse.groupList.hidden) {
     if (browse.mode === 'decade') return null;
     return [...browse.groupList.children].map(row => ({ letter: letterOf(row.querySelector('.group-name').textContent), el: row }));

@@ -125,12 +125,16 @@ function renderHome() {
   const forgotten = key => (now - (activity.played[key]?.at ?? 0)) > REDISCOVER_AFTER_DAYS * 86400000;
   const rediscover = items(homeUi.rediscover.filter(forgotten)).slice(0, 12);
 
+  // Each shelf keeps its place when it's drawn again (a play or star elsewhere).
+  const focus = new Map([...homeUi.shelves.querySelectorAll('.shelf-row')].map(r => [r.dataset.shelf, r._focus]));
   homeUi.shelves.replaceChildren(
     shelf('Recently played', recent, 'Albums and playlists you play show up here.'),
     shelf('Recently added', added, 'Nothing added yet.'),
     shelf('Favourites', favourites, 'Tap ☆ on an album or playlist to keep it here.'),
     shelf('Rediscover', rediscover, 'You’ve played everything lately. Impressive.'),
   );
+  for (const row of homeUi.shelves.querySelectorAll('.shelf-row')) row._focus = focus.get(row.dataset.shelf);
+  if (isCarouselLayout()) layoutAllCarousels();
 }
 
 function shelf(title, items, emptyText) {
@@ -140,14 +144,15 @@ function shelf(title, items, emptyText) {
     section.append(el('p', 'shelf-empty', emptyText));
     return section;
   }
-  const row = el('div', 'shelf-row');
+  const row = el('div', 'shelf-row mini-carousel');
+  row.dataset.shelf = title;
   row.append(...items.map(homeCard));
   section.append(row);
   return section;
 }
 
 function homeCard(item) {
-  const card = el('div', 'home-card');
+  const card = el('div', 'home-card carousel-card');
   const open = el('button', 'home-card-open');
   open.type = 'button';
   open.append(coverImage(item.art, 'home-cover'), el('span', 'home-card-title', item.name), el('span', 'home-card-sub', item.sub));
