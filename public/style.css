@@ -2840,7 +2840,8 @@ html:not(.mobile-ui) .player.expanded.idle .player-cover {
 }
 
 .offline-badge[hidden],
-.offline-note[hidden] {
+.offline-note[hidden],
+.settings-group[hidden] {
   display: none;
 }
 

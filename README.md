@@ -43,8 +43,9 @@ address from then on.
 - The server certificate lasts about two years (Apple's limit) and is renewed
   automatically when the server starts or has been running a day, as is a
   certificate for a renamed computer.
-- On the secure address, albums and playlists have a **Download** button: their
-  songs are kept on that device and play with no connection to the server. On an
+- On phones using the secure address, albums and playlists have a **Download**
+  button: their songs are kept on the phone and play with no connection to the
+  server. (Computers and tablets don't download.) On an
   iPhone, add Audio Central to the home screen (Share › Add to Home Screen) and
   download from there: the home-screen app keeps its own storage, separate from Safari.
 - Keep `data/certs/ca.key` private: anyone with it could make certificates your

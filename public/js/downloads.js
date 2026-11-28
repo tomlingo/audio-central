@@ -2,12 +2,15 @@
 //
 // Songs are saved in this browser's storage (the 'downloads' cache) under their
 // normal address, and the service worker (sw.js) plays them from there. Apple
-// Lossless songs are saved as their AAC copy. This needs the secure address
-// (https), or localhost on the host itself: browsers allow it nowhere else.
+// Lossless songs are saved as their AAC copy.
+// Downloads are for phones (computers and tablets stay at home), and only on the
+// secure address, https with Audio Central's certificate: browsers don't allow
+// offline storage on the plain address.
 
 const DOWNLOADS_CACHE = 'downloads';
+const isPhone = guessDeviceKind() === 'phone';
 const downloads = {
-  supported: window.isSecureContext && 'serviceWorker' in navigator && 'caches' in window,
+  supported: isPhone && location.protocol === 'https:' && 'serviceWorker' in navigator && 'caches' in window,
   saved: new Set(),          // addresses of songs kept on this device
   jobs: new Map(),           // album or playlist key -> { done, total } while downloading
   queue: Promise.resolve(),  // one album or playlist at a time
@@ -33,8 +36,10 @@ async function loadDownloads() {
 }
 
 // The Download button for an album or playlist, with "Remove download" beside it.
+// Nothing where downloads aren't available.
 //   key: unique per album or playlist; tracks: () => its playable songs.
 function downloadControl({ key, tracks, art, name }) {
+  if (!downloads.supported) return document.createComment('no downloads on this device');
   const wrap = el('span', 'download-control');
   const main = el('button', 'section-btn download-btn');
   main.type = 'button';
@@ -56,23 +61,10 @@ function downloadControl({ key, tracks, art, name }) {
     else main.textContent = 'Download';
     main.title = all ? 'Kept on this device for listening offline' : 'Keep these songs on this device to listen offline';
   };
-  main.addEventListener('click', () => {
-    if (downloads.supported) downloadTracks(key, tracks(), art, name);
-    else explainSecureAddress();
-  });
+  main.addEventListener('click', () => downloadTracks(key, tracks(), art, name));
   remove.addEventListener('click', () => removeDownloads(tracks(), name));
   wrap._update();
   return wrap;
-}
-
-// On the plain address downloads can't work: offer to set this device up.
-async function explainSecureAddress() {
-  const ok = await confirmAction({
-    title: 'Set up downloads?',
-    text: 'Keeping songs on this device needs Audio Central’s secure address. It takes a couple of minutes, once per device.',
-    ok: 'Set up',
-  });
-  if (ok) location.href = '/setup';
 }
 
 function downloadTracks(key, tracks, art, name) {
@@ -234,6 +226,7 @@ function markOfflineContent() {
 // ---- Settings: what's downloaded, and removing it all ----
 
 const downloadsUi = {
+  section: document.getElementById('downloads-settings'),
   row: document.getElementById('downloads-row'),
   summary: document.getElementById('downloads-summary'),
   clear: document.getElementById('downloads-clear'),
@@ -243,6 +236,8 @@ const downloadsUi = {
 };
 
 async function showDownloadsSummary() {
+  // Computers and tablets don't download; a phone on the plain address gets the setup link.
+  downloadsUi.section.hidden = !isPhone;
   downloadsUi.setupLink.hidden = downloads.supported;
   downloadsUi.row.hidden = !downloads.supported;
   if (!downloads.supported) return;
