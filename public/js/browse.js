@@ -98,23 +98,20 @@ function applySearch() {
   const searching = terms.length > 0;
   document.documentElement.classList.toggle('searching', searching);
 
-  // Albums: by their own details, or because one of their songs matches. Offline
-  // or with the Downloaded filter on, only downloaded songs count.
-  const onlyDownloaded = downloadedOnly();
-  const available = track => !onlyDownloaded || isDownloaded(track);
+  // Albums: by their own details, or because one of their songs matches.
   let shown = 0;
   const songHits = [];
   const someTermIn = text => terms.some(term => text.includes(term));
   const artistHits = new Map();
   for (const a of browse.albums) {
     const songMatches = searching
-      ? a.songTitles.map((title, i) => someTermIn(title) && matches(a.songTexts[i]) && available(a.album.tracks[i]))
+      ? a.songTitles.map((title, i) => someTermIn(title) && matches(a.songTexts[i]))
       : [];
     const hit = !searching || matches(a.text);
     a.details.classList.toggle('search-miss', !hit);
-    if (hit && (!onlyDownloaded || a.album.tracks.some(isDownloaded))) shown++;
+    if (hit) shown++;
     songMatches.forEach((m, i) => { if (m) songHits.push({ album: a.album, index: i }); });
-    if (searching && matches(a.artist) && (!onlyDownloaded || a.album.tracks.some(isDownloaded))) {
+    if (searching && matches(a.artist)) {
       const key = sortName(a.album.artist);
       if (!artistHits.has(key)) artistHits.set(key, { key, name: a.album.artist, albums: [] });
       artistHits.get(key).albums.push(a.album);
@@ -129,7 +126,7 @@ function applySearch() {
     const name = view.details.querySelector('.album-title')?.textContent ?? '';
     const hit = !searching || matches(searchText(name));
     view.details.classList.toggle('search-miss', !hit);
-    if (searching && hit && (!onlyDownloaded || view.tracks.some(isDownloaded))) {
+    if (searching && hit) {
       playlistHits.push({ id, name, view });
     }
   }
@@ -149,8 +146,7 @@ function applySearch() {
   if (scoped && scope !== 'all' && scope !== 'albums') libraryEl.hidden = true;
   if (groupsShown !== null) shown = groupsShown;
   else if (browse.group || browse.mode === 'favourites') {
-    shown = browse.albums.filter(a => !a.details.classList.contains('search-miss') && !a.details.classList.contains('group-miss') &&
-      (!onlyDownloaded || a.album.tracks.some(isDownloaded))).length;
+    shown = browse.albums.filter(a => !a.details.classList.contains('search-miss') && !a.details.classList.contains('group-miss')).length;
   }
   const found = scope === 'songs' ? songHits.length
     : scope === 'artists' ? artists.length
@@ -330,8 +326,7 @@ function enterLevel(level, container) {
 
 // The choices, each with a mosaic of covers and how many there are.
 function renderRoot() {
-  const onlyDownloaded = downloadedOnly();
-  const albums = sortedAlbums().filter(a => !onlyDownloaded || a.album.tracks.some(isDownloaded));
+  const albums = sortedAlbums();
   const groupCount = mode => new Set(albums.flatMap(a => groupsOf(a.album, mode).map(g => g.key))).size;
   // One cover per group (an artist's first album, say), up to four.
   const groupArt = mode => {
@@ -419,14 +414,12 @@ libraryEl.addEventListener('toggle', () => {
   layoutAllCarousels();
 }, true);
 
-// The list of groups, from the albums that can be shown (search, offline, the
-// Downloaded filter), each with a cover and its number of albums.
+// The list of groups, from the albums that can be shown (search), each with a
+// cover and its number of albums.
 function renderGroupList() {
-  const onlyDownloaded = downloadedOnly();
   const terms = searchText(browse.query).split(/\s+/).filter(Boolean);
   const groups = new Map();
   for (const a of sortedAlbums()) {
-    if (onlyDownloaded && !a.album.tracks.some(isDownloaded)) continue;
     for (const g of groupsOf(a.album, browse.mode)) {
       if (!groups.has(g.key)) groups.set(g.key, { ...g, albums: [] });
       groups.get(g.key).albums.push(a.album);
@@ -593,7 +586,6 @@ function songResultList(hits) {
     const title = el('span', 'track-title', track.title);
     title.append(el('span', 'track-sub', [track.artist, album.album].filter(Boolean).join(' · ')));
     li.append(btn, title, el('span', 'track-time', formatTime(track.duration)), addToPlaylistButton(track, album.album));
-    li.classList.toggle('downloaded', isDownloaded(track));
     list.append(li);
   }
   return list;

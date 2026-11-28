@@ -51,9 +51,9 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
   ValueName: "Audio Central"; ValueData: """{app}\Audio Central.exe"""; Tasks: startup; Flags: uninsdeletevalue
 
 [Run]
-; Phones and tablets at home reach Audio Central on these ports; private networks only.
+; Phones and tablets at home reach Audio Central on this port; private networks only.
 Filename: "{sys}\netsh.exe"; \
-  Parameters: "advfirewall firewall add rule name=""Audio Central"" dir=in action=allow protocol=TCP localport=3000,3443 profile=private program=""{app}\node\node.exe"""; \
+  Parameters: "advfirewall firewall add rule name=""Audio Central"" dir=in action=allow protocol=TCP localport=3000 profile=private program=""{app}\node\node.exe"""; \
   Flags: runhidden; StatusMsg: "Letting devices on your home network connect..."
 Filename: "{app}\Audio Central.exe"; Parameters: "--open"; Description: "Open Audio Central"; \
   Flags: postinstall nowait skipifsilent runasoriginaluser

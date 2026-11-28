@@ -6,6 +6,26 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-28
+
+Audio Central is for use at home, over the home network.
+
+### Removed
+
+- Downloading albums and playlists to phones, the "Downloaded" filter and offline
+  mode. Phones that downloaded music should remove the old home-screen app (or the
+  site's data) to free the space: those songs can't be played any more.
+- The secure address (`https://…:3443`), the home certificates, the phone setup
+  page (`/setup`), **Turn on phone access** and `npm run setup`. The certificates
+  already made are left in `data\certs` and can be deleted.
+- The service worker. Browsers that had it clear its copies away by themselves.
+
+### Changed
+
+- The welcome on first start only asks where the music is.
+- When Audio Central can't be reached, the page says so (the PC is off, or the
+  device isn't on the home network).
+
 ## [0.2.0] - 2026-11-28
 
 Runs as an installed Windows app.
@@ -60,6 +80,7 @@ The first version: a home music server played through a web app, run from source
   network, so phones can install the app and download albums and playlists to play
   offline.
 
-[Unreleased]: https://github.com/tomlingo/audio-central/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/tomlingo/audio-central/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/tomlingo/audio-central/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/tomlingo/audio-central/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/tomlingo/audio-central/releases/tag/v0.1.0

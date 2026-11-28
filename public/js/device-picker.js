@@ -40,7 +40,7 @@ function outputChoices() {
     detail: ['This device', playbackSummary(localState())],
   };
   // Offline, the host and other devices can't be reached.
-  if (offline.on) return [{ ...here, detail: ['This device', 'Offline: other devices are unavailable'] }];
+  if (offline.on) return [{ ...here, detail: ['This device', 'Can’t reach Audio Central: other devices are unavailable'] }];
   const choices = [here, {
     value: 'host',
     kind: 'host',

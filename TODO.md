@@ -1,8 +1,15 @@
 # To do
 
-## Offline downloads (done)
+## Offline downloads (removed in 0.3.0; may come back)
 
-Phones on the secure address can download albums and playlists and play them with
+Taken out to keep Audio Central simple while it settles: it's meant for use at home,
+over the home network. The last version with it is **v0.2.0** (tag), if it's brought
+back: `public/js/downloads.js`, the download cache in `public/sw.js`, `certs.js`,
+`setup.js`, `public/setup.html`, `/api/download` and the secure address in `server.js`.
+What felt clunky, to rethink first: installing a home certificate on every phone,
+and iPhone's limits below. A native phone app may be the better way.
+
+What it did: phones on the secure address can download albums and playlists and play them with
 no connection to the server: `npm run setup` and the /setup page; installable app;
 Download / Remove download (songs shared by several downloads are kept until none
 needs them, covers too); a "Downloaded" filter; Settings shows the space used, with

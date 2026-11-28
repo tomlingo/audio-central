@@ -18,8 +18,8 @@ async function remoteCall(action, args = {}) {
 // Start an album or playlist from its first song on whatever "Play on" is set to.
 // Unlike a song's ▶ button, this always starts over rather than pausing.
 function playAll(tracks, rows, playlistId = null) {
-  const first = playableIndex(tracks, 0, 1);
-  if (first < 0) return;
+  if (!tracks.length) return;
+  const first = 0;
   openFullPlayerSoon();
   // In the carousel, playing a whole album or playlist shows it full screen on
   // computers too.
@@ -186,9 +186,7 @@ remote.stop.addEventListener('click', () => {
 function queuePosition() {
   if (target === 'client') {
     const hasTrack = player.index >= 0 && player.tracks.length > 0;
-    // Offline, songs that aren't downloaded are skipped: "next" means the next downloaded one.
-    const next = hasTrack ? playableIndex(player.tracks, player.index + 1, 1) : -1;
-    return { hasTrack, index: player.index, length: next >= 0 ? next + 1 : player.index + 1 };
+    return { hasTrack, index: player.index, length: player.tracks.length };
   }
   const s = targetState();
   return { hasTrack: Boolean(s?.track), index: s?.index ?? -1, length: s?.queueLength ?? 0 };

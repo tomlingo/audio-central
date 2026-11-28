@@ -165,7 +165,6 @@ function renderAlbum(album) {
     openAddDialog(album.tracks.map(t => trackSnapshot(t, album.album)), `${album.album} — ${album.artist}`);
   });
   tools.append(
-    downloadControl({ key: `album:${album.folder}`, tracks: () => album.tracks, art: album.art, name: album.album }),
     editAlbumButton(album),
     addAlbum,
   );
@@ -224,7 +223,6 @@ function drawAlbumSongs(album, details, rows) {
     }
     li.append(el('span', 'track-time', formatTime(track.duration)));
     li.append(addToPlaylistButton(track, album.album));
-    li.classList.toggle('downloaded', isDownloaded(track));
     list.append(li);
     rows.push(li);
   });
@@ -249,7 +247,7 @@ async function loadLibrary() {
     if (playlistState.loaded) renderPlaylists();
     applySearch();
     updateButtons();
-    refreshDownloads();
+    renderHome();
   } catch (err) {
     summaryEl.textContent = `Could not load library: ${err.message}`;
     summaryEl.className = 'error';

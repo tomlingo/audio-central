@@ -89,11 +89,11 @@ function countPlay() {
 
 // ---- Home ----
 
-// An album or playlist on a shelf, or null if it's gone (or can't play here now).
+// An album or playlist on a shelf, or null if it's gone.
 function homeItem(key) {
   if (key.startsWith('album:')) {
     const a = browse.albums.find(x => albumKey(x.album) === key);
-    if (!a || (downloadedOnly() && !a.album.tracks.some(isDownloaded))) return null;
+    if (!a) return null;
     const entry = songsByPath.get(a.album.tracks[0]?.path);
     return {
       key, kind: 'album', name: a.album.album, sub: a.album.artist, art: a.album.art, details: a.details,
@@ -102,7 +102,7 @@ function homeItem(key) {
   }
   const id = key.slice('playlist:'.length);
   const view = playlistState.views.get(id);
-  if (!view || !view.tracks.length || (downloadedOnly() && !view.tracks.some(isDownloaded))) return null;
+  if (!view || !view.tracks.length) return null;
   return {
     key, kind: 'playlist', name: view.details.querySelector('.album-title')?.textContent ?? '', sub: `Playlist · ${songCount(view.tracks.length)}`,
     art: view.details.dataset.art, details: view.details,

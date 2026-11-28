@@ -44,6 +44,51 @@ function renameDevice(name) {
   postJson(`/api/devices/${me.id}/name`, { name: me.name }).catch(() => {});
 }
 
+// ---- When the server can't be reached ----
+// The PC is off, or this device has left the home network: say so, play here only,
+// and catch up (library, playlists) once it answers again.
+
+const offline = {
+  on: false,
+  checking: false,
+  badge: document.getElementById('offline-badge'),
+  note: document.getElementById('offline-note'),
+};
+
+function setOffline(on) {
+  if (offline.on === on) return;
+  offline.on = on;
+  document.documentElement.classList.toggle('offline', on);
+  offline.badge.hidden = !on;
+  offline.note.hidden = !on;
+  offline.note.textContent = 'Can’t reach Audio Central. Check that this device is on your home network and the computer running Audio Central is on.';
+  if (on && target !== 'client') setTarget('client', { stopOther: false });
+  if (outputUi.dialog.open) renderOutputList();
+  renderTargets();
+  updateButtons();
+  // Back: the library and playlists may have changed meanwhile.
+  if (!on) {
+    refreshLibrary();
+    loadPlaylists();
+  }
+}
+
+// Can the server be reached? (A quick request, at most one at a time.)
+async function checkServer() {
+  if (offline.checking) return;
+  offline.checking = true;
+  try {
+    await fetchQuick('/api/host/state');
+    setOffline(false);
+  } catch {
+    setOffline(true);
+  } finally {
+    offline.checking = false;
+  }
+}
+window.addEventListener('offline', () => setOffline(true));
+window.addEventListener('online', () => checkServer());
+
 // ---- Live connection to the server ----
 
 function connectEvents() {

@@ -2776,61 +2776,7 @@ html:not(.mobile-ui) .player.expanded.idle .player-cover {
   }
 }
 
-/* ---- Downloads ---- */
-.download-control {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.download-control [hidden] {
-  display: none;
-}
-
-/* A small arrow (or tick, once downloaded) before "Download" */
-.download-btn::before {
-  content: "";
-  display: inline-block;
-  width: 0.85em;
-  height: 0.85em;
-  margin-right: 0.35em;
-  vertical-align: -0.1em;
-  background: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a1.5 1.5 0 0 1 1.5 1.5v9.4l3-3a1.5 1.5 0 1 1 2.1 2.1l-5.5 5.5a1.5 1.5 0 0 1-2.1 0L5.4 13a1.5 1.5 0 1 1 2.1-2.1l3 3V4.5A1.5 1.5 0 0 1 12 3Zm-7 17h14a1.5 1.5 0 0 1 0 3H5a1.5 1.5 0 0 1 0-3Z'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a1.5 1.5 0 0 1 1.5 1.5v9.4l3-3a1.5 1.5 0 1 1 2.1 2.1l-5.5 5.5a1.5 1.5 0 0 1-2.1 0L5.4 13a1.5 1.5 0 1 1 2.1-2.1l3 3V4.5A1.5 1.5 0 0 1 12 3Zm-7 17h14a1.5 1.5 0 0 1 0 3H5a1.5 1.5 0 0 1 0-3Z'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-
-.download-btn.done::before {
-  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20.1 5.9a1.5 1.5 0 0 1 0 2.1l-10 10a1.5 1.5 0 0 1-2.1 0l-4.5-4.5a1.5 1.5 0 1 1 2.1-2.1L9 14.8l9-8.9a1.5 1.5 0 0 1 2.1 0Z'/%3E%3C/svg%3E");
-  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20.1 5.9a1.5 1.5 0 0 1 0 2.1l-10 10a1.5 1.5 0 0 1-2.1 0l-4.5-4.5a1.5 1.5 0 1 1 2.1-2.1L9 14.8l9-8.9a1.5 1.5 0 0 1 2.1 0Z'/%3E%3C/svg%3E");
-}
-
-.download-btn.done,
-.download-btn.done:disabled {
-  color: #8fcf98;
-  border-color: rgb(143 207 152 / 0.4);
-  opacity: 1;
-  cursor: default;
-}
-
-.download-btn:disabled:not(.done) {
-  cursor: progress;
-}
-
-/* Downloaded songs: a small arrow before the song's length */
-.tracks li.downloaded .track-time::before {
-  content: "";
-  display: inline-block;
-  width: 0.8em;
-  height: 0.8em;
-  margin-right: 0.4em;
-  vertical-align: -0.05em;
-  background: #8fcf98;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a1.5 1.5 0 0 1 1.5 1.5v9.4l3-3a1.5 1.5 0 1 1 2.1 2.1l-5.5 5.5a1.5 1.5 0 0 1-2.1 0L5.4 13a1.5 1.5 0 1 1 2.1-2.1l3 3V4.5A1.5 1.5 0 0 1 12 3Zm-7 17h14a1.5 1.5 0 0 1 0 3H5a1.5 1.5 0 0 1 0-3Z'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3a1.5 1.5 0 0 1 1.5 1.5v9.4l3-3a1.5 1.5 0 1 1 2.1 2.1l-5.5 5.5a1.5 1.5 0 0 1-2.1 0L5.4 13a1.5 1.5 0 1 1 2.1-2.1l3 3V4.5A1.5 1.5 0 0 1 12 3Zm-7 17h14a1.5 1.5 0 0 1 0 3H5a1.5 1.5 0 0 1 0-3Z'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-
-/* ---- Offline mode: only what's downloaded on this device ---- */
+/* ---- Can't reach Audio Central ---- */
 .offline-badge {
   align-self: center;
   border: 1px solid rgb(240 195 107 / 0.55);
@@ -2854,14 +2800,7 @@ html:not(.mobile-ui) .player.expanded.idle .player-cover {
   font-size: 0.9rem;
 }
 
-/* Albums and playlists with nothing downloaded, and songs that aren't, are hidden
-   (offline, or with the "Downloaded" filter on) */
-html:is(.offline, .only-downloaded) details.album:not(.has-downloads),
-html:is(.offline, .only-downloaded) .tracks li:not(.downloaded) {
-  display: none;
-}
-
-/* The "Downloaded" filter, beside the layout buttons */
+/* The layout buttons, on the right of the tabs */
 .view-tools {
   display: inline-flex;
   align-items: center;
@@ -2870,44 +2809,13 @@ html:is(.offline, .only-downloaded) .tracks li:not(.downloaded) {
   margin-left: auto;   /* stays on the right, also when it wraps to its own line */
 }
 
-.filter-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.3rem;
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  background: #1b1b1b;
-  color: #888;
-  cursor: pointer;
-}
-
-.filter-btn svg {
-  fill: currentColor;
-}
-
-.filter-btn:hover {
-  color: #ddd;
-}
-
-.filter-btn[aria-pressed="true"] {
-  background: rgb(143 207 152 / 0.18);
-  color: #8fcf98;
-}
-
-.filter-btn[hidden] {
-  display: none;
-}
-
 /* The carousel button is hidden where the carousel isn't available (its own
    display rule would otherwise show it) */
 .layout-switch button[hidden] {
   display: none;
 }
 
-/* Narrow phones: tabs, filter and layout buttons fit on one line (and wrap
+/* Narrow phones: tabs and layout buttons fit on one line (and wrap
    rather than widen the page on the narrowest) */
 .view-bar {
   flex-wrap: wrap;
@@ -2932,14 +2840,10 @@ html:is(.offline, .only-downloaded) .tracks li:not(.downloaded) {
   .layout-switch button {
     width: 1.85rem;
   }
-
-  .filter-btn {
-    width: 2.2rem;
-  }
 }
 
 /* Things that need the server are hidden too */
-html.offline :is(#new-playlist, .add-album-btn, .add-btn, .remove-btn, .playlist-tools > .section-btn, .download-btn:not(.done)) {
+html.offline :is(#new-playlist, .add-album-btn, .add-btn, .remove-btn, .playlist-tools > .section-btn) {
   display: none;
 }
 
