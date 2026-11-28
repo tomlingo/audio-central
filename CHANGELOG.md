@@ -12,6 +12,13 @@ All notable changes to Audio Central are listed here. The format follows
   tests run on every push. The installer build downloads a pinned, checked ffmpeg
   instead of using the one on the build machine.
 
+### Changed
+
+- The carousel has no search any more: its results didn't fit browsing in levels.
+  Instead, typing jumps along the level showing to the first name starting with
+  what's typed ("The" can be left off), or to a song in an open album; the same
+  letter again goes to the next one. Search is unchanged in the list and grid.
+
 ## [0.3.0] - 2026-11-28
 
 Audio Central is for use at home, over the home network.

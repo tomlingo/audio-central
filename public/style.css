@@ -3966,3 +3966,35 @@ html.layout-carousel .peek-leave {
 .welcome-dialog .folder-browser {
   margin-top: 0.5rem;
 }
+
+/* ---- The carousel has no search (typing jumps along a level instead) ---- */
+html.layout-carousel :is(#open-search, #find-bar) {
+  display: none;
+}
+
+/* What's been typed to jump along a carousel level, shown for a moment */
+.jump-hint {
+  position: fixed;
+  top: 20%;
+  left: 50%;
+  z-index: 40;
+  min-width: 3rem;
+  padding: 0.4rem 1rem;
+  border-radius: 999px;
+  background: rgb(20 20 20 / 0.85);
+  border: 1px solid #eba040;
+  color: #f5c98a;
+  font-size: 1.3rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: pre;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 6px);
+  transition: opacity 0.2s, transform 0.2s var(--ease-out);
+}
+
+.jump-hint.shown {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}

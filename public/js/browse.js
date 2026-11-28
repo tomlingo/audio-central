@@ -623,7 +623,10 @@ browse.input.addEventListener('keydown', event => {
 const findBar = document.getElementById('find-bar');
 const openSearchBtn = document.getElementById('open-search');
 
+// The carousel has no search: it browses in levels, and typing jumps along the
+// level showing instead (see keys.js).
 function openSearch() {
+  if (isCarouselLayout()) return;
   if (currentTab === 'home') setTab('albums');
   findBar.hidden = false;
   openSearchBtn.setAttribute('aria-expanded', 'true');
@@ -646,9 +649,9 @@ function closeSearch() {
 
 openSearchBtn.addEventListener('click', () => (findBar.hidden ? openSearch() : closeSearch()));
 document.getElementById('close-search').addEventListener('click', closeSearch);
-// "/" opens the search (on a computer), unless typing somewhere already.
+// "/" opens the search (on a computer, not in the carousel), unless typing somewhere already.
 document.addEventListener('keydown', event => {
-  if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || isCarouselLayout()) return;
   if (event.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
   event.preventDefault();
   openSearch();

@@ -429,6 +429,8 @@ function applyLayout() {
     btn.setAttribute('aria-pressed', String(btn.dataset.layout === layout));
   }
   syncGridPanels();
+  // The carousel has no search: one in progress is cleared.
+  if (layout === 'carousel' && (browse.query || !findBar.hidden)) closeSearch();
   if (before !== layout) refreshBrowsing();
 }
 

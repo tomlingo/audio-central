@@ -34,10 +34,12 @@ open. It's made for your home network: nothing is exposed to the internet.
   favourites, then an artist, then an album, then its songs. The level above peeks in
   at the top, and tapping it goes back.
 - **Keyboard and swipes:** ← → move along a level, Enter goes in, ↑ goes back. In an
-  album, ↓ ↑ move through the songs and Enter plays one. On a tablet, swipe sideways
-  to move and swipe up to go back.
-- **Search** albums, artists, songs and playlists as you type (press /), and sort by
-  artist, album, year or recently added. On phones, an A–Z bar jumps through long lists.
+  album, ↓ ↑ move through the songs and Enter plays one. Type a name to jump to it
+  ("kh" for Khruangbin; the same letter again goes to the next one). On a tablet,
+  swipe sideways to move and swipe up to go back.
+- **Search** albums, artists, songs and playlists as you type (press /) in the list
+  and grid, and sort by artist, album, year or recently added. On phones, an A–Z bar
+  jumps through long lists.
 
 ![The carousel's top level: all albums, artists, genres, decades and favourites](docs/images/browse.jpg)
 

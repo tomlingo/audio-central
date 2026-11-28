@@ -8,6 +8,9 @@
 //   ↓ ↑    move through the songs (↑ from the top goes back to the heading)
 //   Enter  on the heading: play it all; on a song: play that song
 //   ↑ from the heading, or Esc anywhere: close it
+// Typing jumps along the level showing to the first card whose name starts with
+// what's typed ("bl" for Black Sabbath; "The" can be left off), or to a song in an
+// open track list. The same letter again goes to the next one; a pause starts over.
 // On touch screens a swipe up goes back a level too (sideways swipes already move
 // the carousel). Picking a card stays a tap.
 
@@ -97,15 +100,23 @@ function stopSongKeys() {
 // ---- The keys ----
 
 document.addEventListener('keydown', event => {
-  if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape'].includes(event.key)) return;
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const typing = event.key.length === 1;
+  if (!typing && (event.shiftKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape'].includes(event.key))) return;
   const section = keySection();
   if (!section) return;
-  // Not while typing, or using a button outside the carousel (the player bar...).
+  // Not while typing in a field, or using a button outside the carousel (the player bar...).
   const at = event.target;
   if (at.closest?.('input, textarea, select, [contenteditable]')) return;
   if (at !== document.body && !at.closest?.('#albums-section, #playlists-section')) return;
 
+  if (typing) {
+    if (typeToJump(event.key, section)) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    return;
+  }
   const open = openItem(section);
   const handled = open ? keysSongKey(event.key, open) : keysLevelKey(event.key, section);
   if (handled) {
@@ -164,6 +175,74 @@ function keysSongKey(key, open) {
     default:
       return true;   // ← → do nothing while the songs are open
   }
+}
+
+// ---- Typing to jump ----
+
+const jump = { text: '', at: 0, hint: null, hideTimer: null };
+const JUMP_PAUSE_MS = 1000;
+
+const cardName = card => card.querySelector('.group-name, .album-title')?.textContent ?? '';
+const songName = row => row.querySelector('.track-title')?.firstChild?.textContent ?? '';
+
+// "black sab" matches Black Sabbath; "beatles" matches The Beatles.
+function nameStarts(name, typed) {
+  return searchText(name).startsWith(typed) || sortName(name).startsWith(typed);
+}
+
+// The first item (after `from`, going round) whose name starts with what's typed.
+function findFrom(names, from, typed) {
+  for (let step = 0; step < names.length; step++) {
+    const i = (from + step) % names.length;
+    if (nameStarts(names[i], typed)) return i;
+  }
+  return -1;
+}
+
+// Returns whether the key was used.
+function typeToJump(key, section) {
+  const now = performance.now();
+  if (now - jump.at > JUMP_PAUSE_MS) jump.text = '';
+  const char = searchText(key);
+  if (char === ' ' && !jump.text) return false;   // a space only inside a name
+  jump.at = now;
+  // The same single letter again: on to the next card starting with it.
+  const again = jump.text === char;
+  if (!again) jump.text += char;
+  showJumpHint();
+
+  const open = openItem(section);
+  if (open) {
+    if (!keys.panel?.isConnected || keys.panel !== open._panel) {
+      keys.panel = open._panel ?? null;
+      keys.song = -1;
+    }
+    const names = keys.panel ? songRows(keys.panel).map(songName) : [];
+    const i = findFrom(names, again ? keys.song + 1 : 0, jump.text);
+    if (i >= 0) {
+      keys.song = i;
+      showSongKey();
+    }
+    return true;
+  }
+  const carousel = activeCarousel(section);
+  const cards = carouselCards(carousel);
+  const i = findFrom(cards.map(cardName), again ? (carousel._focus ?? 0) + 1 : 0, jump.text);
+  if (i >= 0) setCarouselFocus(carousel, i);
+  return true;
+}
+
+// What's been typed, shown briefly above the carousel.
+function showJumpHint() {
+  if (!jump.hint) {
+    jump.hint = el('div', 'jump-hint');
+    jump.hint.setAttribute('aria-hidden', 'true');
+    document.body.append(jump.hint);
+  }
+  jump.hint.textContent = jump.text;
+  jump.hint.classList.add('shown');
+  clearTimeout(jump.hideTimer);
+  jump.hideTimer = setTimeout(() => jump.hint.classList.remove('shown'), JUMP_PAUSE_MS);
 }
 
 // An album closing (by any means) ends moving through its songs.
