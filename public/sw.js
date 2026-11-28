@@ -21,11 +21,11 @@ const APP_FILES = [
   '/icons/favicon.svg',
   '/icons/apple-touch-icon.png',
   ...['core', 'cache', 'downloads', 'playback', 'remote', 'device-picker', 'full-player',
-    'connection', 'cd', 'settings', 'library', 'playlists', 'browse', 'covers', 'edit-album', 'layouts', 'grid-panel', 'main']
+    'connection', 'cd', 'settings', 'library', 'playlists', 'browse', 'home', 'covers', 'edit-album', 'layouts', 'grid-panel', 'main']
     .map(name => `/js/${name}.js`),
 ];
 // Lists the app can show offline (from the last time it was online).
-const DATA_PATHS = new Set(['/api/library', '/api/playlists']);
+const DATA_PATHS = new Set(['/api/library', '/api/playlists', '/api/activity']);
 // How long to wait for the server before using the saved copy. Away from home
 // (on mobile data) requests to it may hang rather than fail.
 const NETWORK_WAIT_MS = 2500;

@@ -237,6 +237,7 @@ function refreshDownloads() {
     view.tracks.forEach((track, i) => view.rows[i]?.classList.toggle('downloaded', isDownloaded(track)));
   }
   markOfflineContent();
+  renderHome();
   if (downloads.supported && !downloads.hasIndex) adoptOlderDownloads();
 }
 

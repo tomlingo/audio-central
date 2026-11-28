@@ -143,7 +143,10 @@ function renderAlbum(album) {
 
   const rows = [];
   const actions = el('div', 'album-actions');
-  actions.append(playAllButton(album.album, () => playAll(album.tracks, rows)));
+  actions.append(
+    starButton(`album:${album.folder}`, album.album),
+    playAllButton(album.album, () => playAll(album.tracks, rows)),
+  );
 
   if (album.tracks.some(t => t.transcode)) {
     const note = el('div', 'transcode-note', 'Streams as AAC');

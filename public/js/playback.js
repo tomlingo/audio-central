@@ -178,6 +178,7 @@ audio.addEventListener('volumechange', () => reportState());
 let lastTimeReport = 0;
 audio.addEventListener('timeupdate', () => {
   if (Date.now() - lastTimeReport >= 1000) reportState();
+  countPlay();
 });
 
 tapBanner.addEventListener('click', tryPlay);

@@ -99,7 +99,7 @@ function renderPlaylist(list) {
   const actions = el('div', 'album-actions');
   const playAllBtn = playAllButton(list.name, () => playAll(tracks, rows, list.id));
   playAllBtn.disabled = !tracks.length;
-  actions.append(playAllBtn);
+  actions.append(starButton(`playlist:${list.id}`, list.name), playAllBtn);
   summary.append(actions);
   details.append(summary);
 

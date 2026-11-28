@@ -18,6 +18,7 @@ import { sameOriginOnly } from './security.js';
 import { caCertDer, defaultNames, describeCert, ensureCerts, loadCerts } from './certs.js';
 import { canWriteTags, readTags, writeTags } from './tags.js';
 import { followsNaming, planNames, renameAlbum } from './names.js';
+import { Activity } from './activity.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -52,6 +53,8 @@ const deviceHub = new DeviceHub();
 const movedPlaylists = moveOldPlaylists(path.join(CACHE_DIR, 'playlist'), PLAYLIST_DIR);
 if (movedPlaylists) console.log(`Moved ${movedPlaylists} playlist(s) from ${path.join(CACHE_DIR, 'playlist')} to ${PLAYLIST_DIR}`);
 const playlists = new Playlists(PLAYLIST_DIR);
+// Favourites and what's been played, shared by the whole household.
+const activity = new Activity(DATA_DIR);
 const library = new LibraryIndex({ root: musicDir, file: path.join(CACHE_DIR, 'library-index.json') });
 let albumsByFolder = new Map();   // album folder -> album, from the latest library scan
 
@@ -404,7 +407,11 @@ app.post('/api/albums/tags', async (req, res) => {
         const full = rel => path.join(musicDir, ...rel.split('/'));
         library.movePaths(result.moved.map(m => [full(m.from), full(m.to)]));
         renamed = { folder: result.folder.split('/').join(path.sep), songs: result.moved.length, folderError: result.folderError };
-        if (result.folder !== plan.from) coverArt.moveFolder(folder, renamed.folder);
+        if (result.folder !== plan.from) {
+          coverArt.moveFolder(folder, renamed.folder);
+          await activity.moveAlbum(folder, renamed.folder);
+          deviceHub.broadcast('activity', activity.state());
+        }
         // Playlists keep pointing at the renamed songs.
         const moves = new Map(result.moved.map(m => {
           const edit = edits.find(t => t.path === m.from);
@@ -523,7 +530,56 @@ app.get('/api/playlists', async (req, res) => {
 app.post('/api/playlists', playlistRoute(b => playlists.create(b.name, b.tracks)));
 app.patch('/api/playlists/:id', playlistRoute((b, p) => playlists.update(p.id, b)));
 app.post('/api/playlists/:id/tracks', playlistRoute((b, p) => playlists.addTracks(p.id, b.tracks)));
-app.delete('/api/playlists/:id', playlistRoute((b, p) => playlists.remove(p.id)));
+app.delete('/api/playlists/:id', playlistRoute(async (b, p) => {
+  await playlists.remove(p.id);
+  await activity.forget(`playlist:${p.id}`);
+  deviceHub.broadcast('activity', activity.state());
+}));
+
+// ---- Favourites and what's been played (the whole household's) ----
+app.get('/api/activity', (req, res) => res.json(activity.state()));
+
+// { key: 'album:<folder>' | 'playlist:<id>', on: true | false }
+app.post('/api/activity/favourite', async (req, res) => {
+  try {
+    await activity.setFavourite(req.body?.key, req.body?.on !== false);
+    deviceHub.broadcast('activity', activity.state());
+    res.json(activity.state());
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+// A page played a song from this album or playlist for 30 seconds.
+app.post('/api/activity/played', async (req, res) => {
+  try {
+    await activity.played(req.body?.key);
+    deviceHub.broadcast('activity', activity.state());
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+// Music on the host's speakers is counted here (no page plays it): a song counts
+// once it has played 30 seconds.
+let hostCounted = null;
+setInterval(async () => {
+  const s = hostPlayer.state();
+  const songPath = s.track?.path;
+  if (!songPath || !s.playing || s.paused) return;
+  if (s.position < 5 && hostCounted === songPath) hostCounted = null;   // started again
+  if (s.position < 30 || hostCounted === songPath) return;
+  hostCounted = songPath;
+  let key = s.playlist ? `playlist:${s.playlist}` : null;
+  if (!key) {
+    const album = (await library.get()).find(a => a.tracks.some(t => t.path === songPath));
+    if (album) key = `album:${album.folder}`;
+  }
+  if (!key) return;
+  await activity.played(key).catch(() => {});
+  deviceHub.broadcast('activity', activity.state());
+}, 5000).unref();
 
 // ---- Settings ----
 // Anyone can see them; only the host computer itself can change them or browse its folders.

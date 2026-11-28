@@ -136,11 +136,11 @@ function applySearch() {
   playlistHits.sort((x, y) => sortName(x.name).localeCompare(sortName(y.name)));
 
   // Kinds of results: only when searching all albums (not a group list or a group).
-  const scoped = searching && browse.mode === 'all';
+  const scoped = searching && (browse.mode === 'all' || browse.mode === 'favourites');
   if (!searching) browse.scope = 'all';
   browse.scopeBar.hidden = !scoped;
   // The result kinds take the place of the browse chips while searching.
-  browse.chips[0].parentElement.hidden = scoped;
+  document.getElementById('browse-bar').hidden = scoped;
   for (const chip of browse.scopeChips) chip.setAttribute('aria-pressed', String(chip.dataset.scope === browse.scope));
   const scope = scoped ? browse.scope : 'albums';
   renderSearchResults(scoped ? { scope, songHits, artists, playlists: playlistHits, albumsShown: shown } : null);
@@ -148,7 +148,7 @@ function applySearch() {
   const groupsShown = applyGroups();
   if (scoped && scope !== 'all' && scope !== 'albums') libraryEl.hidden = true;
   if (groupsShown !== null) shown = groupsShown;
-  else if (browse.group) {
+  else if (browse.group || browse.mode === 'favourites') {
     shown = browse.albums.filter(a => !a.details.classList.contains('search-miss') && !a.details.classList.contains('group-miss') &&
       (!onlyDownloaded || a.album.tracks.some(isDownloaded))).length;
   }
@@ -159,6 +159,10 @@ function applySearch() {
           : shown;
   browse.empty.hidden = !searching || found > 0;
   browse.empty.textContent = `Nothing matches “${browse.query.trim()}”.`;
+  if (browse.mode === 'favourites' && !searching && !shown) {
+    browse.empty.hidden = false;
+    browse.empty.textContent = 'No favourite albums yet. Tap ☆ on an album to add it.';
+  }
   afterLibraryChange();
 }
 
@@ -184,11 +188,14 @@ function groupsOf(album, mode) {
 // Shows the group list, or one group's albums. Returns how many groups are
 // listed (or null when the albums themselves are showing).
 function applyGroups() {
-  const byGroups = browse.mode !== 'all';
+  const favourites = browse.mode === 'favourites';
+  const byGroups = Boolean(GROUP_NAMES[browse.mode]);
   const listing = byGroups && !browse.group;
   for (const chip of browse.chips) chip.setAttribute('aria-pressed', String(chip.dataset.mode === browse.mode));
   for (const a of browse.albums) {
-    const outside = byGroups && browse.group && !groupsOf(a.album, browse.mode).some(g => g.key === browse.group.key);
+    const outside = favourites
+      ? !isFavourite(albumKey(a.album))
+      : byGroups && browse.group && !groupsOf(a.album, browse.mode).some(g => g.key === browse.group.key);
     a.details.classList.toggle('group-miss', Boolean(outside));
   }
   libraryEl.hidden = listing;
@@ -254,7 +261,9 @@ browse.back.addEventListener('click', () => {
   applySearch();
   window.scrollTo(0, browse.listScroll);
 });
-if (GROUP_NAMES[storageGet(localStorage, 'browseMode')]) browse.mode = storageGet(localStorage, 'browseMode');
+if (GROUP_NAMES[storageGet(localStorage, 'browseMode')] || storageGet(localStorage, 'browseMode') === 'favourites') {
+  browse.mode = storageGet(localStorage, 'browseMode');
+}
 
 // Makes an album visible (for "show the playing song"): clears a search that hides
 // it, and opens its group when browsing by groups.
@@ -265,7 +274,8 @@ function revealAlbum(details) {
     browse.input.value = '';
     browse.query = '';
   }
-  if (browse.mode !== 'all') {
+  if (browse.mode === 'favourites' && !isFavourite(albumKey(a.album))) browse.mode = 'all';
+  if (GROUP_NAMES[browse.mode]) {
     const groups = groupsOf(a.album, browse.mode);
     if (!browse.group || !groups.some(g => g.key === browse.group.key)) browse.group = groups[0];
   }
@@ -405,6 +415,7 @@ const findBar = document.getElementById('find-bar');
 const openSearchBtn = document.getElementById('open-search');
 
 function openSearch() {
+  if (currentTab === 'home') setTab('albums');
   findBar.hidden = false;
   openSearchBtn.setAttribute('aria-expanded', 'true');
   openSearchBtn.classList.add('active');

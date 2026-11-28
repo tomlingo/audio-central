@@ -46,6 +46,7 @@
     </div>
     <div class="view-bar">
       <div class="section-tabs" role="tablist" aria-label="Library">
+        <button type="button" role="tab" id="tab-home" data-tab="home" aria-controls="home-section" aria-selected="false">Home</button>
         <button type="button" role="tab" id="tab-albums" data-tab="albums" aria-controls="albums-section" aria-selected="true">
           Albums <span class="tab-count" id="albums-count"></span></button>
         <button type="button" role="tab" id="tab-playlists" data-tab="playlists" aria-controls="playlists-section" aria-selected="false">
@@ -83,12 +84,18 @@
       </details>
     </section>
     <p id="summary">Loading library…</p>
+    <section id="home-section" class="library-section" role="tabpanel" aria-labelledby="tab-home" hidden>
+      <div id="home-shelves" class="home-shelves"></div>
+    </section>
     <section id="albums-section" class="library-section" role="tabpanel" aria-labelledby="tab-albums">
+      <div id="browse-bar" class="browse-bar">
       <div id="browse-chips" class="browse-chips" role="group" aria-label="Browse albums by">
         <button type="button" data-mode="all" aria-pressed="true">All</button>
         <button type="button" data-mode="artist" aria-pressed="false">Artists</button>
         <button type="button" data-mode="genre" aria-pressed="false">Genres</button>
         <button type="button" data-mode="decade" aria-pressed="false">Decades</button>
+        <button type="button" data-mode="favourites" aria-pressed="false">Favourites</button>
+      </div>
         <select id="library-sort" class="sort-select" aria-label="Sort albums by" title="Sort albums by">
           <option value="artist">Sort: Artist</option>
           <option value="album">Sort: Album</option>
@@ -388,6 +395,7 @@
   <script src="js/library.js"></script>
   <script src="js/playlists.js"></script>
   <script src="js/browse.js"></script>
+  <script src="js/home.js"></script>
   <script src="js/covers.js"></script>
   <script src="js/edit-album.js"></script>
   <script src="js/layouts.js"></script>

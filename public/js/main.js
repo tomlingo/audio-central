@@ -6,7 +6,7 @@
 // saved library with its downloaded songs should show straight away.
 async function init() {
   await loadDownloads();
-  const library = loadLibrary().then(loadPlaylists);
+  const library = Promise.all([loadLibrary().then(loadPlaylists), loadActivity()]);
   const host = (async () => {
     try {
       setHostState(await (await fetchQuick('/api/host/state')).json());

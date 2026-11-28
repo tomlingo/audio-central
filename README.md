@@ -37,6 +37,12 @@ set `MUSIC_DIR`). Playlists are kept in `data/playlists/` (back this folder up);
 `cache/` only holds things that can be rebuilt, like converted songs, and is safe
 to clear.
 
+**Home** (the first tab) has shelves of what's been played lately, what's newly
+added, your favourites (the ☆ on any album or playlist), and albums to rediscover
+(not played for three months, or ever). Favourites and plays are the whole
+household's, saved in `data/activity.json`; a song counts as played after 30
+seconds, wherever it plays. **Favourites** is also one of the browse chips.
+
 Big libraries: **search** (the magnifying glass in the header, or press /) filters as you type, with **All ·
 Albums · Artists · Songs · Playlists** to choose the kind of results (each kind is found by its
 own name: albums by title, artists by name, songs by title, playlists by name); the **sort** menu (at the end of the browse chips) orders albums by
@@ -88,6 +94,7 @@ transcode.js     Converts Apple Lossless to AAC for browsers (cached)
 hostplayer.js    Plays music through the host's speakers (ffplay)
 devices.js       Open pages that can control each other (live events)
 playlists.js     Playlists, one JSON file each in data/playlists
+activity.js      Favourites and play history (data/activity.json)
 art.js           Album covers (folder, embedded, or MusicBrainz) and Change cover
 tags.js          Reads and writes songs' tags (Edit album)
 names.js         Folder and file names for ripped and renamed albums

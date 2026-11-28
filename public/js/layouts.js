@@ -293,10 +293,11 @@ function wireCarouselGestures(container) {
 
 const tabButtons = [...document.querySelectorAll('.section-tabs [role="tab"]')];
 const tabSections = {
+  home: document.getElementById('home-section'),
   albums: document.getElementById('albums-section'),
   playlists: document.getElementById('playlists-section'),
 };
-let currentTab = storageGet(localStorage, 'tab') === 'playlists' ? 'playlists' : 'albums';
+let currentTab = ['home', 'albums', 'playlists'].includes(storageGet(localStorage, 'tab')) ? storageGet(localStorage, 'tab') : 'home';
 
 function setTab(tab) {
   if (!tabSections[tab]) return;

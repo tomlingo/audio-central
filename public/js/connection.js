@@ -114,6 +114,7 @@ function connectEvents() {
   // A CD was ripped: show the new album without interrupting playback.
   events.addEventListener('library-updated', () => refreshLibrary());
   events.addEventListener('playlists-changed', () => loadPlaylists());
+  events.addEventListener('activity', e => setActivity(JSON.parse(e.data)));
 
   events.addEventListener('cd', e => renderCd(JSON.parse(e.data)));
 }
