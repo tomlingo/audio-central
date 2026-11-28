@@ -723,12 +723,19 @@ app.post('/api/host/previous', hostAction(() => hostPlayer.previous()));
 app.post('/api/host/stop', hostAction(() => hostPlayer.stop()));
 
 // Don't leave music playing on the host after the server stops.
-for (const signal of ['SIGINT', 'SIGTERM']) {
-  process.on(signal, () => {
-    hostPlayer.stop();
-    cdRipper.cancel();
-    process.exit(0);
-  });
+function shutDown() {
+  hostPlayer.stop();
+  cdRipper.cancel();
+  process.exit(0);
+}
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, shutDown);
+// Started by the Windows tray app: it asks the server to stop by closing its input
+// (Windows has no gentle signal to send), and if the tray app goes away, so does
+// the server.
+if (process.env.AUDIO_CENTRAL_STDIN_STOP === '1') {
+  process.stdin.on('end', shutDown);
+  process.stdin.on('error', shutDown);
+  process.stdin.resume();
 }
 
 watchMusicFolder();

@@ -103,6 +103,21 @@ address from then on.
   phones trust. Back up `data/certs/` with your playlists; if it's lost, run setup
   again and reinstall the certificate on each phone.
 
+## Windows installer
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\windowsuild.ps1
+```
+
+Makes `dist\windows\AudioCentral-Setup-<version>.exe` (with Inno Setup 6 installed;
+`winget install JRSoftware.InnoSetup`). It bundles Node.js (downloaded from nodejs.org
+and checked against its published checksums), the app, and ffmpeg from the PATH (or
+`-FfmpegDir`; it must be a GPL build with libcdio, for CD ripping). The installed
+copy runs from a tray icon (Open, Start with Windows, Open log folder, Quit) that
+keeps the server running while you're signed in; its log is in
+`%LOCALAPPDATA%\Audio Central\logs`. The installer adds a firewall rule for private
+networks (ports 3000 and 3443) and can start Audio Central when you sign in.
+
 ## Structure
 
 ```

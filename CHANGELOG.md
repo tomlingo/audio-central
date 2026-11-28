@@ -14,6 +14,10 @@ All notable changes to Audio Central are listed here. The format follows
   the browser, with no restart (`npm run setup` still works).
 - An ffmpeg installed with Audio Central (in an `ffmpeg` folder next to it) is
   used before one on the PATH.
+- A Windows installer (`packaging\windowsuild.ps1`, Inno Setup) with Node.js and
+  ffmpeg included, a firewall rule for home networks, and a tray app that keeps the
+  server running, restarts it if it stops, and offers Open, Start with Windows,
+  Open log folder and Quit.
 
 ### Changed
 
