@@ -47,7 +47,7 @@ and `DATA_DIR`, `CACHE_DIR` and `SETTINGS_FILE` set each one.
 **Home** (the first tab) has shelves of what's been played lately, what's newly
 added, your favourites (the ☆ on any album or playlist), and albums to rediscover
 (not played for three months, or ever). Favourites and plays are the whole
-household's, saved in `datactivity.json`; a song counts as played after 30
+household's, saved in `data\activity.json`; a song counts as played after 30
 seconds, wherever it plays. **Favourites** is also one of the browse chips.
 
 In the **carousel** layout (on computers and tablets held sideways, not phones) everything is a carousel (Home's shelves, search
@@ -106,7 +106,7 @@ address from then on.
 ## Windows installer
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File packaging\windowsuild.ps1
+powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1
 ```
 
 Makes `dist\windows\AudioCentral-Setup-<version>.exe` (with Inno Setup 6 installed;
