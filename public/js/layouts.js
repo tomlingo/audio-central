@@ -364,6 +364,7 @@ let currentTab = ['home', 'albums', 'playlists'].includes(storageGet(localStorag
 function setTab(tab) {
   if (!tabSections[tab]) return;
   currentTab = tab;
+  document.documentElement.dataset.tab = tab;   // Home has its own width (see the styles)
   for (const [name, section] of Object.entries(tabSections)) section.hidden = name !== tab;
   for (const btn of tabButtons) {
     const selected = btn.dataset.tab === tab;
@@ -429,6 +430,8 @@ function applyLayout() {
     btn.setAttribute('aria-pressed', String(btn.dataset.layout === layout));
   }
   syncGridPanels();
+  // The carousel has no search: one in progress is cleared.
+  if (layout === 'carousel' && (browse.query || !findBar.hidden)) closeSearch();
   if (before !== layout) refreshBrowsing();
 }
 
@@ -438,7 +441,13 @@ function setLayout(layout) {
   applyLayout();
 }
 
-for (const btn of layoutButtons) btn.addEventListener('click', () => setLayout(btn.dataset.layout));
+for (const btn of layoutButtons) {
+  btn.addEventListener('click', () => {
+    setLayout(btn.dataset.layout);
+    // Home has no carousel of its own: choosing the carousel there goes to the albums.
+    if (btn.dataset.layout === 'carousel' && currentTab === 'home') setTab('albums');
+  });
+}
 carouselQuery.addEventListener('change', applyLayout);
 // The carousel browses in levels, the other layouts with chips.
 function refreshBrowsing() {

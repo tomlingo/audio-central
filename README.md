@@ -34,10 +34,12 @@ open. It's made for your home network: nothing is exposed to the internet.
   favourites, then an artist, then an album, then its songs. The level above peeks in
   at the top, and tapping it goes back.
 - **Keyboard and swipes:** ← → move along a level, Enter goes in, ↑ goes back. In an
-  album, ↓ ↑ move through the songs and Enter plays one. On a tablet, swipe sideways
-  to move and swipe up to go back.
-- **Search** albums, artists, songs and playlists as you type (press /), and sort by
-  artist, album, year or recently added. On phones, an A–Z bar jumps through long lists.
+  album, ↓ ↑ move through the songs and Enter plays one. Type a name to jump to it
+  ("kh" for Khruangbin; the same letter again goes to the next one). On a tablet,
+  swipe sideways to move and swipe up to go back.
+- **Search** albums, artists, songs and playlists as you type (press /) in the list
+  and grid, and sort by artist, album, year or recently added. On phones, an A–Z bar
+  jumps through long lists.
 
 ![The carousel's top level: all albums, artists, genres, decades and favourites](docs/images/browse.jpg)
 
@@ -47,7 +49,8 @@ open. It's made for your home network: nothing is exposed to the internet.
 
 Home has shelves of recently played and recently added albums, your favourites (the ☆
 on any album or playlist), and albums you haven't played in months. Favourites and
-plays belong to the whole household, so everyone's devices show the same shelves.
+plays belong to the whole household, so everyone's devices show the same shelves. Each
+shelf is a row of covers that scrolls sideways, whichever layout you use.
 
 ### Play anywhere in the house
 
@@ -160,6 +163,9 @@ This makes `dist\windows\AudioCentral-Setup-<version>.exe`. It needs Inno Setup 
 
 The tray app is compiled with the C# compiler that comes with Windows.
 
+The app icons (`public\icons\*.png`) are made from `public\icons\favicon.svg` with
+`node packaging/make-icons.mjs`.
+
 ### Screenshots
 
 `node docs/capture-screenshots.mjs http://localhost:3000` retakes the pictures in
@@ -187,7 +193,8 @@ test/            Automated tests (npm test)
 public/          The web app: index.html, style.css, and js/ with its code split by
                  feature, loaded in order (main.js starts it). manifest.webmanifest
                  and icons/ let phones add it to the home screen
-packaging/       The Windows installer: build.ps1, installer.iss, and the tray app
+packaging/       The Windows installer (build.ps1, installer.iss, the tray app), the
+                 release notes script and the icon maker
 docs/            The README's pictures and the script that takes them
 TODO.md          Planned features
 ```

@@ -12,6 +12,24 @@ All notable changes to Audio Central are listed here. The format follows
   tests run on every push. The installer build downloads a pinned, checked ffmpeg
   instead of using the one on the build machine.
 
+### Changed
+
+- New colours: a mid-grey "storm" background with a coral accent, instead of the
+  near-black and amber that looked a lot like Plex. The logo (a record with a coral
+  label) and app icons follow. Every colour now comes from a few named ones at the
+  top of the stylesheet, so changing them (or adding a light theme later) is a
+  small edit.
+- Home keeps its rows of covers in the carousel layout too, instead of turning each
+  shelf into a carousel: Home isn't one of the carousel's levels. It's also the same
+  width in every layout (the grid's), and choosing the carousel while on Home goes
+  to the albums.
+- Home's play buttons match the grid's: dark over the cover, shown on hover on
+  computers.
+- The carousel has no search any more: its results didn't fit browsing in levels.
+  Instead, typing jumps along the level showing to the first name starting with
+  what's typed ("The" can be left off), or to a song in an open album; the same
+  letter again goes to the next one. Search is unchanged in the list and grid.
+
 ## [0.3.0] - 2026-11-28
 
 Audio Central is for use at home, over the home network.
