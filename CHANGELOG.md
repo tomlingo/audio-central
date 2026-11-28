@@ -8,6 +8,11 @@ All notable changes to Audio Central are listed here. The format follows
 
 ### Added
 
+- Licensed under the GNU General Public License, version 3 or later. The installer
+  shows the licence.
+- A README describing Audio Central and its features, with screenshots and a short
+  preview, and `docs/capture-screenshots.mjs` to retake them.
+
 - A welcome the first time Audio Central is opened on the host: choose the music
   folder and whether phones may download music.
 - **Turn on phone access** in Settings on the host sets up the secure address from

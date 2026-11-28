@@ -46,9 +46,11 @@ Step 'Copying the app'
 $app = Join-Path $stage 'app'
 New-Item -ItemType Directory -Force $app | Out-Null
 Get-ChildItem $root -File -Filter *.js | Copy-Item -Destination $app
-foreach ($file in 'package.json', 'package-lock.json', 'README.md', 'CHANGELOG.md') {
+foreach ($file in 'package.json', 'package-lock.json', 'README.md', 'CHANGELOG.md', 'LICENSE') {
   Copy-Item (Join-Path $root $file) $app
 }
+# Audio Central's own licence (GPL 3 or later), shown by the installer too.
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'LICENSE.txt')
 Copy-Item (Join-Path $root 'public') $app -Recurse
 # Only what the server needs to run (there are no dev dependencies to leave out yet).
 Copy-Item (Join-Path $root 'node_modules') $app -Recurse

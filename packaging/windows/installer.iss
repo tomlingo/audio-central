@@ -27,6 +27,7 @@ MinVersion=10.0
 OutputDir={#OutputDir}
 OutputBaseFilename=AudioCentral-Setup-{#AppVersion}
 SetupIconFile={#IconFile}
+LicenseFile={#StageDir}\LICENSE.txt
 UninstallDisplayIcon={app}\Audio Central.exe
 Compression=lzma2/ultra64
 SolidCompression=yes
