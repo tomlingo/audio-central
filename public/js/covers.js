@@ -18,7 +18,10 @@ const coverUi = {
   searchId: 0,
 };
 
-// The "Change cover…" button in an open album (shown on the host only, by CSS).
+// Desktop computers only (with the host check, this is the host computer itself).
+document.documentElement.classList.toggle('is-computer', guessDeviceKind() === 'computer');
+
+// The "Change cover…" button in an open album (shown on the host's desktop only, by CSS).
 function changeCoverButton(album) {
   const btn = el('button', 'section-btn change-cover-btn', 'Change cover…');
   btn.type = 'button';

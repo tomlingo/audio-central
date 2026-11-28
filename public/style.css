@@ -2946,7 +2946,9 @@ html.offline :is(#new-playlist, .add-album-btn, .add-btn, .remove-btn, .playlist
   display: none;
 }
 
-html.is-host:not(.offline) .change-cover-btn {
+/* On the host computer only, in the desktop layout (not phones, tablets or a
+   narrow window) */
+html.is-host.is-computer:not(.offline, .mobile-ui) .change-cover-btn {
   display: inline-block;
 }
 
