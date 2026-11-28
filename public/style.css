@@ -1,8 +1,8 @@
 body {
   margin: 0;
   font-family: system-ui, sans-serif;
-  background: #111;
-  color: #eee;
+  background: var(--page);
+  color: var(--text);
 }
 
 main {
@@ -16,11 +16,11 @@ main {
 }
 
 #summary {
-  color: #999;
+  color: var(--muted);
 }
 
 .album {
-  background: #1b1b1b;
+  background: var(--card);
   border-radius: 8px;
   margin-bottom: 1rem;
   border: 1px solid transparent;
@@ -46,7 +46,7 @@ main {
 }
 
 .album-meta {
-  color: #999;
+  color: var(--muted);
   font-size: 0.9rem;
   margin-top: 0.2rem;
   display: flex;
@@ -56,7 +56,7 @@ main {
 }
 
 .disc-label {
-  color: #999;
+  color: var(--muted);
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -77,11 +77,11 @@ main {
 }
 
 .tracks li:hover {
-  background: #242424;
+  background: var(--raised);
 }
 
 .track-no {
-  color: #777;
+  color: var(--faint);
   width: 2ch;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -93,12 +93,12 @@ main {
 }
 
 .track-time {
-  color: #777;
+  color: var(--faint);
   font-variant-numeric: tabular-nums;
 }
 
 .error {
-  color: #f77;
+  color: var(--danger);
 }
 
 .play-btn {
@@ -107,19 +107,19 @@ main {
   flex-shrink: 0;
   border: none;
   border-radius: 50%;
-  background: #2a2a2a;
-  color: #eee;
+  background: var(--raised);
+  color: var(--text);
   font-size: 0.75rem;
   cursor: pointer;
 }
 
 .play-btn:hover {
-  background: #3a3a3a;
+  background: var(--raised-hover);
 }
 
 .tracks li.playing .track-title,
 .tracks li.playing .play-btn {
-  color: #6cf;
+  color: var(--accent);
 }
 
 .player[hidden] {
@@ -137,8 +137,8 @@ main {
   align-items: center;
   gap: 0.5rem 1rem;
   padding: 0.75rem 1rem;
-  background: #1b1b1b;
-  border-top: 1px solid #2a2a2a;
+  background: var(--card);
+  border-top: 1px solid var(--line);
 }
 
 #now-playing {
@@ -171,16 +171,16 @@ main {
 }
 
 .cache-badge.needed {
-  color: #888;
+  color: var(--muted);
 }
 
 .cache-badge.converting {
-  color: #fc6;
+  color: var(--warning);
   animation: pulse 1s ease-in-out infinite;
 }
 
 .cache-badge.cached {
-  color: #6c9;
+  color: var(--success);
 }
 
 @keyframes pulse {
@@ -207,8 +207,8 @@ main {
   flex-shrink: 0;
   border: none;
   border-radius: 50%;
-  background: #2a2a2a;
-  color: #eee;
+  background: var(--raised);
+  color: var(--text);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -217,7 +217,7 @@ main {
 }
 
 .host-btn:hover:not(:disabled) {
-  background: #3a3a3a;
+  background: var(--raised-hover);
 }
 
 .host-btn:disabled {
@@ -226,7 +226,7 @@ main {
 }
 
 .host-time {
-  color: #999;
+  color: var(--muted);
   font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
 }
@@ -252,7 +252,7 @@ main {
   flex-shrink: 0;
   overflow: hidden;
   border-radius: 6px;
-  background: #2a2a2a;
+  background: var(--raised);
 }
 
 .cover img {
@@ -272,7 +272,7 @@ main {
   inset: 0;
   display: grid;
   place-items: center;
-  color: #666;
+  color: var(--faint);
 }
 
 .cover[hidden] {
@@ -282,7 +282,7 @@ main {
 .album-cover {
   width: 64px;
   height: 64px;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+  box-shadow: 0 2px 8px rgb(var(--shadow) / 0.18);
   transition: width 0.32s var(--ease-out), height 0.32s var(--ease-out);
 }
 
@@ -326,8 +326,8 @@ main {
   width: 100%;
   border: none;
   padding: 1rem;
-  background: #2f4a5c;
-  color: #fff;
+  background: var(--accent-fill);
+  color: var(--on-accent);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -351,10 +351,10 @@ main {
 }
 
 .settings-btn {
-  border: 1px solid #444;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
   background: transparent;
-  color: #ccc;
+  color: var(--text-soft);
   font: inherit;
   font-size: 0.9rem;
   padding: 0.4rem 0.75rem;
@@ -365,23 +365,23 @@ main {
 }
 
 .settings-btn:hover {
-  border-color: #6cf;
-  color: #fff;
+  border-color: var(--accent);
+  color: var(--text);
 }
 
 /* Settings dialog */
 .settings-dialog {
   box-sizing: border-box;
   width: min(560px, calc(100vw - 32px));
-  border: 1px solid #333;
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 1.25rem;
-  background: #1b1b1b;
-  color: #eee;
+  background: var(--card);
+  color: var(--text);
 }
 
 .settings-dialog::backdrop {
-  background: rgb(0 0 0 / 0.6);
+  background: rgb(var(--shadow) / 0.42);
 }
 
 .settings-dialog h2 {
@@ -396,10 +396,10 @@ main {
 }
 
 .settings-dialog button {
-  border: 1px solid #444;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
-  background: #2a2a2a;
-  color: #eee;
+  background: var(--raised);
+  color: var(--text);
   font: inherit;
   font-size: 0.9rem;
   padding: 0.45rem 0.8rem;
@@ -407,7 +407,7 @@ main {
 }
 
 .settings-dialog button:hover:not(:disabled) {
-  background: #3a3a3a;
+  background: var(--raised-hover);
 }
 
 .settings-dialog button:disabled {
@@ -416,8 +416,9 @@ main {
 }
 
 .settings-dialog button.primary {
-  background: #2f4a5c;
-  border-color: #2f4a5c;
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--on-accent);
 }
 
 .folder-row {
@@ -429,10 +430,10 @@ main {
 .folder-row input {
   flex: 1;
   min-width: 0;
-  border: 1px solid #444;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
-  background: #111;
-  color: #eee;
+  background: var(--page);
+  color: var(--text);
   font: inherit;
   padding: 0.45rem 0.6rem;
 }
@@ -448,18 +449,18 @@ main {
 }
 
 .folder-row input:disabled {
-  color: #999;
+  color: var(--muted);
 }
 
 .settings-note {
-  color: #999;
+  color: var(--muted);
   font-size: 0.85rem;
   margin: 0.5rem 0 0;
 }
 
 .folder-browser {
   margin-top: 0.75rem;
-  border: 1px solid #333;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 0.6rem;
 }
@@ -476,7 +477,7 @@ main {
 }
 
 .folder-current {
-  color: #ccc;
+  color: var(--text-soft);
   font-size: 0.85rem;
   overflow-wrap: anywhere;
 }
@@ -503,7 +504,7 @@ main {
 }
 
 .folder-empty {
-  color: #777;
+  color: var(--faint);
   font-size: 0.85rem;
   padding: 0.35rem 0.5rem;
 }
@@ -511,12 +512,12 @@ main {
 .settings-message {
   min-height: 1.2em;
   font-size: 0.85rem;
-  color: #999;
+  color: var(--muted);
   margin: 0.75rem 0 0;
 }
 
 .settings-message.error {
-  color: #f77;
+  color: var(--danger);
 }
 
 .dialog-actions {
@@ -528,8 +529,8 @@ main {
 
 /* CD drive panel */
 .cd-panel {
-  background: #1b1b1b;
-  border: 1px solid #2f4a5c;
+  background: var(--card);
+  border: 1px solid var(--accent);
   border-radius: 8px;
   padding: 0.9rem 1rem;
   margin-bottom: 1.25rem;
@@ -548,7 +549,7 @@ main {
 
 .cd-icon {
   display: inline-flex;
-  color: #bbb;
+  color: var(--text-soft);
 }
 
 .cd-info {
@@ -562,14 +563,14 @@ main {
 }
 
 .cd-detail {
-  color: #999;
+  color: var(--muted);
   font-size: 0.85rem;
   margin-top: 0.2rem;
   overflow-wrap: anywhere;
 }
 
 .cd-detail.error {
-  color: #f77;
+  color: var(--danger);
 }
 
 .cd-actions {
@@ -578,10 +579,10 @@ main {
 }
 
 .cd-btn {
-  border: 1px solid #444;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
-  background: #2a2a2a;
-  color: #eee;
+  background: var(--raised);
+  color: var(--text);
   font: inherit;
   font-size: 0.9rem;
   padding: 0.45rem 0.8rem;
@@ -589,12 +590,13 @@ main {
 }
 
 .cd-btn:hover {
-  background: #3a3a3a;
+  background: var(--raised-hover);
 }
 
 .cd-btn.primary {
-  background: #2f4a5c;
-  border-color: #2f4a5c;
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--on-accent);
 }
 
 .cd-btn[hidden] {
@@ -605,7 +607,7 @@ main {
   width: 100%;
   height: 6px;
   margin-top: 0.75rem;
-  accent-color: #6cf;
+  accent-color: var(--accent-fill);
 }
 
 .cd-progress[hidden],
@@ -620,14 +622,14 @@ main {
 
 .cd-tracks summary {
   cursor: pointer;
-  color: #6cf;
+  color: var(--accent);
   font-size: 0.85rem;
 }
 
 .cd-tracks ol {
   margin: 0.5rem 0 0;
   padding-left: 1.6rem;
-  color: #ccc;
+  color: var(--text-soft);
 }
 
 .cd-tracks li {
@@ -640,7 +642,7 @@ main {
 
 /* Settings: CD ripping group */
 .settings-group {
-  border: 1px solid #333;
+  border: 1px solid var(--line);
   border-radius: 8px;
   margin: 1.25rem 0 0;
   padding: 0.6rem 0.9rem 0.8rem;
@@ -665,7 +667,7 @@ main {
 }
 
 .radio-row .hint {
-  color: #888;
+  color: var(--muted);
   font-size: 0.8rem;
 }
 
@@ -683,10 +685,10 @@ main {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  border: 1px solid #2f4a5c;
+  border: 1px solid var(--accent);
   border-radius: 999px;
-  background: #18242c;
-  color: #cde;
+  background: var(--accent-soft);
+  color: var(--accent);
   font: inherit;
   font-size: 0.85rem;
   padding: 0.35rem 0.75rem;
@@ -696,8 +698,8 @@ main {
 
 .cd-indicator:hover,
 .cd-indicator[aria-expanded="true"] {
-  border-color: #6cf;
-  color: #fff;
+  border-color: var(--accent);
+  color: var(--text);
 }
 
 .cd-indicator[hidden] {
@@ -736,16 +738,16 @@ main {
   line-height: 1.4;
   padding: 0.05rem 0.5rem;
   border-radius: 999px;
-  border: 1px solid #444;
-  color: #bbb;
+  border: 1px solid var(--line-strong);
+  color: var(--text-soft);
   white-space: nowrap;
   max-width: 100%;
   white-space: normal;
 }
 
 .format-badge.lossless {
-  border-color: #3d6b52;
-  color: #8fd4a8;
+  border-color: var(--success-line);
+  color: var(--success);
 }
 
 /* Round icon buttons in album and playlist headers */
@@ -772,7 +774,7 @@ main {
   width: 3rem;
   height: 3rem;
   background: transparent;
-  color: #f2f2f2;
+  color: var(--text);
 }
 
 .play-all-btn::before {
@@ -780,8 +782,8 @@ main {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  background: #2a2a2a;
-  border: 1px solid #4a4a4a;
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
   transition: transform 0.12s, background 0.12s, border-color 0.12s;
 }
 
@@ -792,8 +794,8 @@ main {
 }
 
 .play-all-btn:hover:not(:disabled)::before {
-  background: #383838;
-  border-color: #666;
+  background: var(--raised-hover);
+  border-color: var(--line-strong);
   transform: scale(1.08);
 }
 
@@ -830,7 +832,7 @@ main {
 .transcode-note {
   margin-top: 0.3rem;
   font-size: 0.75rem;
-  color: #888;
+  color: var(--muted);
 }
 
 /* Converted songs section in Settings */
@@ -843,18 +845,18 @@ main {
 }
 
 .cache-summary {
-  color: #ccc;
+  color: var(--text-soft);
 }
 
 .settings-dialog button.danger {
-  border-color: #a44;
-  color: #f99;
+  border-color: var(--danger-line);
+  color: var(--danger);
 }
 
 .settings-dialog button.danger:hover:not(:disabled) {
-  background: #a33;
-  border-color: #a33;
-  color: #fff;
+  background: var(--danger-fill);
+  border-color: var(--danger-line);
+  color: var(--on-accent);
 }
 
 .confirm-dialog {
@@ -862,7 +864,7 @@ main {
 }
 
 .confirm-dialog p {
-  color: #ccc;
+  color: var(--text-soft);
   line-height: 1.45;
 }
 
@@ -870,6 +872,67 @@ main {
 
 .host-btn svg {
   fill: currentColor;
+}
+
+/* ---- Colours: Paper and coral ----
+   Every colour in the app comes from here (the full-screen player keeps its own,
+   dark over the blurred cover). */
+:root {
+  color-scheme: light;
+  --page: #f3efe8;          /* the page */
+  --sunken: #ebe5db;        /* wells: the tab bar, inputs */
+  --card: #fbf9f5;          /* albums, panels, dialogs */
+  --surface: #ffffff;       /* the player bar, menus, floating pills */
+  --raised: #e8e2d8;        /* buttons, covers without art, hover */
+  --raised-hover: #ddd5c8;
+  --line: #ddd5c8;          /* borders and dividers */
+  --line-strong: #c4baab;
+  --text: #2a2420;
+  --text-soft: #4a423c;
+  --muted: #6f655d;
+  --faint: #9a9086;
+  --accent: #c8452a;        /* coral: text, links, outlines */
+  --accent-fill: #e2593a;   /* coral: buttons and marks */
+  --accent-fill-hover: #cf4b2d;
+  --accent-soft: rgb(226 89 58 / 0.12);
+  --accent-rgb-default: 226 89 58;
+  --on-accent: #ffffff;
+  --danger: #b3261e;
+  --danger-fill: #c0392b;
+  --danger-soft: #f6dcd7;
+  --danger-line: #e0a49b;
+  --success: #2e7d4f;
+  --success-soft: #dcefe2;
+  --success-line: #9fcdb0;
+  --warning: #8a5a00;
+  --warning-line: #d9b35a;
+  --hover-wash: rgb(42 36 32 / 0.06);
+  --press-wash: rgb(42 36 32 / 0.12);
+  --shadow: 60 45 35;       /* shadows are warm brown, and lighter than on dark */
+}
+
+/* The full-screen player stays dark over the blurred cover: inside it the colours
+   switch back to dark ones, so everything in it reads light on dark. */
+.player.expanded {
+  color-scheme: dark;
+  color: var(--text);   /* inherited text takes the dark-context colour too */
+  --page: #111111;
+  --sunken: #181818;
+  --card: #1b1b1b;
+  --surface: #202020;
+  --raised: #2a2a2a;
+  --raised-hover: #3a3a3a;
+  --line: #333333;
+  --line-strong: #555555;
+  --text: #eeeeee;
+  --text-soft: #cccccc;
+  --muted: #999999;
+  --faint: #777777;
+  --accent: #f08a6c;
+  --accent-soft: rgb(240 138 108 / 0.18);
+  --hover-wash: rgb(255 255 255 / 0.08);
+  --press-wash: rgb(255 255 255 / 0.15);
+  --shadow: 0 0 0;
 }
 
 /* ---- Playlists and Albums sections ---- */
@@ -888,10 +951,10 @@ main {
 
 .section-btn {
   flex-shrink: 0;
-  border: 1px solid #444;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
   background: transparent;
-  color: #ddd;
+  color: var(--text-soft);
   font-size: 0.85rem;
   padding: 0.35rem 0.7rem;
   cursor: pointer;
@@ -903,27 +966,27 @@ a.section-btn {
 }
 
 .section-btn:hover {
-  background: #2a2a2a;
+  background: var(--raised);
 }
 
 .section-btn.danger {
-  border-color: #6b3434;
-  color: #f99;
+  border-color: var(--danger-line);
+  color: var(--danger);
 }
 
 .section-btn.danger:hover {
-  background: #a33;
-  border-color: #a33;
-  color: #fff;
+  background: var(--danger-fill);
+  border-color: var(--danger-line);
+  color: var(--on-accent);
 }
 
 .section-empty {
-  color: #888;
+  color: var(--muted);
   margin: 0 0 1rem;
 }
 
 .section-empty.error {
-  color: #f88;
+  color: var(--danger);
 }
 
 .play-all-btn:disabled {
@@ -939,16 +1002,16 @@ a.section-btn {
   border: 1px solid transparent;
   border-radius: 50%;
   background: transparent;
-  color: #888;
+  color: var(--muted);
   font-size: 1rem;
   line-height: 1;
   cursor: pointer;
 }
 
 .row-btn:hover {
-  border-color: #444;
-  background: #2a2a2a;
-  color: #eee;
+  border-color: var(--line-strong);
+  background: var(--raised);
+  color: var(--text);
 }
 
 .remove-btn {
@@ -956,13 +1019,13 @@ a.section-btn {
 }
 
 .remove-btn:hover {
-  color: #f99;
+  color: var(--danger);
 }
 
 /* Playlist songs show the artist and album under the title */
 .track-sub {
   display: block;
-  color: #888;
+  color: var(--muted);
   font-size: 0.8rem;
 }
 
@@ -975,12 +1038,12 @@ a.section-btn {
   align-items: center;
   justify-content: center;
   background: transparent;
-  color: #666;
+  color: var(--faint);
   cursor: default;
 }
 
 .playlist-empty {
-  color: #888;
+  color: var(--muted);
   margin: 0;
   padding: 0.5rem 1rem;
 }
@@ -995,7 +1058,7 @@ a.section-btn {
 
 /* Add to playlist dialog */
 .add-song {
-  color: #ccc;
+  color: var(--text-soft);
   margin-top: 0;
 }
 
@@ -1024,7 +1087,7 @@ a.section-btn {
 
 .add-choice-meta {
   flex-shrink: 0;
-  color: #888;
+  color: var(--muted);
   font-size: 0.8rem;
 }
 
@@ -1033,7 +1096,7 @@ a.section-btn {
 }
 
 .add-choice.added .add-choice-meta {
-  color: #8fd4a8;
+  color: var(--success);
 }
 
 /* ---- Player bar controls ---- */
@@ -1059,7 +1122,7 @@ a.section-btn {
 
 .host-seek,
 .host-volume input {
-  accent-color: #ddd;
+  accent-color: var(--accent-fill);
 }
 
 /* Phones and tablets: big buttons you can hit with a thumb, the play/pause
@@ -1089,7 +1152,7 @@ a.section-btn {
   .toggle-btn {
     width: 4rem;
     height: 4rem;
-    background: #3a3a3a;
+    background: var(--raised-hover);
   }
 
   .toggle-btn svg {
@@ -1127,8 +1190,8 @@ a.section-btn {
   /* a soft glow from the left edge in the cover's colour (white if it has none) */
   background:
     linear-gradient(to right, rgb(var(--accent-rgb, 255 255 255) / 0.22), rgb(var(--accent-rgb, 255 255 255) / 0.07) 18%, transparent 45%),
-    #222;
-  border-color: rgb(var(--accent-rgb, 140 140 140) / 0.55);
+    var(--card);
+  border-color: rgb(var(--accent-rgb, var(--accent-rgb-default)) / 0.55);
 }
 
 .album.now-playing .album-title::after {
@@ -1136,8 +1199,8 @@ a.section-btn {
   margin-left: 0.6rem;
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
-  background: rgb(var(--accent-rgb, 221 221 221));
-  color: var(--accent-text, #111);
+  background: rgb(var(--accent-rgb, var(--accent-rgb-default)));
+  color: var(--accent-text, var(--text));
   font-size: 0.68rem;
   font-weight: 600;
   vertical-align: 0.15em;
@@ -1155,12 +1218,12 @@ button.player-cover {
   flex-shrink: 0;
   padding: 0;
   border: none;
-  background: #2a2a2a;
+  background: var(--raised);
   cursor: pointer;
 }
 
 button.player-cover:hover {
-  outline: 2px solid #666;
+  outline: 2px solid var(--line-strong);
   outline-offset: 2px;
 }
 
@@ -1192,21 +1255,21 @@ html {
 }
 
 #now-playing.jump:focus-visible {
-  outline: 2px solid #888;
+  outline: 2px solid var(--line-strong);
   outline-offset: 2px;
 }
 
 /* A playlist just added to from the "Add to playlist" box: tap again to undo */
 .settings-dialog button.add-choice.undoable {
-  border-color: #3d6b52;
+  border-color: var(--success-line);
 }
 
 .settings-dialog button.add-choice.undoable:hover {
-  border-color: #a44;
+  border-color: var(--danger-line);
 }
 
 .add-choice.undoable:hover .add-choice-meta {
-  color: #f99;
+  color: var(--danger);
 }
 
 /* ---- Full-screen player (phones) ---- */
@@ -1606,10 +1669,10 @@ html:not(.mobile-ui) .player.expanded .host-volume input {
   align-items: center;
   gap: 0.4rem;
   max-width: 14rem;
-  border: 1px solid #444;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
   background: transparent;
-  color: #ccc;
+  color: var(--text-soft);
   font: inherit;
   font-size: 0.9rem;
   padding: 0.35rem 0.7rem;
@@ -1617,8 +1680,8 @@ html:not(.mobile-ui) .player.expanded .host-volume input {
 }
 
 .output-btn:hover {
-  background: #2a2a2a;
-  color: #fff;
+  background: var(--raised);
+  color: var(--text);
 }
 
 .output-btn svg {
@@ -1635,16 +1698,16 @@ html:not(.mobile-ui) .player.expanded .host-volume input {
 
 /* Playing somewhere other than this device: make that obvious */
 .output-btn.elsewhere {
-  border-color: rgb(var(--accent-rgb, 200 200 200) / 0.7);
-  color: #fff;
-  background: rgb(var(--accent-rgb, 200 200 200) / 0.15);
+  border-color: rgb(var(--accent-rgb, var(--accent-rgb-default)) / 0.7);
+  color: var(--on-accent);
+  background: rgb(var(--accent-rgb, var(--accent-rgb-default)) / 0.15);
 }
 
 .output-btn.compact {
   flex-shrink: 0;
   max-width: 11rem;
   border-color: transparent;
-  background: rgb(0 0 0 / 0.3);
+  background: rgb(var(--shadow) / 0.21);
   border-radius: 999px;
 }
 
@@ -1672,16 +1735,16 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   width: min(22rem, calc(100vw - 16px));
   max-height: min(70vh, 32rem);
   padding: 0;
-  border: 1px solid #333;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: #1c1c1c;
-  color: #eee;
-  box-shadow: 0 16px 40px rgb(0 0 0 / 0.5);
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 16px 40px rgb(var(--shadow) / 0.23);
   overflow: auto;
 }
 
 .output-dialog::backdrop {
-  background: rgb(0 0 0 / 0.25);
+  background: rgb(var(--shadow) / 0.17);
 }
 
 .output-panel {
@@ -1692,7 +1755,7 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   margin: 0.25rem 0.5rem 0.6rem;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #999;
+  color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -1714,18 +1777,18 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #eee;
+  color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
 .output-row:hover:not(:disabled) {
-  background: #2a2a2a;
+  background: var(--raised);
 }
 
 .output-row[aria-pressed="true"] {
-  background: #262626;
+  background: var(--raised);
 }
 
 .output-row:disabled {
@@ -1736,7 +1799,7 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 .output-icon {
   display: inline-flex;
   flex-shrink: 0;
-  color: #bbb;
+  color: var(--text-soft);
 }
 
 .output-icon svg,
@@ -1758,7 +1821,7 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 }
 
 .output-row-detail {
-  color: #999;
+  color: var(--muted);
   font-size: 0.8rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1766,13 +1829,13 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 }
 
 .output-row-detail.is-playing {
-  color: #ccc;
+  color: var(--text-soft);
 }
 
 .output-check {
   flex-shrink: 0;
   width: 20px;
-  color: #fff;
+  color: var(--on-accent);
 }
 
 /* Phones: a sheet that slides up from the bottom */
@@ -1799,7 +1862,7 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 .radio-col label {
   display: block;
   margin: 0;
-  color: #eee;
+  color: var(--text);
   font-size: 0.9rem;
   cursor: pointer;
 }
@@ -1807,19 +1870,19 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 .radio-col .hint {
   display: block;
   margin-left: 1.6rem;
-  color: #888;
+  color: var(--muted);
   font-size: 0.8rem;
 }
 
 .settings-help {
   margin-top: 0.75rem;
-  color: #bbb;
+  color: var(--text-soft);
   font-size: 0.85rem;
 }
 
 .settings-help summary {
   cursor: pointer;
-  color: #ddd;
+  color: var(--text-soft);
 }
 
 .settings-help p,
@@ -1851,7 +1914,7 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 }
 
 .volume-note {
-  color: #aaa;
+  color: var(--muted);
   font-size: 0.8rem;
   white-space: nowrap;
 }
@@ -1860,7 +1923,7 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 .volume-icon {
   flex-shrink: 0;
   fill: currentColor;
-  color: #aaa;
+  color: var(--muted);
 }
 
 /* Drawn icons that replaced emoji (emoji look different on every phone) */
@@ -1882,7 +1945,7 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 
 .folder-icon {
   flex-shrink: 0;
-  color: #c9a85a;
+  color: var(--warning);
 }
 
 /* ---- Motion: panels slide in from the bottom and back down ---- */
@@ -1975,7 +2038,7 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   flex-shrink: 0;
   padding: 0.2rem;
   border-radius: 8px;
-  background: #1b1b1b;
+  background: var(--card);
 }
 
 .layout-switch button {
@@ -1988,7 +2051,7 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   border: none;
   border-radius: 6px;
   background: transparent;
-  color: #888;
+  color: var(--muted);
   cursor: pointer;
 }
 
@@ -1997,12 +2060,12 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 }
 
 .layout-switch button:hover {
-  color: #ddd;
+  color: var(--text-soft);
 }
 
 .layout-switch button[aria-pressed="true"] {
-  background: #333;
-  color: #fff;
+  background: var(--raised-hover);
+  color: var(--text);
 }
 
 /* ---- Grid layout ---- */
@@ -2046,7 +2109,7 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 }
 
 :is(.layout-grid, .layout-carousel) .album summary:hover {
-  background: #1b1b1b;
+  background: var(--card);
 }
 
 :is(.layout-grid, .layout-carousel) .album .album-cover {
@@ -2055,7 +2118,7 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
   height: auto;
   aspect-ratio: 1;
   border-radius: 8px;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+  box-shadow: 0 6px 18px rgb(var(--shadow) / 0.2);
 }
 
 :is(.layout-grid, .layout-carousel) .album .album-cover.no-art::after {
@@ -2107,15 +2170,15 @@ html:not(.mobile-ui) .player:not(.expanded) .host-output {
 }
 
 :is(.layout-grid, .layout-carousel) .album .play-all-btn::before {
-  background: rgb(20 20 20 / 0.85);
+  background: rgb(20 20 20 / 0.78);
   border-color: rgb(255 255 255 / 0.25);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.5);
+  box-shadow: 0 4px 12px rgb(var(--shadow) / 0.23);
 }
 
 /* Now playing: the tile gets a soft frame in the cover's colour */
 :is(.layout-grid, .layout-carousel) .album.now-playing summary {
-  background: rgb(var(--accent-rgb, 255 255 255) / 0.1);
-  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb, 140 140 140) / 0.55);
+  background: rgb(var(--accent-rgb, var(--accent-rgb-default)) / 0.1);
+  box-shadow: inset 0 0 0 1px rgb(var(--accent-rgb, var(--accent-rgb-default)) / 0.55);
 }
 
 :is(.layout-grid, .layout-carousel) .album.now-playing .album-title::after {
@@ -2222,8 +2285,8 @@ html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
    carousel: there the open album stays an ordinary card, centred in the peek.) */
 .layout-grid .album[open] summary {
   position: relative;
-  background: #1f1f1f;
-  box-shadow: inset 0 0 0 2px #4a4a4a;
+  background: var(--card);
+  box-shadow: inset 0 0 0 2px rgb(var(--shadow) / 0.35);
 }
 
 .layout-grid .album[open] summary::after {
@@ -2235,11 +2298,11 @@ html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
   height: 0;
   margin-left: -10px;
   border: 10px solid transparent;
-  border-bottom-color: #1b1b1b;
+  border-bottom-color: var(--line);
 }
 
 .layout-grid .album.now-playing[open] summary {
-  box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb, 120 120 120) / 0.7);
+  box-shadow: inset 0 0 0 2px rgb(var(--accent-rgb, var(--accent-rgb-default)) / 0.7);
 }
 
 /* The panel under the row with the songs */
@@ -2247,7 +2310,7 @@ html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
   grid-column: 1 / -1;
   overflow: hidden;
   border-radius: 10px;
-  background: #1b1b1b;
+  background: var(--card);
 }
 
 .grid-detail-head {
@@ -2270,7 +2333,7 @@ html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
 
 .grid-detail-meta {
   margin-top: 0.15rem;
-  color: #999;
+  color: var(--muted);
   font-size: 0.85rem;
 }
 
@@ -2309,7 +2372,7 @@ html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
 
 .layout-carousel #library:focus-visible,
 .layout-carousel #playlists:focus-visible {
-  box-shadow: inset 0 0 0 2px #555;
+  box-shadow: inset 0 0 0 2px rgb(var(--shadow) / 0.35);
   border-radius: 10px;
 }
 
@@ -2338,7 +2401,7 @@ html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
 }
 
 .layout-carousel .album.is-center .album-cover {
-  box-shadow: 0 22px 45px rgb(0 0 0 / 0.65);
+  box-shadow: 0 22px 45px rgb(var(--shadow) / 0.29);
 }
 
 /* Only the middle album shows its details and play button */
@@ -2384,10 +2447,10 @@ html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
   width: 3rem;
   height: 3rem;
   padding: 0;
-  border: 1px solid rgb(255 255 255 / 0.15);
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: rgb(0 0 0 / 0.55);
-  color: #eee;
+  background: rgb(var(--shadow) / 0.39);
+  color: var(--text);
   cursor: pointer;
 }
 
@@ -2404,7 +2467,7 @@ html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
 }
 
 .carousel-nav:hover:not(:disabled) {
-  background: rgb(0 0 0 / 0.8);
+  background: rgb(var(--shadow) / 0.56);
 }
 
 .carousel-nav:disabled {
@@ -2446,7 +2509,7 @@ html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
   gap: 0.25rem;
   padding: 0.2rem;
   border-radius: 10px;
-  background: #1b1b1b;
+  background: var(--card);
 }
 
 .section-tabs [role="tab"] {
@@ -2457,7 +2520,7 @@ html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #999;
+  color: var(--muted);
   font: inherit;
   font-size: 0.95rem;
   font-weight: 600;
@@ -2466,20 +2529,20 @@ html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
 }
 
 .section-tabs [role="tab"]:hover {
-  color: #ddd;
+  color: var(--text-soft);
 }
 
 .section-tabs [role="tab"][aria-selected="true"] {
-  background: #333;
-  color: #fff;
+  background: var(--raised-hover);
+  color: var(--text);
 }
 
 .tab-count {
   min-width: 1.4rem;
   padding: 0.05rem 0.4rem;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.08);
-  color: #aaa;
+  background: rgb(var(--shadow) / 0.05);
+  color: var(--muted);
   font-size: 0.75rem;
   font-weight: 600;
   text-align: center;
@@ -2490,8 +2553,8 @@ html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
 }
 
 .section-tabs [role="tab"][aria-selected="true"] .tab-count {
-  background: rgb(255 255 255 / 0.15);
-  color: #eee;
+  background: rgb(var(--shadow) / 0.09);
+  color: var(--text);
 }
 
 #summary[hidden] {
@@ -2520,7 +2583,7 @@ html:not(.layout-grid, .layout-carousel) .album.closing .album-cover {
   width: clamp(96px, 13vw, 160px);
   height: clamp(96px, 13vw, 160px);
   border-radius: 8px;
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.5);
+  box-shadow: 0 10px 28px rgb(var(--shadow) / 0.23);
 }
 
 .layout-carousel .grid-detail-cover.no-art::after {
@@ -2616,16 +2679,16 @@ html:not(.mobile-ui).layout-carousel .album.is-center .album-meta {
   max-width: min(32rem, calc(100vw - 2rem));
   padding: 0.7rem 1rem;
   border-radius: 10px;
-  background: #2a2a2a;
-  color: #eee;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 8px 24px rgb(var(--shadow) / 0.23);
   transform: translateX(-50%);
   animation: fade-in 0.2s ease-out;
 }
 
 .toast.error {
-  background: #4a2424;
-  color: #fdd;
+  background: var(--danger-soft);
+  color: var(--danger);
 }
 
 .toast[hidden] {
@@ -2779,9 +2842,9 @@ html:not(.mobile-ui) .player.expanded.idle .player-cover {
 /* ---- Can't reach Audio Central ---- */
 .offline-badge {
   align-self: center;
-  border: 1px solid rgb(240 195 107 / 0.55);
+  border: 1px solid var(--warning-line);
   border-radius: 999px;
-  color: #f0c36b;
+  color: var(--warning);
   font-size: 0.8rem;
   font-weight: 600;
   padding: 0.2rem 0.65rem;
@@ -2796,7 +2859,7 @@ html:not(.mobile-ui) .player.expanded.idle .player-cover {
 
 .offline-note {
   margin: 0 0 0.75rem;
-  color: #bbb;
+  color: var(--text-soft);
   font-size: 0.9rem;
 }
 
@@ -2903,7 +2966,7 @@ html.is-host.is-computer:not(.offline, .mobile-ui) .edit-album-btn {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
-  color: #bbb;
+  color: var(--text-soft);
   font-size: 0.85rem;
 }
 
@@ -2923,7 +2986,7 @@ html.is-host.is-computer:not(.offline, .mobile-ui) .edit-album-btn {
 
 .edit-head {
   padding: 0 0.15rem 0.3rem;
-  color: #888;
+  color: var(--muted);
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -2949,7 +3012,7 @@ html.is-host.is-computer:not(.offline, .mobile-ui) .edit-album-btn {
 }
 
 .edit-status.error {
-  color: #ff8a80;
+  color: var(--danger);
 }
 
 .edit-rename {
@@ -2960,8 +3023,8 @@ html.is-host.is-computer:not(.offline, .mobile-ui) .edit-album-btn {
   margin-top: 0.4rem;
   padding: 0.5rem 0.75rem;
   border-radius: 6px;
-  background: #151515;
-  color: #ccc;
+  background: var(--sunken);
+  color: var(--text-soft);
   font-size: 0.85rem;
 }
 
@@ -2975,11 +3038,11 @@ html.is-host.is-computer:not(.offline, .mobile-ui) .edit-album-btn {
 }
 
 .edit-rename-old {
-  color: #888;
+  color: var(--muted);
 }
 
 .edit-rename-note {
-  color: #999;
+  color: var(--muted);
 }
 
 .cover-dialog {
@@ -3012,10 +3075,10 @@ html.is-host.is-computer:not(.offline, .mobile-ui) .edit-album-btn {
   flex-direction: column;
   gap: 0.2rem;
   padding: 0.4rem;
-  border: 1px solid #333;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #222;
-  color: #eee;
+  background: var(--card);
+  color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -3023,11 +3086,11 @@ html.is-host.is-computer:not(.offline, .mobile-ui) .edit-album-btn {
 
 .cover-choice:hover,
 .cover-choice:focus-visible {
-  border-color: #888;
+  border-color: var(--line-strong);
 }
 
 .cover-choice.current {
-  border-color: #8fcf98;
+  border-color: var(--success-line);
 }
 
 .cover-choice img {
@@ -3035,7 +3098,7 @@ html.is-host.is-computer:not(.offline, .mobile-ui) .edit-album-btn {
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 4px;
-  background: #111;
+  background: var(--page);
 }
 
 .cover-choice-title {
@@ -3045,12 +3108,12 @@ html.is-host.is-computer:not(.offline, .mobile-ui) .edit-album-btn {
 }
 
 .cover-choice-meta {
-  color: #999;
+  color: var(--muted);
   font-size: 0.75rem;
 }
 
 .cover-choice-current {
-  color: #8fcf98;
+  color: var(--success);
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -3067,7 +3130,7 @@ html.is-host.is-computer:not(.offline, .mobile-ui) .edit-album-btn {
 }
 
 #cover-status.error {
-  color: #ff8a80;
+  color: var(--danger);
 }
 
 /* ---- Brand: the logo in the page header ---- */
@@ -3088,7 +3151,7 @@ html.is-host.is-computer:not(.offline, .mobile-ui) .edit-album-btn {
 }
 
 .brand-accent {
-  color: #eba040;
+  color: var(--accent);
 }
 
 /* While a CD is ripping, the logo's sound waves spin round the record: the inner
@@ -3161,17 +3224,17 @@ html.layout-grid details.album:not([open]) {
 }
 
 .search-btn.active {
-  border-color: #eba040;
-  color: #f5c98a;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* The sort menu, at the end of the browse chips */
 .browse-bar .sort-select {
   margin-left: auto;
   border-radius: 999px;
-  border-color: #3a3a3a;
+  border-color: var(--line);
   background: transparent;
-  color: #bbb;
+  color: var(--text-soft);
   font-size: 0.85rem;
   padding: 0.3rem 0.6rem;
 }
@@ -3184,10 +3247,10 @@ html.layout-grid details.album:not([open]) {
 
 .sort-select {
   flex: none;
-  border: 1px solid #444;
+  border: 1px solid var(--line-strong);
   border-radius: 6px;
-  background: #111;
-  color: #eee;
+  background: var(--page);
+  color: var(--text);
   font: inherit;
   padding: 0 0.5rem;
 }
@@ -3203,7 +3266,7 @@ details.album.search-miss {
 
 .search-heading {
   margin: 0.5rem 0 0.4rem;
-  color: #999;
+  color: var(--muted);
   font-size: 0.8rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -3213,7 +3276,7 @@ details.album.search-miss {
 .search-song-list {
   margin-bottom: 0.75rem;
   border-radius: 8px;
-  background: #181818;
+  background: var(--sunken);
 }
 
 /* ---- Browsing by artist, genre or decade ---- */
@@ -3225,10 +3288,10 @@ details.album.search-miss {
 }
 
 .browse-chips button {
-  border: 1px solid #3a3a3a;
+  border: 1px solid var(--line);
   border-radius: 999px;
   background: transparent;
-  color: #bbb;
+  color: var(--text-soft);
   font: inherit;
   font-size: 0.85rem;
   padding: 0.3rem 0.8rem;
@@ -3236,14 +3299,14 @@ details.album.search-miss {
 }
 
 .browse-chips button:hover {
-  color: #fff;
-  border-color: #666;
+  color: var(--text);
+  border-color: var(--line-strong);
 }
 
 .browse-chips button[aria-pressed="true"] {
-  border-color: #eba040;
-  background: rgb(235 160 64 / 0.15);
-  color: #f5c98a;
+  border-color: var(--accent);
+  background: rgb(226 89 58 / 0.15);
+  color: var(--accent);
 }
 
 details.album.group-miss,
@@ -3280,7 +3343,7 @@ details.album.group-miss,
   border: none;
   border-radius: 8px;
   background: transparent;
-  color: #eee;
+  color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -3289,7 +3352,7 @@ details.album.group-miss,
 }
 
 .group-row:hover {
-  background: #202020;
+  background: var(--card);
 }
 
 .group-cover {
@@ -3311,7 +3374,7 @@ details.album.group-miss,
 }
 
 .group-count {
-  color: #999;
+  color: var(--muted);
   font-size: 0.85rem;
 }
 
@@ -3335,7 +3398,7 @@ details.album.group-miss,
 }
 
 .az-bar.active {
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(var(--shadow) / 0.05);
 }
 
 .az-bar[hidden],
@@ -3350,14 +3413,14 @@ details.album.group-miss,
   align-items: center;
   justify-content: center;
   width: 1.2rem;
-  color: #eba040;
+  color: var(--accent);
   font-size: 0.62rem;
   font-weight: 700;
   line-height: 1;
 }
 
 .az-letter.empty {
-  color: #555;
+  color: var(--faint);
 }
 
 /* The letter being jumped to, shown big while sliding */
@@ -3373,8 +3436,9 @@ details.album.group-miss,
   width: 4.5rem;
   height: 4.5rem;
   border-radius: 16px;
-  background: rgb(20 20 20 / 0.85);
-  color: #eba040;
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgb(var(--shadow) / 0.18);
+  color: var(--accent);
   font-size: 2.2rem;
   font-weight: 700;
   pointer-events: none;
@@ -3438,23 +3502,23 @@ html.mobile-ui:has(.az-bar:not([hidden])) main {
   }
 
   .browse-bar .sort-select option {
-    color: #eee;
-    background: #1b1b1b;
+    color: var(--text);
+    background: var(--card);
   }
 }
 
 /* ---- Favourites: the star on albums and playlists ---- */
 .star-btn {
-  color: #888;
+  color: var(--muted);
   background: transparent;
 }
 
 .star-btn:hover {
-  color: #ddd;
+  color: var(--text-soft);
 }
 
 .star-btn.on {
-  color: #eba040;
+  color: var(--accent);
 }
 
 /* The sort menu stays in view while the browse chips scroll */
@@ -3479,9 +3543,9 @@ html.mobile-ui:has(.az-bar:not([hidden])) main {
   flex: none;
   margin-left: auto;
   border-radius: 999px;
-  border-color: #3a3a3a;
+  border-color: var(--line);
   background-color: transparent;
-  color: #bbb;
+  color: var(--text-soft);
   font-size: 0.85rem;
   padding: 0.3rem 0.6rem;
 }
@@ -3500,7 +3564,7 @@ html.mobile-ui:has(.az-bar:not([hidden])) main {
 
 .shelf-empty {
   margin: 0;
-  color: #888;
+  color: var(--muted);
   font-size: 0.9rem;
 }
 
@@ -3529,7 +3593,7 @@ html.mobile-ui:has(.az-bar:not([hidden])) main {
   padding: 0;
   border: none;
   background: transparent;
-  color: #eee;
+  color: var(--text);
   font: inherit;
   text-align: left;
   cursor: pointer;
@@ -3558,7 +3622,7 @@ html.mobile-ui:has(.az-bar:not([hidden])) main {
 }
 
 .home-card-sub {
-  color: #999;
+  color: var(--muted);
   font-size: 0.8rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3605,7 +3669,7 @@ html.layout-carousel .mini-carousel {
 }
 
 html.layout-carousel .mini-carousel:focus-visible {
-  box-shadow: inset 0 0 0 2px #555;
+  box-shadow: inset 0 0 0 2px rgb(var(--shadow) / 0.35);
   border-radius: 10px;
 }
 
@@ -3647,7 +3711,7 @@ html.layout-carousel .mini-carousel > .carousel-card:not(.is-center) :is(.home-c
 }
 
 html.layout-carousel .mini-carousel > .carousel-card.is-center :is(.cover, .group-cover) {
-  box-shadow: 0 16px 34px rgb(0 0 0 / 0.6);
+  box-shadow: 0 16px 34px rgb(var(--shadow) / 0.27);
 }
 
 /* Home cards: the cover is the card's width */
@@ -3726,7 +3790,7 @@ html.layout-carousel #browse-root.mini-carousel {
   grid-template-columns: 1fr 1fr;
   grid-template-rows: 1fr 1fr;
   overflow: hidden;
-  background: #1d1d1d;
+  background: var(--card);
 }
 
 .root-mosaic.single {
@@ -3756,10 +3820,10 @@ html.layout-carousel #browse-root.mini-carousel {
 }
 
 .trail-crumb {
-  border: 1px solid #3a3a3a;
+  border: 1px solid var(--line);
   border-radius: 999px;
   background: transparent;
-  color: #bbb;
+  color: var(--text-soft);
   font: inherit;
   padding: 0.25rem 0.75rem;
   overflow-wrap: anywhere;
@@ -3770,18 +3834,18 @@ button.trail-crumb {
 }
 
 button.trail-crumb:hover {
-  color: #fff;
-  border-color: #666;
+  color: var(--text);
+  border-color: var(--line-strong);
 }
 
 .trail-crumb.current {
-  border-color: #eba040;
-  background: rgb(235 160 64 / 0.15);
-  color: #f5c98a;
+  border-color: var(--accent);
+  background: rgb(226 89 58 / 0.15);
+  color: var(--accent);
 }
 
 .trail-sep {
-  color: #666;
+  color: var(--faint);
 }
 
 /* Moving between levels: the new level rises into place, and the step just
@@ -3942,12 +4006,12 @@ html.layout-carousel .peek-leave {
 
 /* ---- Keyboard: the song (or the panel's play button) the arrow keys are on ---- */
 .tracks li.key-focus {
-  background: #262626;
-  box-shadow: inset 3px 0 0 #eba040;
+  background: var(--raised);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .grid-detail-play.key-focus {
-  box-shadow: 0 0 0 3px rgb(235 160 64 / 0.7);
+  box-shadow: 0 0 0 3px rgb(226 89 58 / 0.7);
 }
 
 /* ---- The welcome on first start ---- */
@@ -3959,7 +4023,7 @@ html.layout-carousel .peek-leave {
 .welcome-dialog .check-row .hint {
   flex-basis: 100%;
   margin-left: 1.6rem;
-  color: #888;
+  color: var(--muted);
   font-size: 0.8rem;
 }
 
@@ -3981,9 +4045,10 @@ html.layout-carousel :is(#open-search, #find-bar) {
   min-width: 3rem;
   padding: 0.4rem 1rem;
   border-radius: 999px;
-  background: rgb(20 20 20 / 0.85);
-  border: 1px solid #eba040;
-  color: #f5c98a;
+  background: var(--surface);
+  box-shadow: 0 6px 20px rgb(var(--shadow) / 0.18);
+  border: 1px solid var(--accent);
+  color: var(--accent);
   font-size: 1.3rem;
   font-weight: 600;
   text-align: center;

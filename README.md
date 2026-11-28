@@ -162,6 +162,9 @@ This makes `dist\windows\AudioCentral-Setup-<version>.exe`. It needs Inno Setup 
 
 The tray app is compiled with the C# compiler that comes with Windows.
 
+The app icons (`public\icons\*.png`) are made from `public\icons\favicon.svg` with
+`node packaging/make-icons.mjs`.
+
 ### Screenshots
 
 `node docs/capture-screenshots.mjs http://localhost:3000` retakes the pictures in
@@ -189,7 +192,8 @@ test/            Automated tests (npm test)
 public/          The web app: index.html, style.css, and js/ with its code split by
                  feature, loaded in order (main.js starts it). manifest.webmanifest
                  and icons/ let phones add it to the home screen
-packaging/       The Windows installer: build.ps1, installer.iss, and the tray app
+packaging/       The Windows installer (build.ps1, installer.iss, the tray app), the
+                 release notes script and the icon maker
 docs/            The README's pictures and the script that takes them
 TODO.md          Planned features
 ```

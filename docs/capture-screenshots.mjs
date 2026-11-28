@@ -212,7 +212,7 @@ const SHOTS = {
     const c = await shot('phone-player');
     // Side by side on the page's own background, with a gap between.
     const result = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', a, '-i', b, '-i', c, '-filter_complex',
-      '[0]pad=iw+80:ih+80:40:40:color=0x121212[a];[1]pad=iw+80:ih+80:40:40:color=0x121212[b];[2]pad=iw+80:ih+80:40:40:color=0x121212[c];[a][b][c]hstack=3,scale=iw/2:-1',
+      '[0]pad=iw+80:ih+80:40:40:color=0xe8e2d8[a];[1]pad=iw+80:ih+80:40:40:color=0xe8e2d8[b];[2]pad=iw+80:ih+80:40:40:color=0xe8e2d8[c];[a][b][c]hstack=3,scale=iw/2:-1',
       '-q:v', '3', path.join(out, 'phones.jpg')]);
     if (result.status !== 0) throw new Error(String(result.stderr));
     for (const f of [a, b, c]) fs.rmSync(f);
