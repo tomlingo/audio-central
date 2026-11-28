@@ -232,13 +232,12 @@ function showLevels() {
   const byGroups = Boolean(GROUP_NAMES[browse.mode]);
   const atRoot = levels && browse.atRoot;
   const listing = byGroups && !browse.group && !atRoot;
-  const albumOpen = Boolean(libraryEl.querySelector(':scope > details.album[open]'));
+  // An album that's closing counts as closed, so its parent comes back alongside.
+  const albumOpen = Boolean(libraryEl.querySelector(':scope > details.album[open]:not(.closing)'));
   const peekRoot = levels && !browse.atRoot && !browse.group && !albumOpen;
   const peekGroups = levels && byGroups && Boolean(browse.group) && !albumOpen;
-  tree.root.hidden = !(atRoot || peekRoot);
-  tree.root.classList.toggle('carousel-peek', peekRoot);
-  browse.groupList.hidden = !(listing || peekGroups);
-  browse.groupList.classList.toggle('carousel-peek', peekGroups);
+  setLevelShown(tree.root, atRoot || peekRoot, peekRoot);
+  setLevelShown(browse.groupList, listing || peekGroups, peekGroups);
   for (const peek of [tree.root, browse.groupList]) {
     if (peek.classList.contains('carousel-peek')) {
       peek.title = 'Back';
@@ -247,6 +246,35 @@ function showLevels() {
       peek.removeAttribute('title');
       peek.removeAttribute('aria-label');
     }
+  }
+}
+
+// Shows or hides a level, full or as a peek. A peek appearing or going away slides
+// open or shut (instead of popping in and pushing the level below down at once).
+function setLevelShown(level, shown, peek) {
+  const wasShown = !level.hidden;
+  const wasPeek = level.classList.contains('carousel-peek');
+  const animate = motionAllowed() && isCarouselLayout();
+  if (!shown && wasShown && wasPeek && animate) {
+    if (level.classList.contains('peek-leave')) return;   // already on its way
+    level.classList.remove('peek-enter');
+    level.classList.add('peek-leave');
+    level.addEventListener('animationend', () => {
+      if (!level.classList.contains('peek-leave')) return;   // shown again meanwhile
+      level.classList.remove('peek-leave');
+      level.hidden = true;
+      level.classList.remove('carousel-peek');
+    }, { once: true });
+    return;
+  }
+  level.classList.remove('peek-leave');
+  level.hidden = !shown;
+  level.classList.toggle('carousel-peek', peek);
+  if (shown && peek && !wasShown && animate) {
+    level.classList.remove('peek-enter');
+    void level.offsetWidth;
+    level.classList.add('peek-enter');
+    level.addEventListener('animationend', () => level.classList.remove('peek-enter'), { once: true });
   }
 }
 
@@ -429,7 +457,10 @@ function openGroup(group) {
   browse.atRoot = false;
   browse.group = group;
   applySearch();
-  browse.chips[0].closest('section').scrollIntoView({ block: 'start' });
+  // Show the group's albums from the top. In the carousel the levels stay in place,
+  // so it only scrolls if you'd scrolled down past the start of the section.
+  const section = browse.chips[0].closest('section');
+  if (!isCarouselLayout() || section.getBoundingClientRect().top < 0) section.scrollIntoView({ block: 'start' });
 }
 
 function setBrowseMode(mode) {

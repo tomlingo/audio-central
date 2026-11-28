@@ -131,7 +131,10 @@ async function gridCloseItem(details, animate) {
     return;
   }
   details.classList.add('closing');
-  if (isCarouselLayout()) details.parentElement.classList.remove('carousel-up');
+  if (isCarouselLayout()) {
+    details.parentElement.classList.remove('carousel-up');
+    if (details.parentElement === libraryEl) showLevels();   // the level above comes back now
+  }
   if (animate) await animatePanelOut(panel);
   if (!details.classList.contains('closing')) return;   // reopened meanwhile
   details.classList.remove('closing');

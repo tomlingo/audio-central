@@ -3995,3 +3995,43 @@ html.layout-carousel :is(.carousel-peek, .carousel-up) > .carousel-nav {
     --card: clamp(90px, 27vh, 150px);
   }
 }
+
+/* A peek slides open (from nothing to its cropped size) or shut, so the level below
+   moves smoothly instead of jumping */
+html.layout-carousel .peek-enter {
+  animation: peek-open 0.45s var(--ease-out) both;
+}
+
+html.layout-carousel .peek-leave {
+  animation: peek-close 0.35s var(--ease-out) both;
+}
+
+@keyframes peek-open {
+  from {
+    margin-bottom: calc(var(--carousel-h) * -1);
+    opacity: 0;
+  }
+  to {
+    margin-bottom: calc(var(--carousel-h) * -0.72);
+    opacity: 0.55;
+  }
+}
+
+/* Closing has its own curve (quick at first, easing to a stop), rather than the
+   opening played backwards, which would rush at the very end */
+@keyframes peek-close {
+  from {
+    margin-bottom: calc(var(--carousel-h) * -0.72);
+    opacity: 0.55;
+  }
+  to {
+    margin-bottom: calc(var(--carousel-h) * -1);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.layout-carousel :is(.peek-enter, .peek-leave) {
+    animation: none;
+  }
+}
