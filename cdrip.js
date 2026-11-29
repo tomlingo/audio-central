@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { safeName } from './names.js';
+import { USER_AGENT } from './version.js';
 
-const USER_AGENT = 'AudioCentral/0.1 (self-hosted music player)';
 // Give up on an online lookup that hangs, so later ones aren't stuck behind it.
 const LOOKUP_TIMEOUT_MS = 15000;
 const POLL_MS = 4000;

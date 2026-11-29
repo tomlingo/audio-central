@@ -54,10 +54,12 @@ lives in files on the computer running it.
 | `collections.js` | Collections, in one JSON file. |
 | `activity.js` | Favourites and plays, in one JSON file. |
 | `security.js` | Refuses changes that a browser says come from another website. |
+| `jsonfile.js` | Saving JSON files safely, one save at a time (used by every store). |
+| `version.js` | Audio Central's version, and how it names itself to MusicBrainz. |
 
 Every store that writes JSON (`playlists.js`, `collections.js`, `activity.js`,
-`settings.js`) writes a temporary file and renames it over the old one, one save at a
-time, so a crash never leaves half a file.
+`settings.js`, and the library index) does it through `jsonfile.js`: a temporary file
+renamed over the old one, one save at a time, so a crash never leaves half a file.
 
 ### Keeping pages in step
 

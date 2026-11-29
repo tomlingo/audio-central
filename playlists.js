@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { oneAtATime, writeJson } from './jsonfile.js';
 
 const MAX_NAME = 80;
 const ID_PATTERN = /^[0-9a-f]{12}$/;
@@ -56,19 +57,13 @@ export class Playlists {
   constructor(dir) {
     this.dir = path.resolve(dir);
     fs.mkdirSync(this.dir, { recursive: true });
-    this.queue = Promise.resolve();   // changes run one at a time
+    // Changes run one at a time, so two edits can't overwrite each other.
+    this.change = oneAtATime();
   }
 
   file(id) {
     if (!ID_PATTERN.test(String(id))) throw Object.assign(new Error('No such playlist'), { status: 404 });
     return path.join(this.dir, `${id}.json`);
-  }
-
-  // Runs a change after any earlier ones finish, so two edits can't overwrite each other.
-  change(fn) {
-    const run = this.queue.then(fn);
-    this.queue = run.catch(() => {});
-    return run;
   }
 
   async read(id) {
@@ -80,11 +75,8 @@ export class Playlists {
     }
   }
 
-  // Write to a temporary file first, so a crash never leaves half a playlist.
   async write(playlist) {
-    const file = this.file(playlist.id);
-    await fsp.writeFile(`${file}.tmp`, JSON.stringify(playlist, null, 2));
-    await fsp.rename(`${file}.tmp`, file);
+    await writeJson(this.file(playlist.id), playlist);
     return playlist;
   }
 

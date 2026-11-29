@@ -144,10 +144,10 @@ app.use('/music', (req, res, next) => {
 // Songs in formats browsers can't play: converted to AAC once, then served from the cache
 app.get('/stream/*file', transcoder.handler());
 
+// Each song's conversion status, looked up all at once (each needs a look at the file).
 async function cacheStatuses(paths) {
-  const statuses = {};
-  for (const p of paths) statuses[p] = await transcoder.status(p).catch(() => 'needed');
-  return statuses;
+  const found = await Promise.all(paths.map(p => transcoder.status(p).catch(() => 'needed')));
+  return Object.fromEntries(paths.map((p, i) => [p, found[i]]));
 }
 
 // Albums and songs found in the music folder
@@ -162,9 +162,9 @@ app.get('/api/library', async (req, res) => {
       art: `/api/art?folder=${encodeURIComponent(a.folder)}${coverArt.version(a.folder) ? `&v=${coverArt.version(a.folder)}` : ''}`,
       tracks: a.tracks.map(t => ({ ...t })),
     }));
-    for (const track of albums.flatMap(a => a.tracks)) {
-      if (track.transcode) track.cacheStatus = await transcoder.status(track.path).catch(() => 'needed');
-    }
+    const converted = albums.flatMap(a => a.tracks).filter(t => t.transcode);
+    const statuses = await cacheStatuses(converted.map(t => t.path));
+    for (const track of converted) track.cacheStatus = statuses[track.path];
     res.json({ albums });
   } catch (err) {
     console.error(`Could not read ${musicDir}: ${err.message}`);

@@ -48,6 +48,7 @@ function shuffleButton(name, tracks, playlistId = null) {
 // ---- What the Albums tab is showing ----
 
 const shuffleShownBtn = document.getElementById('shuffle-shown');
+shuffleShownBtn.insertAdjacentHTML('afterbegin', ICONS.shuffle);
 
 // The albums showing now: a group's (or favourites'), a search's results, or all of
 // them. A list of collections means the albums that are in one.

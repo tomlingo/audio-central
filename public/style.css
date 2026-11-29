@@ -3674,8 +3674,8 @@ html.mobile-ui:has(.az-bar:not([hidden])) main {
   }
 }
 
-/* ---- The smaller carousels (Home's shelves, artist/genre/decade lists, search
-   results) in the carousel layout ---- */
+/* ---- The carousel's levels of cards (the choices, and the artist, genre, decade
+   and collection lists) ---- */
 html.layout-carousel .mini-carousel {
   --card: 150px;
   position: relative;
@@ -3722,11 +3722,11 @@ html.layout-carousel .mini-carousel > .carousel-card:not(.is-center) :is(.cover,
   filter: brightness(0.7);
 }
 
-html.layout-carousel .mini-carousel > .carousel-card :is(.home-card-title, .home-card-sub, .group-text, .home-play) {
+html.layout-carousel .mini-carousel > .carousel-card .group-text {
   transition: opacity 0.25s;
 }
 
-html.layout-carousel .mini-carousel > .carousel-card:not(.is-center) :is(.home-card-title, .home-card-sub, .group-text, .home-play) {
+html.layout-carousel .mini-carousel > .carousel-card:not(.is-center) .group-text {
   opacity: 0;
   pointer-events: none;
 }
@@ -3735,21 +3735,7 @@ html.layout-carousel .mini-carousel > .carousel-card.is-center :is(.cover, .grou
   box-shadow: 0 16px 34px rgb(var(--shadow) / 0.27);
 }
 
-/* Home cards: the cover is the card's width */
-html.layout-carousel .mini-carousel > .home-card {
-  width: var(--card);
-}
-
-html.layout-carousel .mini-carousel > .home-card .home-card-open {
-  align-items: center;
-  text-align: center;
-}
-
-html.layout-carousel .mini-carousel > .home-card .home-play {
-  top: calc(var(--card) - 3.2rem);
-}
-
-/* Artist, genre, decade and playlist rows become cards: cover above, name below */
+/* Artist, genre, decade and collection rows become cards: cover above, name below */
 html.layout-carousel .mini-carousel > .group-row {
   flex-direction: column;
   align-items: center;

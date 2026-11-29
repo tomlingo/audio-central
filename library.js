@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import { writeJson } from './jsonfile.js';
 import fsSync from 'node:fs';
 import path from 'node:path';
 import { parseFile } from 'music-metadata';
@@ -302,9 +303,7 @@ export class LibraryIndex {
     }
   }
 
-  async save() {
-    const temp = `${this.file}.tmp`;
-    await fs.writeFile(temp, JSON.stringify({ version: INDEX_VERSION, files: Object.fromEntries(this.tags) }));
-    await fs.rename(temp, this.file);
+  save() {
+    return writeJson(this.file, { version: INDEX_VERSION, files: Object.fromEntries(this.tags) }, { indent: false });
   }
 }

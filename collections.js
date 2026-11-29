@@ -9,8 +9,8 @@
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { oneAtATime, writeJson } from './jsonfile.js';
 
 const NAME_MAX = 60;
 const ID = /^[0-9a-f]{12}$/;
@@ -36,7 +36,7 @@ export class Collections {
     fs.mkdirSync(dir, { recursive: true });
     this.file = path.join(dir, 'collections.json');
     this.list = this.load();
-    this.queue = Promise.resolve();   // saves happen one at a time
+    this.inTurn = oneAtATime();   // saves happen one at a time
   }
 
   load() {
@@ -56,14 +56,8 @@ export class Collections {
     }
   }
 
-  // Written to a temporary file first, so a crash never leaves half of it.
   save() {
-    const run = this.queue.then(async () => {
-      await fsp.writeFile(`${this.file}.tmp`, JSON.stringify(this.list, null, 2));
-      await fsp.rename(`${this.file}.tmp`, this.file);
-    });
-    this.queue = run.catch(() => {});
-    return run;
+    return this.inTurn(() => writeJson(this.file, this.list));
   }
 
   // Sorted by name, for showing.

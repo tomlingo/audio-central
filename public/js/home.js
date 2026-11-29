@@ -8,6 +8,7 @@ const activity = { favourites: [], played: {}, loaded: false };
 const homeUi = {
   shelves: document.getElementById('home-shelves'),
   rediscover: null,   // the order albums are suggested in, picked once per visit
+  stale: false,       // something changed while Home wasn't showing: redraw on opening it
 };
 const PLAYED_AFTER_SECONDS = 30;
 const REDISCOVER_AFTER_DAYS = 90;
@@ -110,8 +111,15 @@ function homeItem(key) {
   };
 }
 
+// Home is only drawn while it's showing (every play, on any device, changes it);
+// otherwise it's redrawn when it's next opened.
 function renderHome() {
   if (!homeUi.shelves || !browse.albums.length) return;
+  if (currentTab !== 'home') {
+    homeUi.stale = true;
+    return;
+  }
+  homeUi.stale = false;
   const now = Date.now();
   const items = keys => keys.map(homeItem).filter(Boolean);
 
@@ -150,7 +158,7 @@ function shelf(title, items, emptyText) {
 }
 
 function homeCard(item) {
-  const card = el('div', 'home-card carousel-card');
+  const card = el('div', 'home-card');
   const open = el('button', 'home-card-open');
   open.type = 'button';
   open.append(coverImage(item.art, 'home-cover'), el('span', 'home-card-title', item.name), el('span', 'home-card-sub', item.sub));
