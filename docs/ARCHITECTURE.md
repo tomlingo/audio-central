@@ -153,7 +153,7 @@ get a layout of their own (`mobile-ui`) and never the carousel.
 ### Colours
 
 Every colour comes from about twenty named colours (`--page`, `--card`, `--text`,
-`--accent`...) at the top of `style.css`. The full-screen player sets them to dark
+`--accent`...) in `style.css` (the "Colours" block). The full-screen player sets them to dark
 values for itself, as it sits over the blurred cover. Changing the theme means
 changing those values.
 
