@@ -1696,10 +1696,11 @@ html:not(.mobile-ui) .player.expanded .host-volume input {
   white-space: nowrap;
 }
 
-/* Playing somewhere other than this device: make that obvious */
+/* Playing somewhere other than this device: make that obvious. The tint can follow
+   the album cover, so the text stays the light text colour, which reads on any of them. */
 .output-btn.elsewhere {
   border-color: rgb(var(--accent-rgb, var(--accent-rgb-default)) / 0.7);
-  color: var(--on-accent);
+  color: var(--text);
   background: rgb(var(--accent-rgb, var(--accent-rgb-default)) / 0.15);
 }
 
