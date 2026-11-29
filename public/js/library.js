@@ -165,7 +165,9 @@ function renderAlbum(album) {
     openAddDialog(album.tracks.map(t => trackSnapshot(t, album.album)), `${album.album} — ${album.artist}`);
   });
   tools.append(
+    shuffleButton(album.album, album.tracks),
     editAlbumButton(album),
+    collectionsButton(album),
     addAlbum,
   );
   details.append(tools);

@@ -4092,3 +4092,128 @@ html[data-tab="home"]:not(.mobile-ui).layout-carousel main {
   padding-left: max(1rem, env(safe-area-inset-left));
   padding-right: max(1rem, env(safe-area-inset-right));
 }
+
+/* ---- Collections: the household's own groups of albums ---- */
+.collections-list {
+  list-style: none;
+  margin: 0.75rem 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.collection-row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 6px;
+}
+
+.collection-row:hover {
+  background: var(--hover-wash);
+}
+
+.collections-dialog .collection-pick {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0.5rem 0.5rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.collection-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collection-count {
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.collection-rename-input {
+  flex: 1;
+  margin: 0.25rem 0;
+}
+
+.collections-dialog .collection-action {
+  flex-shrink: 0;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.collections-dialog .collection-action:hover {
+  color: var(--text);
+}
+
+.collections-empty {
+  color: var(--muted);
+  padding: 0.5rem;
+}
+
+.collections-new {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.collections-new input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ---- Shuffle ---- */
+.shuffle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Shuffle what's showing: beside the layout buttons */
+.shuffle-shown {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.3rem;
+  padding: 0 0.8rem;
+  border: none;
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.shuffle-shown:hover:not(:disabled) {
+  background: var(--raised);
+  color: var(--accent);
+}
+
+.shuffle-shown:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.shuffle-shown[hidden] {
+  display: none;
+}
+
+/* Narrow phones: just the icon */
+@media (max-width: 440px) {
+  .shuffle-shown span {
+    display: none;
+  }
+
+  .shuffle-shown {
+    padding: 0 0.6rem;
+  }
+}

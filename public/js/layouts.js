@@ -373,6 +373,7 @@ function setTab(tab) {
   }
   storageSet(localStorage, 'tab', tab);
   updateAzBar();
+  if (typeof updateShuffleShown === 'function') updateShuffleShown();   // only on Albums
   // Carousel cards are measured, which only works once their tab is showing.
   if (isCarouselLayout()) layoutAllCarousels();
 }

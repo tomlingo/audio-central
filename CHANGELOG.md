@@ -6,6 +6,28 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Collections: the household's own groups of albums. An open album's
+  **Collections…** button ticks the collections it's in, makes new ones, and renames
+  or deletes them; an album can be in any number. Browse them like artists or genres
+  (a chip in the list and grid, a choice in the carousel). Kept on the server in
+  `data\collections.json`, shared by every device, and they follow albums that Edit
+  album renames.
+- Shuffle: albums and playlists have a Shuffle button, and the Albums tab has one
+  for whatever it's showing (all albums, a genre, artist, decade or collection,
+  favourites, or search results). It plays on this device, the computer's speakers
+  or another device; a shuffle is up to 500 songs.
+
+### Fixed
+
+- Covers on group cards and the carousel's choices vary: each card prefers a cover
+  no earlier card shows, so an album tagged with several genres (or the album that
+  sorts first) no longer stands for all of them.
+- An open album that gets filtered out (by a group, a collection or a search), or
+  hidden when the carousel shows its choices, closes instead of leaving its songs
+  showing.
+
 ## [0.4.0] - 2026-11-28
 
 New colours, simpler browsing in the carousel, and releases built by GitHub.
