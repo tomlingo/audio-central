@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { oneAtATime, writeJson } from './jsonfile.js';
 
 // Settings changed from the web page, saved in the app data folder (see paths.js).
 export class Settings {
@@ -11,19 +12,16 @@ export class Settings {
     } catch {
       this.values = {};
     }
+    this.inTurn = oneAtATime();   // two changes in quick succession can't overlap
   }
 
   get(key) {
     return this.values[key];
   }
 
-  // Write a copy and swap it in, so a crash mid-save can't leave a broken file.
-  async set(key, value) {
+  set(key, value) {
     this.values[key] = value;
-    const temp = `${this.file}.tmp`;
-    await fsp.mkdir(path.dirname(this.file), { recursive: true });
-    await fsp.writeFile(temp, JSON.stringify(this.values, null, 2));
-    await fsp.rename(temp, this.file);
+    return this.inTurn(() => writeJson(this.file, this.values));
   }
 }
 

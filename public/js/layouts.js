@@ -234,8 +234,6 @@ function layoutCarousel(container) {
 // the top of the carousel and the player bar (with room for the title underneath),
 // but no wider than about a third of the window so the neighbours stay in view.
 function sizeCarousel(container) {
-  // Home's shelves and search results are smaller, set by the styles.
-  if (container.classList.contains('mini-carousel') && !container.classList.contains('level-carousel')) return;
   if (mobileQuery.matches || container.classList.contains('carousel-up') || container.classList.contains('carousel-peek')) {
     if (mobileQuery.matches) container.style.removeProperty('--card');
     return;
@@ -292,8 +290,8 @@ function wireCarouselGestures(container) {
     }
   });
 
-  // In the smaller carousels, a side card comes to the middle first; the middle
-  // one opens (or plays, with its ▶).
+  // In the carousels of cards (the choices, and the artist, genre... lists), a side
+  // card comes to the middle first; the middle one opens.
   if (container.classList.contains('mini-carousel')) {
     container.addEventListener('click', event => {
       if (!isCarouselLayout()) return;
@@ -374,6 +372,7 @@ function setTab(tab) {
   storageSet(localStorage, 'tab', tab);
   updateAzBar();
   if (typeof updateShuffleShown === 'function') updateShuffleShown();   // only on Albums
+  if (tab === 'home' && homeUi.stale) renderHome();
   // Carousel cards are measured, which only works once their tab is showing.
   if (isCarouselLayout()) layoutAllCarousels();
 }

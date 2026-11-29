@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findBrowser } from '../packaging/browser.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, 'images');
@@ -19,11 +20,6 @@ const base = (process.argv[2] ?? 'http://localhost:3000').replace(/\/$/, '');
 const only = process.argv.slice(3);
 const PORT = 9333;
 
-const BROWSERS = [
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-];
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -31,8 +27,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 // ---- The browser ----
 
 async function launch() {
-  const exe = BROWSERS.find(p => fs.existsSync(p));
-  if (!exe) throw new Error('Needs Microsoft Edge or Google Chrome');
+  const exe = findBrowser();
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-shots-'));
   const proc = spawn(exe, [
     '--headless=new', `--remote-debugging-port=${PORT}`, `--user-data-dir=${profile}`,

@@ -45,22 +45,33 @@ function updateButtons() {
   updateNowPlayingArt();
   updateTitleJump();
   updateSkipButtons();
-  document.querySelectorAll('.tracks li.playing').forEach(li => li.classList.remove('playing'));
-  document.querySelectorAll('details.album.now-playing').forEach(d => d.classList.remove('now-playing'));
-  document.querySelectorAll('.play-btn').forEach(btn => {
-    btn.textContent = '▶';
-    btn.setAttribute('aria-label', `Play ${btn.dataset.title}`);
-  });
   const { row, source, isPlaying } = activeRow();
+  // Only the song and album marked before, and the ones now: not every play button
+  // on the page, which can be thousands (this runs every second while another
+  // device reports what it's playing).
+  if (marked.row && marked.row !== row) {
+    marked.row.classList.remove('playing');
+    showPlayButton(marked.row, false);
+  }
+  if (marked.source && marked.source !== source) marked.source.classList.remove('now-playing');
+  marked.row = row;
+  marked.source = source;
   source?.classList.add('now-playing');
   applyAccent(source);
   if (!row) return;
   row.classList.add('playing');
-  if (isPlaying) {
-    const btn = row.querySelector('.play-btn');
-    btn.textContent = '❚❚';
-    btn.setAttribute('aria-label', `Pause ${btn.dataset.title}`);
-  }
+  showPlayButton(row, isPlaying);
+}
+
+// The song and album showing as playing, to unmark when that changes.
+const marked = { row: null, source: null };
+
+// A song row's ▶ (or ❚❚ while it plays).
+function showPlayButton(row, playing) {
+  const btn = row.querySelector('.play-btn:not(.placeholder)');
+  if (!btn) return;
+  btn.textContent = playing ? '❚❚' : '▶';
+  btn.setAttribute('aria-label', `${playing ? 'Pause' : 'Play'} ${btn.dataset.title}`);
 }
 
 function onPlayClick(tracks, rows, index, playlistId = null) {

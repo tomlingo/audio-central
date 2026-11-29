@@ -564,7 +564,7 @@ function renderSearchResults(results) {
 }
 
 function artistResultList(artists) {
-  const list = el('div', 'group-list search-artists mini-carousel');
+  const list = el('div', 'group-list search-artists');
   for (const a of artists) {
     const row = el('button', 'group-row carousel-card');
     row.type = 'button';
@@ -586,7 +586,7 @@ function artistResultList(artists) {
 }
 
 function playlistResultList(playlists) {
-  const list = el('div', 'group-list search-artists mini-carousel');
+  const list = el('div', 'group-list search-artists');
   for (const p of playlists) {
     const row = el('button', 'group-row carousel-card');
     row.type = 'button';

@@ -7,8 +7,8 @@
 // Albums are known by their folder (as downloads are), playlists by their id.
 
 import fs from 'node:fs';
-import fsp from 'node:fs/promises';
 import path from 'node:path';
+import { oneAtATime, writeJson } from './jsonfile.js';
 
 const KEY = /^(album|playlist):.{1,600}$/;
 
@@ -17,7 +17,7 @@ export class Activity {
     fs.mkdirSync(dir, { recursive: true });
     this.file = path.join(dir, 'activity.json');
     this.data = this.load();
-    this.queue = Promise.resolve();   // saves happen one at a time
+    this.inTurn = oneAtATime();   // saves happen one at a time
   }
 
   load() {
@@ -32,14 +32,8 @@ export class Activity {
     }
   }
 
-  // Written to a temporary file first, so a crash never leaves half of it.
   save() {
-    const run = this.queue.then(async () => {
-      await fsp.writeFile(`${this.file}.tmp`, JSON.stringify(this.data, null, 2));
-      await fsp.rename(`${this.file}.tmp`, this.file);
-    });
-    this.queue = run.catch(() => {});
-    return run;
+    return this.inTurn(() => writeJson(this.file, this.data));
   }
 
   state() {

@@ -29,7 +29,6 @@ const ICONS = {
 
 // Controls in the player bar for music playing somewhere else (the host or another device).
 const remote = {
-  controls: document.getElementById('host-controls'),
   toggle: document.getElementById('host-toggle'),
   time: document.getElementById('host-time'),
   duration: document.getElementById('host-duration'),

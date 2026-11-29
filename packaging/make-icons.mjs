@@ -11,19 +11,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { findBrowser } from './browser.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const icons = path.join(here, '..', 'public', 'icons');
 const svg = fs.readFileSync(path.join(icons, 'favicon.svg'), 'utf8');
 const tile = svg.match(/<rect[^>]*fill="([^"]+)"/)[1];
 
-const BROWSERS = [
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-];
-const browser = BROWSERS.find(p => fs.existsSync(p));
-if (!browser) throw new Error('Needs Microsoft Edge or Google Chrome');
+const browser = findBrowser();
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'ac-icons-'));
 const dataUrl = `data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}`;

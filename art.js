@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { parseFile } from 'music-metadata';
+import { USER_AGENT } from './version.js';
 
 const IMAGE_TYPES = {
   '.jpg': 'image/jpeg',
@@ -16,7 +17,6 @@ const IMAGE_TYPES = {
 const PREFERRED_NAMES = [/^cover\./i, /^folder\./i, /^front\./i, /^album\s*art.*large\./i];
 
 // MusicBrainz asks clients to identify themselves and stay under 1 request per second.
-const USER_AGENT = 'AudioCentral/0.1 (self-hosted music player)';
 // Give up on an online lookup that hangs, so later ones aren't stuck behind it.
 const LOOKUP_TIMEOUT_MS = 15000;
 const LOOKUP_GAP_MS = 1100;

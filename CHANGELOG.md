@@ -12,6 +12,19 @@ All notable changes to Audio Central are listed here. The format follows
   (every endpoint, payload, live event and device command), configuration, and
   developing and releasing. A test keeps the API description in step with the server.
 
+### Changed
+
+- Faster with big libraries: the library loads without checking Apple Lossless songs
+  one at a time, the play buttons no longer all redraw every second while another
+  device is playing, and Home is redrawn only when it's showing.
+- Audio Central names its real version to MusicBrainz (it said 0.1).
+
+### Fixed
+
+- Missing songs in a playlist keep their "–" mark; it used to turn into a ▶ that
+  played nothing.
+- Two quick changes to settings can no longer overlap while saving.
+
 ## [0.5.0] - 2026-11-28
 
 Collections of albums, and shuffle.
