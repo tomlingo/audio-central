@@ -10,6 +10,8 @@ All notable changes to Audio Central are listed here. The format follows
 
 - The Play on button is readable again while music plays on another device or the
   computer's speakers: its name was dark on dark.
+- When the computer's speakers can't do what was asked ("Song not found", no ffplay),
+  the answer says why again: the message was sent as `error: null`.
 
 ## [0.5.1] - 2026-11-28
 
