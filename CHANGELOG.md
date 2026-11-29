@@ -6,6 +6,11 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The Play on button is readable again while music plays on another device or the
+  computer's speakers: its name was dark on dark.
+
 ## [0.5.1] - 2026-11-28
 
 Faster with big libraries, two small fixes, and technical documentation.
