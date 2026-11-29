@@ -6,6 +6,12 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Technical documentation in `docs`: how Audio Central is put together, the API
+  (every endpoint, payload, live event and device command), configuration, and
+  developing and releasing. A test keeps the API description in step with the server.
+
 ## [0.5.0] - 2026-11-28
 
 Collections of albums, and shuffle.

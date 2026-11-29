@@ -136,76 +136,19 @@ npm install
 npm start
 ```
 
-Then open http://localhost:3000.
+Then open http://localhost:3000, and run the tests with `npm test`.
 
-- `npm run dev` restarts the server when files change. `npm test` runs the tests,
-  which use throwaway folders and never your music.
-- Settings: `MUSIC_DIR` sets the music folder before one is chosen, `PORT` sets the
-  port (3000), and `AUDIO_CENTRAL_HOME` keeps all of
-  Audio Central's files in a folder of your choosing (`DATA_DIR`, `CACHE_DIR` and
-  `SETTINGS_FILE` set each one).
-- Versions up to 0.1.0 kept their files next to the program. They're moved to
-  `%LOCALAPPDATA%\Audio Central` the first time a newer version starts.
+## Documentation
 
-### Build the installer
-
-Releases are built by GitHub: pushing a version tag (`v0.4.0`) runs the tests, builds
-the installer on a clean Windows machine and publishes it on the Releases page, with
-notes from `CHANGELOG.md` and its SHA-256 (see `.github\workflows\release.yml`). A tag
-with a dash (`v0.4.0-rc.1`) makes a pre-release. The tests also run on every push.
-
-To build one yourself:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1
-```
-
-This makes `dist\windows\AudioCentral-Setup-<version>.exe`. It needs Inno Setup 6
-(`winget install JRSoftware.InnoSetup`). It bundles:
-- Node.js, downloaded from nodejs.org and checked against its published checksums;
-- the app;
-- ffmpeg, ffplay and ffprobe: Gyan's "full shared" build, the smallest that includes
-  libcdio for CD ripping, downloaded and checked against a checksum pinned in the
-  script (or your own with `-FfmpegDir`).
-
-The tray app is compiled with the C# compiler that comes with Windows.
-
-The app icons (`public\icons\*.png`) are made from `public\icons\favicon.svg` with
-`node packaging/make-icons.mjs`.
-
-### Screenshots
-
-`node docs/capture-screenshots.mjs http://localhost:3000` retakes the pictures in
-this README using Microsoft Edge, with no window shown. Point it at a copy of your
-data (`AUDIO_CENTRAL_HOME`) so the plays it makes aren't counted.
-
-### How it's put together
-
-```
-server.js        Express server and API
-library.js       Reads albums and songs from the music folder
-transcode.js     Converts Apple Lossless to AAC for browsers (cached)
-hostplayer.js    Plays music through the PC's speakers (ffplay)
-devices.js       Open pages that can control each other (live events)
-playlists.js     Playlists, one JSON file each in data\playlists
-activity.js      Favourites and play history (data\activity.json)
-collections.js   Collections: the household's own groups of albums (data\collections.json)
-art.js           Album covers (folder, embedded, or MusicBrainz) and Change cover
-tags.js          Reads and writes songs' tags (Edit album)
-names.js         Folder and file names for ripped and renamed albums
-cdrip.js         Rips audio CDs to AAC or FLAC
-settings.js      settings.json (music folder, CD options)
-paths.js         Where Audio Central keeps its own files
-security.js      Refuses changes sent from other websites
-test/            Automated tests (npm test)
-public/          The web app: index.html, style.css, and js/ with its code split by
-                 feature, loaded in order (main.js starts it). manifest.webmanifest
-                 and icons/ let phones add it to the home screen
-packaging/       The Windows installer (build.ps1, installer.iss, the tray app), the
-                 release notes script and the icon maker
-docs/            The README's pictures and the script that takes them
-TODO.md          Planned features
-```
+- [How it's put together](docs/ARCHITECTURE.md): the server's modules and the web
+  app's scripts, keeping devices in step, playing on other devices.
+- [API](docs/API.md): every endpoint with its payloads, the live events, and the
+  commands devices send each other.
+- [Configuration](docs/CONFIGURATION.md): environment variables, `settings.json`, and
+  what's kept where.
+- [Developing](docs/DEVELOPING.md): tests, screenshots and icons, building the
+  installer, and releasing.
+- [Changelog](CHANGELOG.md)
 
 ## Licence
 
