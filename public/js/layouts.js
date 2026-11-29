@@ -395,6 +395,15 @@ for (const btn of tabButtons) {
   });
 }
 
+// The name in the header goes Home, as on most sites. Opening it in a new tab or
+// window is left to the browser.
+document.querySelector('.brand-name')?.addEventListener('click', event => {
+  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  setTab('home');
+  window.scrollTo(0, 0);
+});
+
 // ---- Layout: list or grid of tiles ----
 // Each device remembers its choice. In the grid, an album or playlist that is opened
 // spans the full width to show its songs.
