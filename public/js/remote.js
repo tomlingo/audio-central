@@ -17,7 +17,9 @@ async function remoteCall(action, args = {}) {
 
 // Start an album or playlist from its first song on whatever "Play on" is set to.
 // Unlike a song's ▶ button, this always starts over rather than pausing.
-function playAll(tracks, rows, playlistId = null) {
+// With queue: the songs are an order of their own (a shuffle), not an album's or a
+// playlist's, so another device is sent them all.
+function playAll(tracks, rows, playlistId = null, { queue = false } = {}) {
   if (!tracks.length) return;
   const first = 0;
   openFullPlayerSoon();
@@ -25,7 +27,7 @@ function playAll(tracks, rows, playlistId = null) {
   // computers too.
   if (isCarouselLayout()) fullPlayer.pending = true;
   if (target === 'client') clientPlayTrack(tracks, rows, first, playlistId);
-  else remotePlay(tracks, first, playlistId);
+  else remotePlay(tracks, first, playlistId, { queue });
 }
 
 function remotePlayClick(tracks, index, playlistId = null) {
@@ -39,10 +41,12 @@ function remotePlayClick(tracks, index, playlistId = null) {
 
 // The host gets the whole list of songs. Another device already has the albums
 // and playlists on its page, so it only needs to know which one and which song.
-function remotePlay(tracks, index, playlistId = null) {
+function remotePlay(tracks, index, playlistId = null, { queue = false } = {}) {
   if (target === 'host') {
-    const queue = tracks.map(t => ({ path: t.path, title: t.title, artist: t.artist, duration: t.duration }));
-    remoteCall('play', { queue, index, playlist: playlistId });
+    const songs = tracks.map(t => ({ path: t.path, title: t.title, artist: t.artist, duration: t.duration }));
+    remoteCall('play', { queue: songs, index, playlist: playlistId });
+  } else if (queue) {
+    remoteCall('play', { path: tracks[index].path, playlist: playlistId, index, paths: tracks.map(t => t.path) });
   } else {
     remoteCall('play', { path: tracks[index].path, playlist: playlistId, index });
   }

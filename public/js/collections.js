@@ -82,14 +82,23 @@ function renderCollectionsList() {
     box.checked = c.albums.includes(folder);
     box.addEventListener('change', () => putInCollection(c, box));
     label.append(box, el('span', 'collection-name', c.name), el('span', 'collection-count', albumCount(c.albums.length)));
-    const rename = iconButton('row-btn collection-rename', 'edit', `Rename ${c.name}`, () => startRename(li, c));
-    const remove = iconButton('row-btn collection-delete', 'trash', `Delete ${c.name}`, () => deleteCollection(c));
+    const rename = collectionAction('Rename', `Rename ${c.name}`, () => startRename(li, c));
+    const remove = collectionAction('Delete', `Delete ${c.name}`, () => deleteCollection(c));
     li.append(label, rename, remove);
     return li;
   }));
 }
 
 const albumCount = n => `${n} ${n === 1 ? 'album' : 'albums'}`;
+
+// A small text button on a collection's row (Rename, Delete).
+function collectionAction(text, label, onClick) {
+  const btn = el('button', 'collection-action', text);
+  btn.type = 'button';
+  btn.setAttribute('aria-label', label);
+  btn.addEventListener('click', onClick);
+  return btn;
+}
 
 async function putInCollection(collection, box) {
   box.disabled = true;

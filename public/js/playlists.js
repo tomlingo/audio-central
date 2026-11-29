@@ -147,6 +147,7 @@ function renderPlaylist(list) {
   const del = el('button', 'section-btn danger', 'Delete playlist');
   del.type = 'button';
   del.addEventListener('click', () => deletePlaylist(list));
+  if (tracks.length) tools.append(shuffleButton(list.name, tracks, list.id));
   tools.append(rename, del);
   details.append(tools);
   return details;

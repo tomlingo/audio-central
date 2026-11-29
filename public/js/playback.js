@@ -301,6 +301,16 @@ askUi.dialog.addEventListener('close', () => {
 function runCommand(cmd) {
   switch (cmd.action) {
     case 'play': {
+      // A queue of its own (a shuffle): the songs in the order sent, skipping any
+      // this page doesn't know.
+      if (Array.isArray(cmd.paths)) {
+        const entries = cmd.paths.map(p => songsByPath.get(p)).filter(Boolean);
+        if (!entries.length) return;
+        if (target !== 'client') setTarget('client', { stopOther: false });
+        const start = Math.max(0, entries.findIndex(e => e.tracks[e.index].path === cmd.path));
+        clientPlayTrack(entries.map(e => e.tracks[e.index]), entries.map(e => e.rows[e.index]), start, cmd.playlist ?? null);
+        break;
+      }
       // Show what's playing here, whatever this page was set to play on before.
       const view = cmd.playlist && playlistState.views.get(cmd.playlist);
       const index = view ? view.tracks.findIndex(t => t.path === cmd.path) : -1;

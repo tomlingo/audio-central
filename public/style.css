@@ -4144,11 +4144,14 @@ html[data-tab="home"]:not(.mobile-ui).layout-carousel main {
   margin: 0.25rem 0;
 }
 
-.collection-row .icon-btn {
+.collections-dialog .collection-action {
+  flex-shrink: 0;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.8rem;
   color: var(--muted);
 }
 
-.collection-row .icon-btn:hover {
+.collections-dialog .collection-action:hover {
   color: var(--text);
 }
 
@@ -4165,4 +4168,52 @@ html[data-tab="home"]:not(.mobile-ui).layout-carousel main {
 .collections-new input {
   flex: 1;
   min-width: 0;
+}
+
+/* ---- Shuffle ---- */
+.shuffle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Shuffle what's showing: beside the layout buttons */
+.shuffle-shown {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 2.3rem;
+  padding: 0 0.8rem;
+  border: none;
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--text-soft);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.shuffle-shown:hover:not(:disabled) {
+  background: var(--raised);
+  color: var(--accent);
+}
+
+.shuffle-shown:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.shuffle-shown[hidden] {
+  display: none;
+}
+
+/* Narrow phones: just the icon */
+@media (max-width: 440px) {
+  .shuffle-shown span {
+    display: none;
+  }
+
+  .shuffle-shown {
+    padding: 0 0.6rem;
+  }
 }

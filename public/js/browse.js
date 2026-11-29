@@ -160,6 +160,7 @@ function applySearch() {
     browse.empty.textContent = 'No favourite albums yet. Tap ☆ on an album to add it.';
   }
   afterLibraryChange();
+  updateShuffleShown();   // what the shuffle button plays follows what's showing
 }
 
 // ---- Browsing by artist, genre or decade ----
@@ -343,29 +344,42 @@ function enterLevel(level, container) {
 function renderRoot() {
   const albums = sortedAlbums();
   const groupCount = mode => new Set(albums.flatMap(a => groupsOf(a.album, mode).map(g => g.key))).size;
-  // One cover per group (an artist's first album, say), up to four.
-  const groupArt = mode => {
-    const seen = new Set();
-    const art = [];
-    for (const a of albums) {
-      const key = groupsOf(a.album, mode)[0]?.key;
-      if (a.album.art && !seen.has(key)) {
-        seen.add(key);
-        art.push(a.album.art);
-      }
-      if (art.length === 4) break;
-    }
-    return art;
+  // Each choice shows up to four covers, preferring ones no earlier choice shows, so
+  // the choices don't all start with the same (alphabetically first) album.
+  const used = new Set();
+  const pick = candidates => {
+    const unique = [...new Set(candidates.filter(Boolean))];
+    const chosen = [...unique.filter(src => !used.has(src)), ...unique.filter(src => used.has(src))].slice(0, 4);
+    chosen.forEach(src => used.add(src));
+    return chosen;
   };
+  // Covers from different groups first: each group's first album, then each group's
+  // second... Albums in no group (no collection, say) aren't counted.
+  const groupArt = mode => {
+    const byGroup = new Map();
+    for (const a of albums) {
+      for (const g of groupsOf(a.album, mode)) {
+        if (!byGroup.has(g.key)) byGroup.set(g.key, []);
+        byGroup.get(g.key).push(a.album.art);
+      }
+    }
+    const lists = [...byGroup.values()];
+    const longest = Math.max(0, ...lists.map(l => l.length));
+    const interleaved = [];
+    for (let i = 0; i < longest; i++) for (const l of lists) if (l[i]) interleaved.push(l[i]);
+    return pick(interleaved);
+  };
+  // All albums: covers spread across the whole library, not just the first few.
+  const spread = list => [0, 1, 2, 3].map(i => list[Math.floor((i * list.length) / 4)]).concat(list);
   const favourites = albums.filter(a => isFavourite(albumKey(a.album)));
   const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const choices = [
-    { mode: 'all', sub: count(albums.length, 'album', 'albums'), art: albums.map(a => a.album.art).filter(Boolean).slice(0, 4) },
+    { mode: 'all', sub: count(albums.length, 'album', 'albums'), art: pick(spread(albums.map(a => a.album.art).filter(Boolean))) },
     { mode: 'artist', sub: count(groupCount('artist'), 'artist', 'artists'), art: groupArt('artist') },
     { mode: 'genre', sub: count(groupCount('genre'), 'genre', 'genres'), art: groupArt('genre') },
     { mode: 'decade', sub: count(groupCount('decade'), 'decade', 'decades'), art: groupArt('decade') },
     { mode: 'collection', sub: count(groupCount('collection'), 'collection', 'collections'), art: groupArt('collection') },
-    { mode: 'favourites', sub: count(favourites.length, 'album', 'albums'), art: favourites.map(a => a.album.art).filter(Boolean).slice(0, 4) },
+    { mode: 'favourites', sub: count(favourites.length, 'album', 'albums'), art: pick(favourites.map(a => a.album.art)) },
   ];
   tree.root.replaceChildren(...choices.map(choice => {
     const card = el('button', 'group-row carousel-card root-card');
@@ -446,11 +460,17 @@ function renderGroupList() {
     : (x, y) => (x.key === '~none') - (y.key === '~none') || x.key.localeCompare(y.key);
   // Searching a list of groups looks at their names ("hi" finds Hippie Death Cult).
   const named = [...groups.values()].filter(g => terms.every(term => searchText(g.name).includes(term)));
+  // Each group's cover is the first of its albums whose cover no earlier card shows
+  // (an album tagged Metal, Pop and Rock would otherwise be the cover of all three).
+  const usedCovers = new Set();
   const rows = named.sort(order).map(g => {
     const row = el('button', 'group-row carousel-card');
     row.type = 'button';
     row.dataset.key = g.key;
-    row.append(coverImage(g.albums.find(a => a.art)?.art, 'group-cover'));
+    const covers = g.albums.map(a => a.art).filter(Boolean);
+    const cover = covers.find(src => !usedCovers.has(src)) ?? covers[0];
+    if (cover) usedCovers.add(cover);
+    row.append(coverImage(cover, 'group-cover'));
     const text = el('span', 'group-text');
     text.append(el('span', 'group-name', g.name), el('span', 'group-count', `${g.albums.length} ${g.albums.length === 1 ? 'album' : 'albums'}`));
     row.append(text);

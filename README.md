@@ -68,6 +68,9 @@ shelf is a row of covers that scrolls sideways, whichever layout you use.
 - **Plays nearly anything:** MP3, AAC, FLAC, Ogg, Opus, WAV and Apple Lossless. Apple
   Lossless is converted for browsers that can't play it.
 - **Playlists**, shared by everyone at home.
+- **Shuffle** an album or a playlist, or everything you're looking at: all albums, a
+  genre, artist, decade or collection, your favourites, or a search's results (the
+  shuffle button beside the layout buttons). It works wherever you're playing.
 
 ![The full-screen player](docs/images/player.jpg)
 
