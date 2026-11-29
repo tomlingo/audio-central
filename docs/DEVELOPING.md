@@ -37,7 +37,7 @@ Things to know when changing code:
 - **The web app has no build step.** Its scripts are classic scripts sharing one
   scope, loaded in the order in `index.html` (see [ARCHITECTURE.md](ARCHITECTURE.md)).
   A new script needs a `<script>` tag there.
-- **Colours** come from the named colours at the top of `style.css`; use those
+- **Colours** come from the named colours in `style.css` (the "Colours" block); use those
   rather than new colour values.
 - **Writing style:** comments and messages are plain, short sentences, the way the
   existing ones are.

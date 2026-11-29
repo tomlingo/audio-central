@@ -1,0 +1,69 @@
+# Audio Central
+
+A home music server for one household: a Node.js server (Express 5, no database)
+and a web app with no build step, on Windows. GPL-3.0-or-later, not a commercial
+product. Paid phone apps may come later and would use the HTTP API.
+
+Read these before exploring the code:
+- `docs/ARCHITECTURE.md`: what each server module and web-app script does, how devices
+  stay in step, "Play on".
+- `docs/API.md`: every endpoint, payload, live event and device command.
+- `docs/CONFIGURATION.md`: environment variables, `settings.json`, where data lives.
+- `docs/DEVELOPING.md`: tests, pictures, building the installer, releasing.
+
+## Product rules (decided; don't undo without asking)
+
+- **Home network only.** No accounts, no outside access, nothing exposed to the
+  internet. Plain `http` on port 3000.
+- **Shared by the household.** Playlists, collections, favourites and plays belong to
+  everyone. Each device keeps only its own preferences (local storage).
+- **Host-only features.** Settings, Edit album, Change cover and clearing converted
+  songs work only on the computer running Audio Central. Edit album and Change cover
+  are computers only, not phones.
+- **No downloads.** Phone downloads, offline mode and the https address were removed
+  in 0.3.0. The code is in the `v0.2.0` tag, and `TODO.md` says what to rethink first.
+- **Layouts.** The carousel is for computers and tablets held sideways, never phones.
+  It browses in levels and has no search: typing jumps instead. Home is always rows of
+  covers, at the grid's width, in every layout.
+- **Colours** come from the named colours in `public/style.css` (the `:root` block
+  under "Colours: Storm and coral"). Never add raw colour values.
+- **The music folder is the user's.** Write to it only for CD rips, Edit album and
+  Change cover.
+
+## Code
+
+- **Web app:** classic scripts (not modules) sharing one global scope, loaded in the
+  order in `public/index.html`. A new script needs a `<script>` tag there. Shared
+  helpers are in `public/js/core.js` (`el`, `postJson`, `fetchQuick`, `ICONS`).
+- **Server:** ES modules. Stores save JSON through `jsonfile.js`. Routes are in
+  `server.js`; `test/docs.test.js` fails if `docs/API.md` doesn't list every route.
+- **Comments and UI text:** plain, short sentences in British spelling (colour,
+  favourites). Sentence case. No "successfully", "please" or exclamation marks. Error
+  messages say what happened and what to do.
+
+## Checking changes
+
+- `npm test` runs the tests (Node's test runner; throwaway folders, never real music).
+- **Use a test copy, never the real data.** Run a second server with
+  `AUDIO_CENTRAL_HOME` pointing at a scratch folder, `PORT` 3001 or higher, and
+  `CD_RIPPING=off`. See `docs/CONFIGURATION.md`.
+- **Don't play through the computer's speakers** while testing: capture what would be
+  sent to `/api/host/play` instead.
+- **Screenshots only for visual changes.** For logic, check state with JavaScript in
+  the page. The carousel needs a wide viewport (at least 1200 pixels).
+- Shell commands run on Windows. Git's "LF will be replaced by CRLF" warnings are
+  harmless.
+
+## Git and releases
+
+- **Work on a branch** (`feature/…`, `docs/…`, `refactor/…`, `release/x.y.z`) and
+  merge into `main` with `--no-ff`. **Never delete branches**, local or remote.
+- **Commit, push, merge and release only when asked.** Every change gets a line under
+  `## [Unreleased]` in `CHANGELOG.md` (Added, Changed, Fixed or Removed).
+- **Releasing:** on `release/x.y.z`, run `npm version x.y.z --no-git-tag-version`.
+  Move the Unreleased notes under `## [x.y.z] - <date>` and update the links at the
+  bottom. Merge into `main`, then `git tag -a vx.y.z -m "Audio Central x.y.z"` and push
+  the tag. GitHub (`.github/workflows/release.yml`) tests, builds the installer and
+  publishes the release. Check it with the GitHub API; the `gh` CLI isn't installed.
+- **Versions:** until 1.0, a new feature is a minor version and fixes alone are a
+  patch.
