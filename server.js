@@ -663,7 +663,9 @@ const hostAction = action => (req, res) => {
     action(req.body || {});
     res.json(hostPlayer.state());
   } catch (err) {
-    res.status(400).json({ error: err.message, ...hostPlayer.state() });
+    // The state first: it has an `error` of its own (usually null), which mustn't
+    // hide this one.
+    res.status(400).json({ ...hostPlayer.state(), error: err.message });
   }
 };
 app.post('/api/host/play', hostAction(b => hostPlayer.play(b.queue, Number(b.index), b.playlist)));
