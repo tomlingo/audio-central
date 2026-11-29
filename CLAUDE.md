@@ -49,6 +49,11 @@ Read these before exploring the code:
   `CD_RIPPING=off`. See `docs/CONFIGURATION.md`.
 - **Don't play through the computer's speakers** while testing: capture what would be
   sent to `/api/host/play` instead.
+- **Quick builds are fine; the installer isn't.** "No build step" means the code that
+  runs is the code in the repo, not a ban on compiling. A compile or check that takes
+  seconds (a type check, say) is fine, and worth running to confirm it succeeds.
+  Don't build the installer (`packaging\windows\build.ps1`) unless asked: it's slow,
+  and GitHub builds it for releases.
 - **Screenshots only for visual changes.** For logic, check state with JavaScript in
   the page. The carousel needs a wide viewport (at least 1200 pixels).
 - Shell commands run on Windows. Git's "LF will be replaced by CRLF" warnings are
