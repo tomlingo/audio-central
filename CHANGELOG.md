@@ -6,6 +6,10 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Clicking "Audio Central" in the header goes to Home, at the top of the page.
+
 ### Fixed
 
 - The Play on button is readable again while music plays on another device or the
