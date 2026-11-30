@@ -47,6 +47,10 @@ Read these before exploring the code:
 - **Use a test copy, never the real data.** Run a second server with
   `AUDIO_CENTRAL_HOME` pointing at a scratch folder, `PORT` 3001 or higher, and
   `CD_RIPPING=off`. See `docs/CONFIGURATION.md`.
+- **Run from the Claude desktop app, `%LOCALAPPDATA%` is redirected** into the app's own
+  storage (`%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Local`). A server started from
+  there doesn't use the real data, and what you see there may not be what the
+  household's server sees. Never start the real server from inside the app.
 - **Don't play through the computer's speakers** while testing: capture what would be
   sent to `/api/host/play` instead.
 - **Quick builds are fine; the installer isn't.** "No build step" means the code that

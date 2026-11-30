@@ -92,6 +92,9 @@ player. Add Audio Central to the home screen to open it like an app.
   saved into the music files' own tags, with the audio copied untouched, and the
   album's folder and files can be renamed to match ("Artist - Album (Year)\01
   Title.flac"), with a preview first.
+- **Backups** of your playlists, collections, favourites and plays are saved every
+  day. **Settings** downloads one to keep somewhere safe and restores any of them;
+  see [Your music and your data](#your-music-and-your-data).
 
 ## Install on Windows
 
