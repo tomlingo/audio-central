@@ -51,10 +51,10 @@ open. It's made for your home network: nothing is exposed to the internet.
 
 ![Home: recently played, recently added and favourites](docs/images/home.jpg)
 
-Home has shelves of recently played and recently added albums, your favourites (the ☆
-on any album or playlist), and albums you haven't played in months. Favourites and
-plays belong to the whole household, so everyone's devices show the same shelves. Each
-shelf is a row of covers that scrolls sideways, whichever layout you use.
+Home has shelves of recently played and recently added albums, and your favourites
+(the ☆ on any album or playlist). Favourites and plays belong to the whole household,
+so everyone's devices show the same shelves. Each shelf is a row of covers that
+scrolls sideways, whichever layout you use.
 
 ### Play anywhere in the house
 
