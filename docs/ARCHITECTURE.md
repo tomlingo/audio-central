@@ -53,6 +53,7 @@ lives in files on the computer running it.
 | `playlists.js` | Playlists, one JSON file each. |
 | `collections.js` | Collections, in one JSON file. |
 | `activity.js` | Favourites and plays, in one JSON file. |
+| `backup.js` | Backups of the playlists, collections, favourites and plays (and the CD options) in one JSON file: one a day in `data\backups`, downloading one, and restoring, which saves how things were first. |
 | `security.js` | Refuses changes that a browser says come from another website. |
 | `jsonfile.js` | Saving JSON files safely, one save at a time (used by every store). |
 | `version.js` | Audio Central's version, and how it names itself to MusicBrainz. |
@@ -60,6 +61,8 @@ lives in files on the computer running it.
 Every store that writes JSON (`playlists.js`, `collections.js`, `activity.js`,
 `settings.js`, and the library index) does it through `jsonfile.js`: a temporary file
 renamed over the old one, one save at a time, so a crash never leaves half a file.
+`backup.js` reads those same stores for a backup, and restoring replaces what each
+store holds (`replaceAll` and `replace`), so every page sees the change at once.
 
 ### Keeping pages in step
 
@@ -114,7 +117,7 @@ one global scope, loaded in this order:
 | `full-player.js` | The full-screen player and its slide animations. |
 | `connection.js` | Choosing where to play, the event stream, and the "can't reach Audio Central" notice. |
 | `cd.js` | The CD panel and ripping. |
-| `settings.js` | Settings, short messages (toasts), the converted-songs summary, confirmations. |
+| `settings.js` | Settings, short messages (toasts), the converted-songs summary, backups (download, restore, the list kept), confirmations. |
 | `library.js` | Drawing albums and songs, the now-playing highlight, colours taken from covers. |
 | `playlists.js` | Playlists. |
 | `browse.js` | Search, sorting, browsing by artist, genre, decade or collection, the carousel's levels and trail, the A–Z bar. |

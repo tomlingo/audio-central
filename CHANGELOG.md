@@ -6,6 +6,11 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-29
+
+Backups of your playlists, collections, favourites and plays, a simpler Home, and
+two fixes.
+
 ### Added
 
 - Clicking "Audio Central" in the header goes to Home, at the top of the page.
@@ -182,7 +187,8 @@ The first version: a home music server played through a web app, run from source
   network, so phones can install the app and download albums and playlists to play
   offline.
 
-[Unreleased]: https://github.com/tomlingo/audio-central/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/tomlingo/audio-central/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/tomlingo/audio-central/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/tomlingo/audio-central/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/tomlingo/audio-central/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/tomlingo/audio-central/compare/v0.3.0...v0.4.0
