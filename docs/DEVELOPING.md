@@ -90,4 +90,5 @@ is a minor version (0.6.0) and a fix alone is a patch (0.5.1).
 ## Branches
 
 Work happens on a branch (`feature/...`, `docs/...`, `release/...`), merged into
-`main` with a merge commit. Old branches are kept.
+`main` with a merge commit. Once merged and pushed, the branch is deleted, here and on
+GitHub: the merge commit keeps its history, and each release has its tag (`v0.5.1`).

@@ -62,7 +62,9 @@ Read these before exploring the code:
 ## Git and releases
 
 - **Work on a branch** (`feature/…`, `docs/…`, `refactor/…`, `release/x.y.z`) and
-  merge into `main` with `--no-ff`. **Never delete branches**, local or remote.
+  merge into `main` with `--no-ff`. Once it's merged and `main` is pushed, **delete the
+  branch**, locally and on GitHub; the merge commit keeps its history. Never delete a
+  branch that isn't merged without asking. Releases are kept as tags (`vX.Y.Z`).
 - **Commit, push, merge and release only when asked.** Every change gets a line under
   `## [Unreleased]` in `CHANGELOG.md` (Added, Changed, Fixed or Removed).
 - **Releasing:** on `release/x.y.z`, run `npm version x.y.z --no-git-tag-version`.
