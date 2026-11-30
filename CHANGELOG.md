@@ -10,6 +10,11 @@ All notable changes to Audio Central are listed here. The format follows
 
 - Clicking "Audio Central" in the header goes to Home, at the top of the page.
 
+### Changed
+
+- Home no longer shows the list, grid and carousel buttons: Home looks the same in
+  every layout, so they did nothing there.
+
 ### Fixed
 
 - The Play on button is readable again while music plays on another device or the
