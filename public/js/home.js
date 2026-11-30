@@ -2,16 +2,14 @@
 //
 // Favourites (the ☆ on albums and playlists) and what's been played are the whole
 // household's, kept on the server. Home shows shelves of them: recently played,
-// recently added, favourites, and albums to rediscover.
+// recently added and favourites.
 
 const activity = { favourites: [], played: {}, loaded: false };
 const homeUi = {
   shelves: document.getElementById('home-shelves'),
-  rediscover: null,   // the order albums are suggested in, picked once per visit
   stale: false,       // something changed while Home wasn't showing: redraw on opening it
 };
 const PLAYED_AFTER_SECONDS = 30;
-const REDISCOVER_AFTER_DAYS = 90;
 const SHELF_SIZE = 20;
 
 async function loadActivity() {
@@ -120,24 +118,16 @@ function renderHome() {
     return;
   }
   homeUi.stale = false;
-  const now = Date.now();
   const items = keys => keys.map(homeItem).filter(Boolean);
 
   const recent = items(Object.entries(activity.played).sort((a, b) => b[1].at - a[1].at).map(([key]) => key)).slice(0, SHELF_SIZE);
   const added = items([...browse.albums].sort((a, b) => (b.album.added ?? 0) - (a.album.added ?? 0)).map(a => albumKey(a.album))).slice(0, SHELF_SIZE);
   const favourites = items(activity.favourites);
-  // Albums not played for a while (or ever), in an order picked once per visit.
-  if (!homeUi.rediscover || homeUi.rediscover.length !== browse.albums.length) {
-    homeUi.rediscover = browse.albums.map(a => albumKey(a.album)).sort(() => Math.random() - 0.5);
-  }
-  const forgotten = key => (now - (activity.played[key]?.at ?? 0)) > REDISCOVER_AFTER_DAYS * 86400000;
-  const rediscover = items(homeUi.rediscover.filter(forgotten)).slice(0, 12);
 
   homeUi.shelves.replaceChildren(
     shelf('Recently played', recent, 'Albums and playlists you play show up here.'),
     shelf('Recently added', added, 'Nothing added yet.'),
     shelf('Favourites', favourites, 'Tap ☆ on an album or playlist to keep it here.'),
-    shelf('Rediscover', rediscover, 'You’ve played everything lately. Impressive.'),
   );
 }
 

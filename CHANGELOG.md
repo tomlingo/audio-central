@@ -15,6 +15,11 @@ All notable changes to Audio Central are listed here. The format follows
 - Home no longer shows the list, grid and carousel buttons: Home looks the same in
   every layout, so they did nothing there.
 
+### Removed
+
+- Home's Rediscover shelf (albums not played for three months). Home now has
+  Recently played, Recently added and Favourites.
+
 ### Fixed
 
 - The Play on button is readable again while music plays on another device or the
