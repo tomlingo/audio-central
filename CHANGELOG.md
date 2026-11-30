@@ -9,6 +9,10 @@ All notable changes to Audio Central are listed here. The format follows
 ### Added
 
 - Clicking "Audio Central" in the header goes to Home, at the top of the page.
+- Backups of playlists, collections, favourites and plays (and the CD options). One is
+  saved each day in `data\backups`, and the last 14 are kept. Settings on the host
+  downloads one, and restores one from a file or from those kept; restoring saves how
+  things were first, so it can be undone.
 
 ### Changed
 

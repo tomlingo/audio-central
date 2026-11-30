@@ -22,18 +22,34 @@ export class Activity {
 
   load() {
     try {
-      const data = JSON.parse(fs.readFileSync(this.file, 'utf8'));
-      return {
-        favourites: Array.isArray(data.favourites) ? data.favourites.filter(k => KEY.test(k)) : [],
-        played: data.played && typeof data.played === 'object' ? data.played : {},
-      };
+      return Activity.tidy(JSON.parse(fs.readFileSync(this.file, 'utf8')));
     } catch {
       return { favourites: [], played: {} };
     }
   }
 
+  // Favourites and plays as saved (or from a backup), leaving out anything that isn't one.
+  static tidy(data) {
+    const played = {};
+    if (data?.played && typeof data.played === 'object' && !Array.isArray(data.played)) {
+      for (const [key, p] of Object.entries(data.played)) {
+        if (KEY.test(key) && p && Number.isFinite(p.at) && Number.isFinite(p.count)) played[key] = { at: p.at, count: p.count };
+      }
+    }
+    return {
+      favourites: Array.isArray(data?.favourites) ? [...new Set(data.favourites.filter(k => typeof k === 'string' && KEY.test(k)))] : [],
+      played,
+    };
+  }
+
   save() {
     return this.inTurn(() => writeJson(this.file, this.data));
+  }
+
+  // Restoring a backup: these favourites and plays, and no others.
+  async replace(state) {
+    this.data = Activity.tidy(state);
+    await this.save();
   }
 
   state() {

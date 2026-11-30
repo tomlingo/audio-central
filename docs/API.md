@@ -11,7 +11,7 @@ a script) can use it too.
 - [Live events](#live-events) · [Devices and remote control](#devices-and-remote-control)
 - [Library and songs](#library-and-songs) · [Covers](#covers) · [Edit album](#edit-album)
 - [Converted songs](#converted-songs) · [Playlists](#playlists) · [Collections](#collections)
-- [Favourites and plays](#favourites-and-plays) · [Settings](#settings) · [CD ripping](#cd-ripping)
+- [Favourites and plays](#favourites-and-plays) · [Backups](#backups) · [Settings](#settings) · [CD ripping](#cd-ripping)
 - [The computer's speakers](#the-computers-speakers)
 
 ## Conventions
@@ -335,6 +335,33 @@ The whole household's, in `data\activity.json`.
 
 A page reports a play once a song has played 30 seconds; the server counts music on
 the computer's speakers itself. Both send an `activity` event.
+
+## Backups
+
+A backup holds the household's playlists, collections, favourites and plays, and the
+CD options, in one JSON file. The music folder isn't in it: it belongs to the computer.
+The server saves one a day in `data\backups` and keeps the last 14, and saves one before
+every restore (the last 5 are kept).
+
+```json
+{
+  "app": "Audio Central", "format": 1, "version": "0.5.1", "created": "2026-11-29T09:30:00.000Z",
+  "playlists": [playlist], "collections": [collection],
+  "activity": { "favourites": [], "played": {} },
+  "settings": { "cdFormat": "aac", "cdAutoRip": true, "cdEject": true }
+}
+```
+
+| Endpoint | Body | Response |
+| --- | --- | --- |
+| `GET /api/backup` | | a backup made now, as a file to save (`audio-central-<date>.json`) |
+| `GET /api/backups` · host only | | `{ "folder", "backups": [{ "name", "created", "bytes", "beforeRestore" }] }`, newest first |
+| `POST /api/backups/restore` · host only | `{ "name" }` (a backup kept on the host) or `{ "backup" }` (the file's contents, up to 50 MB) | `{ "playlists", "collections", "favourites", "played", "savedBefore" }` |
+
+Restoring replaces the playlists, collections, favourites and plays with the backup's
+(each playlist keeps its id), after saving how things were as `savedBefore`. Every page
+gets `playlists-changed`, `collections`, `activity` and `cd` events. `400` for a file
+that isn't a backup, or one made by a newer version; `404` for an unknown `name`.
 
 ## Settings
 

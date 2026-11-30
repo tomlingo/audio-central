@@ -258,6 +258,20 @@
           <button type="button" id="cache-clear" class="danger" disabled>Clear converted songs</button>
         </div>
       </fieldset>
+      <fieldset class="settings-group">
+        <legend>Backups</legend>
+        <p class="settings-note">Playlists, collections, favourites and plays are backed up on this computer once a day, and the last 14 are kept. Download one to keep a copy somewhere else as well.</p>
+        <div class="backup-row">
+          <button type="button" id="backup-download">Download a backup</button>
+          <button type="button" id="backup-restore-file">Restore from a file…</button>
+          <input type="file" id="backup-file" accept=".json,application/json" hidden>
+        </div>
+        <details class="settings-help backup-kept">
+          <summary id="backup-kept-title">Backups on this computer</summary>
+          <ul id="backup-list" class="backup-list"></ul>
+          <p id="backup-folder" class="settings-note backup-folder"></p>
+        </details>
+      </fieldset>
       </div>
       <p id="settings-message" class="settings-message" role="status"></p>
       <div class="dialog-actions">

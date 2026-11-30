@@ -164,4 +164,35 @@ export class Playlists {
       await fsp.rm(this.file(id));
     });
   }
+
+  // Restoring a backup: these playlists, and no others. Each keeps its id and dates;
+  // one without a usable id gets a new one, and one without a name is skipped.
+  // Returns how many there are now.
+  replaceAll(lists) {
+    return this.change(async () => {
+      const keep = new Set();
+      for (const p of Array.isArray(lists) ? lists : []) {
+        let name;
+        try {
+          name = cleanName(p?.name);
+        } catch {
+          continue;
+        }
+        const id = ID_PATTERN.test(String(p.id)) && !keep.has(p.id) ? p.id : crypto.randomBytes(6).toString('hex');
+        const now = new Date().toISOString();
+        await this.write({
+          id,
+          name,
+          created: typeof p.created === 'string' ? p.created : now,
+          updated: typeof p.updated === 'string' ? p.updated : now,
+          tracks: (Array.isArray(p.tracks) ? p.tracks : []).map(cleanTrack).filter(Boolean),
+        });
+        keep.add(id);
+      }
+      for (const name of await fsp.readdir(this.dir)) {
+        if (/^[0-9a-f]{12}\.json$/.test(name) && !keep.has(name.slice(0, 12))) await fsp.rm(path.join(this.dir, name), { force: true });
+      }
+      return keep.size;
+    });
+  }
 }
