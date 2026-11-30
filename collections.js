@@ -41,23 +41,34 @@ export class Collections {
 
   load() {
     try {
-      const data = JSON.parse(fs.readFileSync(this.file, 'utf8'));
-      return (Array.isArray(data) ? data : [])
-        .filter(c => c && ID.test(c.id) && typeof c.name === 'string')
-        .map(c => ({
-          id: c.id,
-          name: c.name,
-          albums: Array.isArray(c.albums) ? [...new Set(c.albums.filter(f => typeof f === 'string'))] : [],
-          created: c.created ?? null,
-          updated: c.updated ?? null,
-        }));
+      return Collections.tidy(JSON.parse(fs.readFileSync(this.file, 'utf8')));
     } catch {
       return [];
     }
   }
 
+  // Collections as saved (or from a backup), leaving out anything that isn't one.
+  static tidy(data) {
+    return (Array.isArray(data) ? data : [])
+      .filter(c => c && ID.test(c.id) && typeof c.name === 'string')
+      .map(c => ({
+        id: c.id,
+        name: c.name,
+        albums: Array.isArray(c.albums) ? [...new Set(c.albums.filter(f => typeof f === 'string'))] : [],
+        created: c.created ?? null,
+        updated: c.updated ?? null,
+      }));
+  }
+
   save() {
     return this.inTurn(() => writeJson(this.file, this.list));
+  }
+
+  // Restoring a backup: these collections, and no others. Returns how many.
+  async replaceAll(list) {
+    this.list = Collections.tidy(list);
+    await this.save();
+    return this.list.length;
   }
 
   // Sorted by name, for showing.

@@ -39,7 +39,10 @@ async function openSettings() {
   settingsUi.nameInput.value = me.name;
   hostSettings.hidden = !isHost;
   showCdSettings(cdUi.state);
-  if (isHost) showCacheSummary();
+  if (isHost) {
+    showCacheSummary();
+    showBackups();
+  }
   for (const radio of document.querySelectorAll('input[name="remote-play"]')) {
     radio.checked = radio.value === me.remotePolicy;
   }
@@ -51,7 +54,10 @@ async function openSettings() {
     document.documentElement.classList.toggle('is-host', isHost);
     if (hostSettings.hidden === isHost) {
       hostSettings.hidden = !isHost;
-      if (isHost) showCacheSummary();
+      if (isHost) {
+        showCacheSummary();
+        showBackups();
+      }
     }
     settingsUi.savedMusicDir = s.musicDir ?? '';
     settingsUi.canEdit = s.canEdit;
@@ -184,6 +190,94 @@ cacheUi.clear.addEventListener('click', async () => {
     settingsMessage(`Couldn't clear converted songs: ${err.message}`, true);
   }
   showCacheSummary();
+});
+
+// ---- Backups (playlists, collections, favourites and plays) ----
+
+const backupUi = {
+  download: document.getElementById('backup-download'),
+  restoreFile: document.getElementById('backup-restore-file'),
+  file: document.getElementById('backup-file'),
+  title: document.getElementById('backup-kept-title'),
+  list: document.getElementById('backup-list'),
+  folder: document.getElementById('backup-folder'),
+};
+
+// "Sat 29 Nov 2026, 14:30", in this device's own way of writing dates.
+const backupDate = iso => new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+async function showBackups() {
+  try {
+    const res = await fetch('/api/backups');
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    backupUi.title.textContent = `Backups on this computer (${data.backups.length})`;
+    backupUi.folder.textContent = `Kept in ${data.folder}`;
+    const items = data.backups.map(b => {
+      const li = el('li', 'backup-item');
+      li.append(el('span', 'backup-when', `${backupDate(b.created)}${b.beforeRestore ? ' · before a restore' : ''}`));
+      const btn = el('button', null, 'Restore');
+      btn.type = 'button';
+      btn.addEventListener('click', () => restoreBackup({ name: b.name }, backupDate(b.created)));
+      li.append(btn);
+      return li;
+    });
+    if (!items.length) items.push(el('li', 'folder-empty', 'None yet: the first is made a few seconds after Audio Central starts.'));
+    backupUi.list.replaceChildren(...items);
+  } catch (err) {
+    backupUi.list.replaceChildren(el('li', 'folder-empty', `Couldn't list backups: ${err.message}`));
+  }
+}
+
+// body: { name } for a backup kept here, or { backup } for one read from a file.
+async function restoreBackup(body, when) {
+  const ok = await confirmAction({
+    title: 'Restore this backup?',
+    text: `The playlists, collections, favourites and plays from ${when} replace the ones you have now, on every device. ` +
+      'A backup of how things are now is saved first, so you can go back.',
+    ok: 'Restore',
+  });
+  if (!ok) return;
+  settingsMessage('Restoring…');
+  try {
+    const r = await postJson('/api/backups/restore', body);
+    settingsMessage(`Restored ${r.playlists} ${r.playlists === 1 ? 'playlist' : 'playlists'}, ` +
+      `${r.collections} ${r.collections === 1 ? 'collection' : 'collections'}, ` +
+      `${r.favourites} ${r.favourites === 1 ? 'favourite' : 'favourites'}, and plays for ${r.played} ` +
+      `${r.played === 1 ? 'album or playlist' : 'albums and playlists'}.`);
+  } catch (err) {
+    settingsMessage(`Couldn't restore: ${err.message}`, true);
+  }
+  showBackups();
+}
+
+backupUi.download.addEventListener('click', () => {
+  // The server names the file (audio-central-<date>.json) and the browser saves it.
+  const link = el('a');
+  link.href = '/api/backup';
+  link.download = '';
+  document.body.append(link);
+  link.click();
+  link.remove();
+});
+
+backupUi.restoreFile.addEventListener('click', () => backupUi.file.click());
+backupUi.file.addEventListener('change', async () => {
+  const file = backupUi.file.files[0];
+  backupUi.file.value = '';   // choosing the same file again still counts
+  if (!file) return;
+  let backup;
+  try {
+    backup = JSON.parse(await file.text());
+  } catch {
+    settingsMessage(`${file.name} isn't an Audio Central backup`, true);
+    return;
+  }
+  if (backup?.app !== 'Audio Central') {
+    settingsMessage(`${file.name} isn't an Audio Central backup`, true);
+    return;
+  }
+  restoreBackup({ backup }, backup.created ? backupDate(backup.created) : file.name);
 });
 
 document.getElementById('rescan-library').addEventListener('click', async event => {

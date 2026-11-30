@@ -18,6 +18,7 @@ import { canWriteTags, readTags, writeTags } from './tags.js';
 import { followsNaming, planNames, renameAlbum } from './names.js';
 import { Activity } from './activity.js';
 import { Collections } from './collections.js';
+import { Backups } from './backup.js';
 import { appPaths, defaultMusicDir, moveOldFiles } from './paths.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -58,6 +59,8 @@ const playlists = new Playlists(PLAYLIST_DIR);
 const activity = new Activity(DATA_DIR);
 // The household's own groups of albums.
 const collections = new Collections(DATA_DIR);
+// Backups of all of the above (and the CD options), one a day in data\backups.
+const backups = new Backups({ dir: path.join(DATA_DIR, 'backups'), playlists, collections, activity, settings });
 const library = new LibraryIndex({ root: musicDir, file: path.join(CACHE_DIR, 'library-index.json') });
 let albumsByFolder = new Map();   // album folder -> album, from the latest library scan
 
@@ -111,7 +114,10 @@ const cdRipper = new CdRipper({
 // Compress what's sent (the library list shrinks to about a tenth). Not the live
 // updates (compressing would hold them back) or audio (already compressed).
 app.use(compression({ filter: (req, res) => req.path !== '/api/events' && compression.filter(req, res) }));
-app.use(express.json());
+// A backup being restored can be much bigger than anything else that's sent.
+const readJson = express.json();
+const readBackupJson = express.json({ limit: '50mb' });
+app.use((req, res, next) => (req.path === '/api/backups/restore' ? readBackupJson : readJson)(req, res, next));
 
 app.use(sameOriginOnly);
 
@@ -555,6 +561,57 @@ setInterval(async () => {
   deviceHub.broadcast('activity', activity.state());
 }, 5000).unref();
 
+// ---- Backups: playlists, collections, favourites and plays ----
+
+// A backup made now, as a file to save.
+app.get('/api/backup', async (req, res) => {
+  try {
+    const data = await backups.snapshot();
+    res.attachment(backups.downloadName()).type('application/json').send(JSON.stringify(data, null, 2));
+  } catch (err) {
+    res.status(500).json({ error: `Couldn't make a backup: ${err.message}` });
+  }
+});
+
+// The backups kept on the host (one a day, and one before each restore).
+app.get('/api/backups', async (req, res) => {
+  if (!isFromHost(req)) return res.status(403).json({ error: 'Backups can only be seen on the host computer' });
+  try {
+    res.json({ folder: backups.dir, backups: await backups.list() });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Body: { name } (a backup kept on the host) or { backup } (one from a file).
+// Replaces the playlists, collections, favourites and plays; how things were is
+// saved first. Every page is told.
+app.post('/api/backups/restore', async (req, res) => {
+  if (!isFromHost(req)) return res.status(403).json({ error: 'Backups can only be restored on the host computer' });
+  try {
+    const data = req.body?.name ? await backups.read(req.body.name) : req.body?.backup;
+    const result = await backups.restore(data);
+    console.log(`Restored a backup: ${result.playlists} playlist(s), ${result.collections} collection(s); saved ${result.savedBefore} first`);
+    deviceHub.broadcast('playlists-changed', {});
+    deviceHub.broadcast('collections', collections.all());
+    deviceHub.broadcast('activity', activity.state());
+    deviceHub.broadcast('cd', cdRipper.state());
+    res.json(result);
+  } catch (err) {
+    if (!err.status) console.error(`Restoring a backup failed: ${err.message}`);
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+// Today's backup, made shortly after starting and checked for every hour after.
+function backUpToday() {
+  backups.saveDaily()
+    .then(name => name && console.log(`Backed up playlists, collections, favourites and plays: ${name}`))
+    .catch(err => console.error(`Couldn't make today's backup: ${err.message}`));
+}
+setTimeout(backUpToday, 10_000).unref();
+setInterval(backUpToday, 60 * 60 * 1000).unref();
+
 // ---- Settings ----
 // Anyone can see them; only the host computer itself can change them or browse its folders.
 
@@ -705,6 +762,7 @@ app.listen(PORT, () => {
   console.log(`Data: ${DATA_DIR}`);
   console.log(`Conversion cache: ${CACHE_DIR}`);
   console.log(`Playlists: ${PLAYLIST_DIR}`);
+  console.log(`Backups: ${backups.dir}`);
   console.log(FFMPEG ? `ffmpeg: ${FFMPEG}` : 'ffmpeg not found: Apple Lossless songs will not play');
   console.log(FFPLAY ? `ffplay: ${FFPLAY}` : 'ffplay not found: playing on the host is unavailable');
 });

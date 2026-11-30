@@ -21,6 +21,7 @@ Audio Central\
     playlists\<id>.json  one file per playlist
     collections.json     collections
     activity.json        favourites and plays
+    backups\             all of the above, one file a day (the last 14) and before restores
   cache\                 can be deleted: everything in it is rebuilt
     library-index.json   what the last scan found, so rescans only read changed files
     art-lookups.json     covers looked up online (and ones not found, retried later)

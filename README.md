@@ -118,12 +118,18 @@ or use Edit album or Change cover. Its own files are kept in
 
 | Folder | What's in it |
 | --- | --- |
-| `data\` | Playlists, collections, favourites and plays. **Back this up.** |
+| `data\` | Playlists, collections, favourites and plays, and `backups\` of them. |
 | `cache\` | Things that can be rebuilt, like converted songs. Safe to clear. |
 | `logs\` | What the server has been doing, for when something goes wrong. |
 | `settings.json` | The music folder and CD options. |
 
 Uninstalling leaves these alone. Delete the folder to remove them too.
+
+**Backups.** Once a day Audio Central saves a backup of your playlists, collections,
+favourites and plays in `data\backups`, and keeps the last 14. In **Settings** on the
+PC, **Download a backup** saves one wherever you like (another drive or computer is
+safest), and you can restore any backup from there too. Restoring saves how things
+were first, so it can be undone.
 
 ## Run it from source
 
