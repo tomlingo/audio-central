@@ -12,7 +12,8 @@
   then, if Inno Setup 6 is installed, makes dist\windows\AudioCentral-Setup-<version>.exe.
 
   Options:
-    -Version <x.y.z>      the version to build (default: package.json's). A release
+    -Version <x.y.z>      the version to build (default: the <Version> in
+                          server\AudioCentral.Server\AudioCentral.Server.csproj). A release
                           build from a tag passes the tag's version.
     -FfmpegDir <folder>   use the ffmpeg.exe (and any DLLs) in this folder instead of
                           downloading the pinned build below; its LICENSE and README
@@ -35,8 +36,8 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is much faster without it
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$package = Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json
-$version = if ($Version) { $Version } else { $package.version }
+$project = [xml](Get-Content (Join-Path $root 'server\AudioCentral.Server\AudioCentral.Server.csproj') -Raw)
+$version = if ($Version) { $Version } else { "$($project.Project.PropertyGroup.Version)".Trim() }
 $dist = Join-Path $root 'dist\windows'
 $stage = Join-Path $dist 'Audio Central'
 $downloads = Join-Path $root 'dist\downloads'

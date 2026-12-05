@@ -886,27 +886,6 @@ app.Lifetime.ApplicationStopping.Register(() =>
   watcher.Dispose();
 });
 
-// Started by the Windows tray app: it asks the server to stop by closing its input
-// (Windows has no gentle signal to send), and if the tray app goes away, so does the
-// server.
-if (Environment.GetEnvironmentVariable("AUDIO_CENTRAL_STDIN_STOP") == "1")
-{
-  new Thread(() =>
-  {
-    try
-    {
-      using var input = Console.OpenStandardInput();
-      var buffer = new byte[256];
-      while (input.Read(buffer) > 0) { }
-    }
-    catch
-    {
-      // Input gone: stop just the same.
-    }
-    app.Lifetime.StopApplication();
-  }) { IsBackground = true }.Start();
-}
-
 watcher.Watch(musicDir);
 
 // Scan in the background at startup, so the first page load is quick too.

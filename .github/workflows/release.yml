@@ -2,7 +2,7 @@
 # release with it, its notes taken from CHANGELOG.md and the installer's SHA-256.
 # A tag with a dash (v0.4.0-rc.1) makes a pre-release, to try things out first.
 #
-# To release: set the version in package.json (npm version 0.4.0 --no-git-tag-version),
+# To release: set <Version> in server/AudioCentral.Server/AudioCentral.Server.csproj,
 # move the changelog's Unreleased notes under the new version, merge into main, then
 #   git tag -a v0.4.0 -m "Audio Central 0.4.0" && git push origin v0.4.0
 name: Release
@@ -21,15 +21,9 @@ jobs:
       TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '26.13.1'
-          cache: npm
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: npm ci
-      - run: npm test
       # The C# tests make little songs with ffmpeg.
       - run: choco install ffmpeg -y --no-progress
       - run: dotnet test server
@@ -38,10 +32,11 @@ jobs:
         shell: pwsh
         run: |
           $version = $env:TAG.Substring(1)
-          $package = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          # A release's tag must match package.json; a pre-release may be ahead of it.
-          if (-not $version.Contains('-') -and $version -ne $package) {
-            throw "The tag $env:TAG doesn't match package.json's version ($package)"
+          $project = [xml](Get-Content server/AudioCentral.Server/AudioCentral.Server.csproj -Raw)
+          $set = "$($project.Project.PropertyGroup.Version)".Trim()
+          # A release's tag must match the project's version; a pre-release may be ahead of it.
+          if (-not $version.Contains('-') -and $version -ne $set) {
+            throw "The tag $env:TAG doesn't match the project's version ($set)"
           }
           "VERSION=$version" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
@@ -63,7 +58,7 @@ jobs:
         run: |
           $exe = "dist\windows\AudioCentral-Setup-$env:VERSION.exe"
           if (-not (Test-Path $exe)) { throw 'The installer was not made' }
-          node packaging/release-notes.mjs $env:VERSION $exe | Out-File notes.md -Encoding utf8
+          powershell -NoProfile -ExecutionPolicy Bypass -File packagingelease-notes.ps1 $env:VERSION $exe | Out-File notes.md -Encoding utf8
           if ($LASTEXITCODE -ne 0) { throw 'No release notes' }
           $flags = @()
           if ($env:VERSION.Contains('-')) { $flags += '--prerelease' }

@@ -47,7 +47,7 @@ function outputChoices() {
     name: hostDisplayName(),
     detail: remote.hostAvailable
       ? ['Plays through its speakers', playbackSummary(remote.hostState)]
-      : ['ffplay isn’t installed on the host'],
+      : ['Playing on its speakers is turned off'],
     disabled: !remote.hostAvailable,
   }];
   for (const [id, name] of devices) {

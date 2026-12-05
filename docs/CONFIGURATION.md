@@ -6,13 +6,8 @@ exactly what it keeps where.
 
 ## Where Audio Central keeps its files
 
-Never next to the program (which may be installed somewhere read-only), but in:
-
-| System | Settings and data | Cache |
-| --- | --- | --- |
-| Windows | `%LOCALAPPDATA%\Audio Central\` | `%LOCALAPPDATA%\Audio Central\cache\` |
-| macOS | `~/Library/Application Support/Audio Central/` | `~/Library/Caches/Audio Central/cache/` |
-| Linux | `$XDG_DATA_HOME/audio-central/` (`~/.local/share/...`) | `$XDG_CACHE_HOME/audio-central/cache/` (`~/.cache/...`) |
+Never next to the program (which may be installed somewhere read-only), but in
+`%LOCALAPPDATA%\Audio Central\`:
 
 ```
 Audio Central\
@@ -23,16 +18,16 @@ Audio Central\
     activity.json        favourites and plays
     backups\             all of the above, one file a day (the last 14) and before restores
   cache\                 can be deleted: everything in it is rebuilt
-    library-index.json   what the last scan found, so rescans only read changed files
+    library-index-windows.json  what the last scan found, so rescans only read changed files
     art-lookups.json     covers looked up online (and ones not found, retried later)
     <hash>.m4a           Apple Lossless songs converted to AAC
     replaced-covers\     cover images Change cover moved aside (never deleted)
-  logs\                  the Windows tray app's server.log (and server.old.log)
+  logs\                  server.log (and server.old.log), when running by the clock
 ```
 
-Versions up to 0.1.0 kept `settings.json`, `data` and `cache` next to the program;
-they're moved here the first time a newer version starts (never into a folder chosen
-with the settings below, and never over files already there).
+Versions up to 0.1.0 kept `settings.json`, `data` and `cache` next to the program.
+Versions 0.2.0 to 0.6.0 moved them here when they started; from 0.7.0 they aren't
+moved, so update from 0.1.0 to 0.6.0 first.
 
 ## Environment variables
 
@@ -45,15 +40,17 @@ with the settings below, and never over files already there).
 | `CACHE_DIR` | `<home>\cache` | Just the cache folder. |
 | `SETTINGS_FILE` | `<home>\settings.json` | Just the settings file. |
 | `FFMPEG_PATH` | found automatically | ffmpeg. Otherwise: an `ffmpeg` folder next to the program (the installer's), then the PATH, then winget's install folder. |
-| `FFPLAY_PATH` | next to ffmpeg | ffplay, for playing on the computer's speakers. |
-| `CD_RIPPING` | on (Windows) | `off` turns CD ripping off, for example for a second test server. |
-| `AUDIO_CENTRAL_STDIN_STOP` | not set | `1`: the server stops cleanly when its input closes. Set by the Windows tray app. |
+| `CD_RIPPING` | on | `off` turns CD ripping off, for example for a second test server. |
+| `HOST_PLAYBACK` | on | `off` turns playing on the computer's speakers off. `silent` plays to nowhere, for trying things out. |
+| `TRAY` | on | `off` runs without the icon by the clock, writing to the console instead of `logs\server.log`. |
+| `AUDIO_CENTRAL_PUBLIC` | found automatically | The web app's folder. Otherwise: a `public` folder next to the program, or in a folder above it. |
 
 For example, a second copy for trying things out, with its own data, beside the real
 one:
 
 ```powershell
-$env:PORT = '3001'; $env:AUDIO_CENTRAL_HOME = "$env:TEMP\ac-test"; $env:CD_RIPPING = 'off'; npm start
+$env:PORT = '3001'; $env:AUDIO_CENTRAL_HOME = "$env:TEMP\ac-test"; $env:CD_RIPPING = 'off'; $env:HOST_PLAYBACK = 'silent'; $env:TRAY = 'off'
+& "$env:ProgramFiles\Audio Central\Audio Central.exe"
 ```
 
 ## settings.json

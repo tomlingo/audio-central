@@ -1,7 +1,8 @@
 # Audio Central
 
-A home music server for one household: a Node.js server (Express 5, no database)
-and a web app with no build step, on Windows. GPL-3.0-or-later, not a commercial
+A home music server for one household: a C# server (.NET 10, ASP.NET Core, no
+database) that uses Windows' own audio, media controls and CD drive, and a web app
+with no build step. GPL-3.0-or-later, not a commercial
 product. Paid phone apps may come later and would use the HTTP API.
 
 Read these before exploring the code:
@@ -35,24 +36,29 @@ Read these before exploring the code:
 - **Web app:** classic scripts (not modules) sharing one global scope, loaded in the
   order in `public/index.html`. A new script needs a `<script>` tag there. Shared
   helpers are in `public/js/core.js` (`el`, `postJson`, `fetchQuick`, `ICONS`).
-- **Server:** ES modules. Stores save JSON through `jsonfile.js`. Routes are in
-  `server.js`; `test/docs.test.js` fails if `docs/API.md` doesn't list every route.
+- **Server:** `server\AudioCentral.Server`, one program with its icon by the clock.
+  Stores save JSON through `Json.WriteFileAsync`, in the same shapes the old Node
+  server used (keep them). Routes are in `Program.cs`; a test fails if `docs/API.md`
+  doesn't list every route. The Node server is in the `v0.6.0` tag.
 - **Comments and UI text:** plain, short sentences in British spelling (colour,
   favourites). Sentence case. No "successfully", "please" or exclamation marks. Error
   messages say what happened and what to do.
 
 ## Checking changes
 
-- `npm test` runs the tests (Node's test runner; throwaway folders, never real music).
-- **Use a test copy, never the real data.** Run a second server with
-  `AUDIO_CENTRAL_HOME` pointing at a scratch folder, `PORT` 3001 or higher, and
-  `CD_RIPPING=off`. See `docs/CONFIGURATION.md`.
+- `dotnet test server` runs the tests (xUnit; throwaway folders, never real music).
+  `dotnet build server` builds.
+- **Use a test copy, never the real data.** Run a second server
+  (`server\AudioCentral.Server\bin\Debug\net10.0-windows10.0.19041.0\AudioCentral.exe`)
+  with `AUDIO_CENTRAL_HOME` pointing at a scratch folder, `PORT` 3001 or higher,
+  `CD_RIPPING=off`, `HOST_PLAYBACK=silent` and `TRAY=off`. See
+  `docs/CONFIGURATION.md`.
 - **Run from the Claude desktop app, `%LOCALAPPDATA%` is redirected** into the app's own
   storage (`%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Local`). A server started from
   there doesn't use the real data, and what you see there may not be what the
   household's server sees. Never start the real server from inside the app.
-- **Don't play through the computer's speakers** while testing: capture what would be
-  sent to `/api/host/play` instead.
+- **Don't play through the computer's speakers** while testing: `HOST_PLAYBACK=silent`
+  plays to nowhere at the right pace, so the host player can still be checked.
 - **Quick builds are fine; the installer isn't.** "No build step" means the code that
   runs is the code in the repo, not a ban on compiling. A compile or check that takes
   seconds (a type check, say) is fine, and worth running to confirm it succeeds.
@@ -71,7 +77,8 @@ Read these before exploring the code:
   branch that isn't merged without asking. Releases are kept as tags (`vX.Y.Z`).
 - **Commit, push, merge and release only when asked.** Every change gets a line under
   `## [Unreleased]` in `CHANGELOG.md` (Added, Changed, Fixed or Removed).
-- **Releasing:** on `release/x.y.z`, run `npm version x.y.z --no-git-tag-version`.
+- **Releasing:** on `release/x.y.z`, set `<Version>` in
+  `server/AudioCentral.Server/AudioCentral.Server.csproj`.
   Move the Unreleased notes under `## [x.y.z] - <date>` and update the links at the
   bottom. Merge into `main`, then `git tag -a vx.y.z -m "Audio Central x.y.z"` and push
   the tag. GitHub (`.github/workflows/release.yml`) tests, builds the installer and
