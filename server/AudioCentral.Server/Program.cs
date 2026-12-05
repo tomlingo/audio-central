@@ -42,6 +42,10 @@ var collections = new Collections(dataDir);
 var backups = new Backups(Path.Combine(dataDir, "backups"), playlists, collections, activity, settings);
 // Its own index file: the Node server's index holds different details.
 var library = new MusicLibrary(musicDir, Path.Combine(cacheDir, "library-index-windows.json"));
+// Album covers: from the album folder, the songs themselves, or MusicBrainz.
+var coverArt = new CoverArt(musicDir, cacheDir);
+// While Edit album saves, the folder watcher waits: the save rescans when it's done.
+var editingAlbum = 0;
 
 // Scan again and, if anything changed, tell open pages to refresh (without stopping
 // playback).
@@ -53,10 +57,13 @@ async Task<bool> RescanLibrary()
 }
 
 var watcher = new MusicWatcher(() =>
+{
+  if (Volatile.Read(ref editingAlbum) == 1) return;
   RescanLibrary().ContinueWith(t =>
   {
     if (t.Exception is not null) Console.Error.WriteLine($"Library rescan failed: {t.Exception.InnerException?.Message}");
-  }));
+  });
+});
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
 builder.Logging.SetMinimumLevel(LogLevel.Warning);
@@ -154,7 +161,8 @@ app.MapGet("/api/library", async (HttpContext c) =>
     var scanned = await library.Get();
     var albums = scanned.Select(a => a with
     {
-      Art = $"/api/art?folder={Uri.EscapeDataString(a.Folder)}",
+      // The version makes pages fetch a cover again after "Change cover".
+      Art = $"/api/art?folder={Uri.EscapeDataString(a.Folder)}{(coverArt.Version(a.Folder) is string v ? $"&v={v}" : "")}",
       Tracks = a.Tracks.Select(t => t.Transcode ? t with { CacheStatus = transcoder.Status(t.Path) } : t).ToList(),
     }).ToList();
     return Ok(new { albums });
@@ -175,8 +183,323 @@ app.MapPost("/api/library/rescan", async (HttpContext c) =>
   return Ok(new { changed, albums = albums.Count, songs = albums.Sum(a => a.Tracks.Count) });
 });
 
-// Album covers come in the next phase: pages show their placeholder until then.
-app.MapGet("/api/art", () => Results.NotFound());
+// ---- Album covers ----
+// From the album folder, the music files' own artwork, or looked up online (and then
+// saved into the album folder as cover.jpg).
+app.MapGet("/api/art", async (HttpContext c) =>
+{
+  var album = await library.ByFolder(c.Request.Query["folder"].ToString());
+  if (album is null) return Results.NotFound();
+  Cover? art;
+  try
+  {
+    art = await coverArt.Get(album.Folder, album.Artist, album.Name, album.Tracks.Select(t => t.Path).ToList());
+  }
+  catch (Exception e)
+  {
+    Console.Error.WriteLine($"Cover art error: {e.Message}");
+    return Results.StatusCode(500);
+  }
+  if (art is null) return Results.NotFound();
+  // Revalidated each time, so a new cover shows up.
+  c.Response.Headers.CacheControl = "no-cache";
+  if (art.File is string file)
+  {
+    var info = new FileInfo(file);
+    return Results.File(file, CoverArt.ImageType(file), lastModified: info.LastWriteTimeUtc,
+      entityTag: new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{info.Length:x}-{info.LastWriteTimeUtc.Ticks:x}\""));
+  }
+  return Results.Bytes(art.Data!, art.Type);
+});
+
+// ---- Change cover (host only) ----
+// Covers to choose from on MusicBrainz. ?artist= and ?album= search for something
+// other than the album's own tags.
+app.MapGet("/api/art/candidates", async (HttpContext c) =>
+{
+  if (!IsHost(c)) return Error(403, "Covers can only be changed on the host computer");
+  var album = await library.ByFolder(c.Request.Query["folder"].ToString());
+  if (album is null) return Error(404, "No such album");
+  var q = c.Request.Query;
+  try
+  {
+    var candidates = await coverArt.Candidates(q.ContainsKey("artist") ? q["artist"].ToString() : album.Artist,
+      q.ContainsKey("album") ? q["album"].ToString() : album.Name);
+    return Ok(new { candidates, current = coverArt.Describe(album.Folder) });
+  }
+  catch (Exception e)
+  {
+    return Error(502, $"Couldn't search MusicBrainz: {e.Message}");
+  }
+});
+
+// Set the cover: JSON { id } or { none: true }, or an image file as the body.
+app.MapPost("/api/art/cover", async (HttpContext c) =>
+{
+  if (!IsHost(c)) return Error(403, "Covers can only be changed on the host computer");
+  var album = await library.ByFolder(c.Request.Query["folder"].ToString());
+  if (album is null) return Error(404, "No such album");
+  CoverChoice choice;
+  var type = c.Request.ContentType?.Split(';')[0].Trim().ToLowerInvariant() ?? "";
+  if (type.StartsWith("image/"))
+  {
+    if (c.Request.ContentLength > 25 * 1024 * 1024) return Error(413, "That image is too big; choose one under 25 MB");
+    using var buffer = new MemoryStream();
+    await c.Request.Body.CopyToAsync(buffer, c.RequestAborted);
+    if (buffer.Length > 25 * 1024 * 1024) return Error(413, "That image is too big; choose one under 25 MB");
+    choice = new CoverChoice(null, buffer.ToArray(), type, false);
+  }
+  else
+  {
+    var b = await Body(c);
+    choice = new CoverChoice(b["id"].Str() is { Length: > 0 } id ? id : null, null, null, b["none"].IsTrue());
+  }
+  if (choice.Data is null && choice.Id is null && !choice.None) return Error(400, "Choose a cover");
+  try
+  {
+    await coverArt.SetCover(album.Folder, choice);
+  }
+  catch (Exception e) when (e is not ProblemException)
+  {
+    Console.Error.WriteLine($"Changing the cover failed: {e.Message}");
+    throw;
+  }
+  deviceHub.Broadcast("library-updated", new { });
+  return Ok(new { ok = true });
+});
+
+// ---- Edit album (host only) ----
+// Album title, album artist, year and genre, and each song's number, disc, title and
+// artist, saved into the music files' own tags.
+
+// The album's songs (from the library) in the given folder.
+async Task<Album?> AlbumIn(string folder, string? albumName, string? artist)
+{
+  var all = await library.Get();
+  return all.FirstOrDefault(a => a.Folder == folder && (albumName is null || (a.Name == albumName && a.Artist == artist)))
+    ?? all.FirstOrDefault(a => a.Folder == folder);
+}
+static string Slashes(string path) => path.Replace('\\', '/');
+
+app.MapGet("/api/albums/tags", async (HttpContext c) =>
+{
+  if (!IsHost(c)) return Error(403, "Albums can only be edited on the host computer");
+  var q = c.Request.Query;
+  var album = await AlbumIn(q["folder"].ToString(), q.ContainsKey("album") ? q["album"].ToString() : null, q["artist"].ToString());
+  if (album is null) return Error(404, "No such album");
+  var songs = album.Tracks.Select(t =>
+  {
+    SongTagValues tags;
+    try
+    {
+      tags = SongTags.Read(Path.Combine(library.Root, t.Path));
+    }
+    catch
+    {
+      tags = new SongTagValues();
+    }
+    return (Track: t, Tags: tags);
+  }).ToList();
+  // The album's details from its songs (the first song that has each).
+  string First(Func<SongTagValues, string?> get) => songs.Select(s => get(s.Tags)).FirstOrDefault(v => !string.IsNullOrEmpty(v)) ?? "";
+  var year = songs.Select(s => s.Tags.Year).FirstOrDefault(y => y is not null) ?? album.Year;
+  return Ok(new
+  {
+    album = new
+    {
+      album = First(t => t.Album) is { Length: > 0 } title ? title : album.Name,
+      albumArtist = First(t => t.AlbumArtist) is { Length: > 0 } artist ? artist : album.Artist,
+      year = year is int y ? (object)y : "",
+      genre = First(t => t.Genre),
+    },
+    tracks = songs.Select(s => new
+    {
+      path = Slashes(s.Track.Path),
+      file = Path.GetFileName(s.Track.Path),
+      title = string.IsNullOrEmpty(s.Tags.Title) ? s.Track.Title : s.Tags.Title,
+      artist = string.IsNullOrEmpty(s.Tags.Artist) ? s.Track.Artist : s.Tags.Artist,
+      track = s.Tags.Track ?? s.Track.Track_,
+      disc = s.Tags.Disc,
+      editable = SongTags.CanWrite(s.Track.Path),
+    }),
+    // Tags are written by Audio Central itself, so saving always works.
+    canSave = true,
+    // Tick "Rename to match" for albums already named the way Audio Central names them.
+    renameByDefault = AlbumNames.FollowsNaming(Slashes(album.Folder), songs.Select(s => Slashes(s.Track.Path))),
+  });
+});
+
+// Body: { folder, album: { album, albumArtist, year, genre }, tracks: [{ path, title, artist, track, disc }] }.
+// Only songs whose tags change are rewritten.
+// With rename: true, the folder and files are renamed to match ("Artist - Album
+// (Year)\01 Title.ext"); with dryRun: true, nothing is saved and the new names are
+// returned, for the editor's preview.
+app.MapPost("/api/albums/tags", async (HttpContext c) =>
+{
+  if (!IsHost(c)) return Error(403, "Albums can only be edited on the host computer");
+  var b = await Body(c);
+  var folder = b["folder"].Text();
+  var albumTags = b["album"] as JsonObject ?? [];
+  var rename = b["rename"].IsTrue();
+  var dryRun = b["dryRun"].IsTrue();
+  if (!dryRun && Volatile.Read(ref editingAlbum) == 1) return Error(409, "Another album is being saved; try again in a moment");
+  var albumTitle = albumTags["album"].Text().Trim();
+  var albumArtist = albumTags["albumArtist"].Text().Trim();
+  if (albumTitle.Length == 0 || albumArtist.Length == 0) return Error(400, "An album needs a title and an album artist");
+  int? year = null;
+  var yearText = albumTags["year"].Text().Trim();
+  if (yearText.Length > 0)
+  {
+    if (!int.TryParse(yearText, out var y) || y is < 1000 or > 9999) return Error(400, "The year should be four digits");
+    year = y;
+  }
+  static int? Number(JsonNode? n) => double.TryParse(n.Text(), System.Globalization.CultureInfo.InvariantCulture, out var d) && d >= 1 ? (int)d : null;
+
+  // Only songs of this album folder, as the library knows them.
+  var all = await library.Get();
+  var known = all.Where(a => a.Folder == folder).SelectMany(a => a.Tracks)
+    .GroupBy(t => Slashes(t.Path)).ToDictionary(g => g.Key, g => g.Last());
+  var edits = (b["tracks"] as JsonArray ?? []).OfType<JsonObject>().Where(t => known.ContainsKey(t["path"].Text())).ToList();
+  if (edits.Count == 0) return Error(400, "No songs of this album to save");
+
+  var discs = edits.Select(t => Number(t["disc"]) ?? 0).ToList();
+  int? discTotal = discs.Max() > 1 ? discs.Max() : null;
+  var perDisc = discs.GroupBy(d => d).ToDictionary(g => g.Key, g => g.Count());
+
+  // The new names, if renaming. A folder that holds other albums too keeps its name.
+  var folderSlashes = Slashes(folder);
+  var sharedFolder = all.Count(a => a.Folder == folder) > 1;
+  var plan = rename
+    ? AlbumNames.Plan(folderSlashes.Length > 0 ? folderSlashes : ".", albumArtist, albumTitle, year,
+        edits.Select(t => new SongToName(t["path"].Text(), t["title"].Text().Trim(), Number(t["track"]), Number(t["disc"]))).ToList(),
+        keepFolder: sharedFolder)
+    : null;
+  if (dryRun)
+  {
+    return Ok(new
+    {
+      preview = plan is null ? null : new
+      {
+        folder = plan.Folder,
+        folderChanges = plan.Folder != plan.From,
+        keptBecause = sharedFolder ? "This folder holds other albums too, so only the songs are renamed."
+          : plan.From == "." ? "These songs are directly in the music folder, so only the songs are renamed." : null,
+        files = plan.Files.Where(f => f.From != f.To).Select(f => new { from = f.From[(f.From.LastIndexOf('/') + 1)..], to = f.To[(f.To.LastIndexOf('/') + 1)..] }),
+      },
+    });
+  }
+
+  if (Interlocked.Exchange(ref editingAlbum, 1) == 1) return Error(409, "Another album is being saved; try again in a moment");
+  var failed = new List<object>();
+  var saved = 0;
+  object? renamed = null;
+  var renamedSongs = 0;
+  var renameError = (string?)null;
+  try
+  {
+    var musicRoot = library.Root;
+    foreach (var t in edits)
+    {
+      var songPath = t["path"].Text();
+      var file = Path.Combine(musicRoot, known[songPath].Path);
+      if (!SongTags.CanWrite(file))
+      {
+        failed.Add(new { path = songPath, error = $"{Path.GetExtension(file)} files can't hold tags" });
+        continue;
+      }
+      var disc = Number(t["disc"]);
+      var wanted = new SongTagValues
+      {
+        Title = t["title"].Text().Trim(),
+        Artist = t["artist"].Text().Trim() is { Length: > 0 } artist ? artist : albumArtist,
+        Album = albumTitle,
+        AlbumArtist = albumArtist,
+        Year = year,
+        Genre = albumTags["genre"].Text().Trim(),
+        Track = Number(t["track"]),
+        TrackTotal = perDisc.GetValueOrDefault(disc ?? 0),
+        Disc = disc,
+        DiscTotal = disc is not null ? discTotal ?? disc : null,
+      };
+      try
+      {
+        var now = SongTags.Read(file);
+        static string Show(object? v) => v?.ToString() ?? "";
+        var changed = Show(now.Title) != Show(wanted.Title) || Show(now.Artist) != Show(wanted.Artist)
+          || Show(now.Album) != Show(wanted.Album) || Show(now.AlbumArtist) != Show(wanted.AlbumArtist)
+          || Show(now.Year) != Show(wanted.Year) || Show(now.Genre) != Show(wanted.Genre)
+          || Show(now.Track) != Show(wanted.Track) || Show(now.Disc) != Show(wanted.Disc);
+        if (!changed) continue;
+        // Totals are left as they were unless the numbers themselves change.
+        if (now.Track == wanted.Track && now.TrackTotal is null) wanted = wanted with { TrackTotal = null };
+        if (now.Disc == wanted.Disc && now.DiscTotal is null) wanted = wanted with { DiscTotal = null };
+        await SongTags.Write(file, wanted, TagFields.Title | TagFields.Artist | TagFields.Album | TagFields.AlbumArtist
+          | TagFields.Year | TagFields.Genre | TagFields.Track | TagFields.Disc);
+        saved++;
+      }
+      catch (Exception e)
+      {
+        failed.Add(new { path = songPath, error = e.Message });
+      }
+    }
+    // Rename only when every song's tags saved, so names and tags agree.
+    if (plan is not null && failed.Count == 0)
+    {
+      try
+      {
+        var result = await AlbumNames.Rename(musicRoot, plan);
+        string Full(string rel) => Path.Combine([musicRoot, .. rel.Split('/')]);
+        library.MovePaths(result.Moved.Select(m => (Full(m.From), Full(m.To))));
+        var newFolder = result.Folder == "." ? "" : result.Folder.Replace('/', '\\');
+        renamedSongs = result.Moved.Count;
+        renamed = new { folder = newFolder, songs = result.Moved.Count, folderError = result.FolderError };
+        if (result.Folder != plan.From)
+        {
+          coverArt.MoveFolder(folder, newFolder);
+          await activity.MoveAlbum(folder, newFolder);
+          deviceHub.Broadcast("activity", activity.State());
+          if (await collections.MoveAlbum(folder, newFolder)) deviceHub.Broadcast("collections", collections.All());
+        }
+        // Playlists keep pointing at the renamed songs.
+        var moves = result.Moved.ToDictionary(m => m.From.Replace('/', '\\'), m =>
+        {
+          var edit = edits.First(t => t["path"].Text() == m.From);
+          return new PlaylistTrack
+          {
+            Path = m.To.Replace('/', '\\'),
+            Title = edit["title"].Text().Trim(),
+            Artist = edit["artist"].Text().Trim() is { Length: > 0 } artist ? artist : albumArtist,
+            Album = albumTitle,
+          };
+        });
+        if (moves.Count > 0 && await playlists.RenamePaths(moves) > 0) deviceHub.Broadcast("playlists-changed", new { });
+      }
+      catch (Exception e)
+      {
+        renameError = e.Message;
+        renamed = new { error = e.Message };
+      }
+    }
+  }
+  finally
+  {
+    Volatile.Write(ref editingAlbum, 0);
+  }
+  if (saved > 0 || renamedSongs > 0 || renamed is not null && renameError is null)
+  {
+    try
+    {
+      await RescanLibrary();
+    }
+    catch (Exception e)
+    {
+      Console.Error.WriteLine($"Library rescan failed: {e.Message}");
+    }
+  }
+  Console.WriteLine($"Edit album: saved {saved} song(s){(failed.Count > 0 ? $", {failed.Count} failed" : "")}" +
+    $"{(renamedSongs > 0 ? $", renamed {renamedSongs}" : "")}{(renameError is not null ? $", rename failed: {renameError}" : "")} in {folder}");
+  return Ok(new { saved, failed, renamed });
+});
 
 // ---- Converted songs ----
 // Conversion status for the given songs: { statuses: { [path]: 'needed' | 'converting' | 'cached' } }
@@ -368,6 +691,7 @@ app.MapPost("/api/settings", async (HttpContext c) =>
   if (!string.Equals(newDir, library.Root, StringComparison.OrdinalIgnoreCase))
   {
     transcoder.Root = newDir;
+    coverArt.Root = newDir;
     library.SetRoot(newDir);
     watcher.Watch(newDir);
     Console.WriteLine($"Music folder changed to {newDir}");

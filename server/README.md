@@ -12,14 +12,14 @@ collections, favourites, plays, settings and converted songs carry over.
 | Phase | What | State |
 | --- | --- | --- |
 | 1 | Routes, live events, stores, backups, library scanning, folder watching, converting Apple Lossless | Done |
-| 2 | Covers and MusicBrainz, Edit album (tags written with TagLib#), renaming | Next |
+| 2 | Covers and MusicBrainz, Edit album (tags written with TagLib#), renaming | Done |
 | 3 | The computer's speakers with NAudio, media keys and lock screen | |
 | 4 | CD ripping, with direct drive access | |
 | 5 | The tray in the same program, the installer | |
 | 6 | The Node server removed, the docs rewritten, a release | |
 
-Until phases 2 to 4 land, `/api/art` answers 404 (pages show their placeholder),
-and `/api/cd` and `/api/host/state` say neither is available, so pages hide them.
+Until phases 3 and 4 land, `/api/cd` and `/api/host/state` say neither is
+available, so pages hide them.
 
 ## Differences from the Node server
 
@@ -29,7 +29,12 @@ and `/api/cd` and `/api/host/state` say neither is available, so pages hide them
 - Bitrates of `.m4a` songs come from the size of the audio, as Node's did, and Apple
   Lossless songs get one too. Their real sample rate comes from the file's ALAC
   header, so 88.2 and 96 kHz songs show correctly.
-- A genre written "Indie / Alternative" counts as two genres.
+- Edit album writes tags with TagLib# rather than ffmpeg, so `canSave` is always
+  true and nothing but the tags changes. MP3 tags are written as ID3v2.3. Each song is
+  written to a hidden copy and checked (same length, cover art kept, the new tags read
+  back) before it replaces the original.
+- In ID3v2.3 tags, a value with "/" in it (such as "Indie / Alternative") is kept
+  whole, as Node did.
 - Lossy songs don't report a bit depth (Node said 16, which meant nothing).
 
 ## Building, testing, running

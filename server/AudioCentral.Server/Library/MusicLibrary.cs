@@ -208,7 +208,8 @@ public sealed record IndexEntry(long Size, long Modified, long Added, SongInfo? 
 // were added or changed. Several requests for a scan at once share one scan.
 public sealed class MusicLibrary
 {
-  const int IndexVersion = 1;
+  // Version 2 keeps ID3 version 2.3 values with "/" in them whole.
+  const int IndexVersion = 2;
 
   readonly string file;
   readonly ConcurrentDictionary<string, IndexEntry> index = new(StringComparer.OrdinalIgnoreCase);
@@ -252,6 +253,26 @@ public sealed class MusicLibrary
   {
     lock (gate) return albums is not null ? Task.FromResult(albums) : RescanLocked();
   }
+
+  // The album in a folder (the last one, if a folder holds several), from the
+  // latest scan.
+  public async Task<Album?> ByFolder(string folder)
+  {
+    var current = await Get();
+    lock (gate)
+    {
+      if (!ReferenceEquals(byFolderOf, current))
+      {
+        byFolder = [];
+        foreach (var album in current) byFolder[album.Folder] = album;
+        byFolderOf = current;
+      }
+      return byFolder!.GetValueOrDefault(folder);
+    }
+  }
+
+  Dictionary<string, Album>? byFolder;
+  List<Album>? byFolderOf;
 
   // Scan again, and say whether anything changed.
   public async Task<(List<Album> Albums, bool Changed)> Refresh()

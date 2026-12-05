@@ -45,14 +45,14 @@ public sealed record SongInfo
     }
     return new SongInfo
     {
-      AlbumArtist = Joined(tag.AlbumArtists),
-      Artist = Joined(tag.Performers),
+      AlbumArtist = Joined(Whole(f, tag.AlbumArtists)),
+      Artist = Joined(Whole(f, tag.Performers)),
       Album = Blank(tag.Album),
       Year = tag.Year > 0 ? (int)tag.Year : YearFromId3(f),
       Title = Blank(tag.Title),
       Track = tag.Track > 0 ? (int)tag.Track : null,
       Disc = tag.Disc > 0 ? (int)tag.Disc : null,
-      Genres = tag.Genres.Where(g => !string.IsNullOrWhiteSpace(g)).ToList(),
+      Genres = Whole(f, tag.Genres).Where(g => !string.IsNullOrWhiteSpace(g)).ToList(),
       Duration = duration,
       Codec = codec,
       Lossless = lossless,
@@ -65,10 +65,16 @@ public sealed record SongInfo
 
   static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s;
 
+  // TagLib# reads "/" in ID3 version 2.3 (and older) tags as a break between values,
+  // so "AC/DC" and "Indie / Alternative" come back in pieces. They're put back
+  // together exactly as written, as other players show them.
+  internal static string[] Whole(TagLib.File f, string[] values) =>
+    values.Length > 1 && f.GetTag(TagLib.TagTypes.Id3v2) is TagLib.Id3v2.Tag { Version: <= 3 } ? [string.Join("/", values)] : values;
+
   // Some taggers write a year frame from another ID3 version (TYER in a version 2.4
   // tag), which TagLib# doesn't read as the year. The first year found in any of
   // the year and date frames is used instead.
-  static int? YearFromId3(TagLib.File f)
+  internal static int? YearFromId3(TagLib.File f)
   {
     if (f.GetTag(TagLib.TagTypes.Id3v2) is not TagLib.Id3v2.Tag id3) return null;
     foreach (var id in new[] { "TYER", "TDRC", "TDOR", "TORY", "TDAT" })
