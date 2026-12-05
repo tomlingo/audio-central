@@ -13,13 +13,12 @@ collections, favourites, plays, settings and converted songs carry over.
 | --- | --- | --- |
 | 1 | Routes, live events, stores, backups, library scanning, folder watching, converting Apple Lossless | Done |
 | 2 | Covers and MusicBrainz, Edit album (tags written with TagLib#), renaming | Done |
-| 3 | The computer's speakers with NAudio, media keys and lock screen | |
+| 3 | The computer's speakers with NAudio, media keys and lock screen | Done |
 | 4 | CD ripping, with direct drive access | |
 | 5 | The tray in the same program, the installer | |
 | 6 | The Node server removed, the docs rewritten, a release | |
 
-Until phases 3 and 4 land, `/api/cd` and `/api/host/state` say neither is
-available, so pages hide them.
+Until phase 4 lands, `/api/cd` says CD ripping isn't available, so pages hide it.
 
 ## Differences from the Node server
 
@@ -35,6 +34,14 @@ available, so pages hide them.
   back) before it replaces the original.
 - In ID3v2.3 tags, a value with "/" in it (such as "Indie / Alternative") is kept
   whole, as Node did.
+- Music on the computer's speakers plays through Windows audio (NAudio) rather than
+  ffplay, so `available` is true without ffmpeg. Windows decodes the songs; ffmpeg
+  is only used for kinds Windows can't read. Pausing, seeking and volume act on the
+  playing song instead of restarting it, the volume follows a curve (equal steps
+  sound equally louder), and the music follows the default speakers or headphones.
+- Windows' media controls (media keys, the volume flyout, the lock screen) show the
+  song and its cover and can pause, skip, seek and stop.
+- A song playing on the speakers can still be renamed or have its tags saved.
 - Lossy songs don't report a bit depth (Node said 16, which meant nothing).
 
 ## Building, testing, running
@@ -50,6 +57,9 @@ Run a test copy, never the real data (see `CLAUDE.md`):
 $env:AUDIO_CENTRAL_HOME = "$env:TEMP\ac-test"; $env:PORT = 3001; $env:CD_RIPPING = "off"
 server\AudioCentral.Server\bin\Debug\net10.0-windows10.0.19041.0\AudioCentral.exe
 ```
+
+`HOST_PLAYBACK=silent` plays to nowhere instead of the speakers (use it when trying
+things out), and `HOST_PLAYBACK=off` turns playing on the computer off.
 
 It finds the web app in a `public` folder next to the program or above it;
 `AUDIO_CENTRAL_PUBLIC` chooses another.

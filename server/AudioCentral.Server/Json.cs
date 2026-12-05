@@ -80,8 +80,10 @@ public static class Json
   }
 
   // A JSON value as a finite number, if it is one.
+  // (Values made in code, rather than read, may hold an int or a long.)
   public static double? Num(this JsonNode? node) =>
-    node is JsonValue v && v.TryGetValue(out double d) && double.IsFinite(d) ? d : null;
+    node is JsonValue v && v.GetValueKind() == JsonValueKind.Number
+      && double.TryParse(v.ToJsonString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var d) && double.IsFinite(d) ? d : null;
 
   public static bool IsTrue(this JsonNode? node) =>
     node is JsonValue v && v.TryGetValue(out bool b) && b;

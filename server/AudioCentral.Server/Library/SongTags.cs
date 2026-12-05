@@ -177,8 +177,10 @@ public static class SongTags
     }
   }
 
-  // Windows won't replace a file that's open (for example, while it's playing).
-  static async Task Replace(string from, string to)
+  // Windows won't replace a file that's open. One playing on the computer's speakers
+  // can still be moved aside, though (it keeps playing from the old copy, which goes
+  // once it closes); one open elsewhere is tried again for a few seconds.
+  internal static async Task Replace(string from, string to)
   {
     for (var attempt = 1; ; attempt++)
     {
@@ -189,9 +191,42 @@ public static class SongTags
       }
       catch (Exception e) when (AlbumNames.InUse(e))
       {
+        if (MoveAside(from, to)) return;
         if (attempt >= 8) throw new IOException("the file is in use (is it playing?)", e);
         await Task.Delay(400);
       }
     }
+  }
+
+  static bool MoveAside(string from, string to)
+  {
+    var aside = Path.Combine(Path.GetDirectoryName(to)!, $".{Path.GetFileName(to)}.{Guid.NewGuid():N}.replaced-tmp");
+    try
+    {
+      File.Move(to, aside);
+    }
+    catch (Exception e) when (AlbumNames.InUse(e))
+    {
+      return false;
+    }
+    try
+    {
+      File.Move(from, to);
+    }
+    catch
+    {
+      File.Move(aside, to);
+      throw;
+    }
+    try
+    {
+      File.SetAttributes(aside, FileAttributes.Hidden);
+      File.Delete(aside);
+    }
+    catch
+    {
+      // Still open: it's removed when it closes.
+    }
+    return true;
   }
 }

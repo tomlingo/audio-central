@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using AudioCentral;
 using AudioCentral.Library;
+using AudioCentral.Playback;
 using AudioCentral.Stores;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.ResponseCompression;
@@ -44,6 +45,42 @@ var backups = new Backups(Path.Combine(dataDir, "backups"), playlists, collectio
 var library = new MusicLibrary(musicDir, Path.Combine(cacheDir, "library-index-windows.json"));
 // Album covers: from the album folder, the songs themselves, or MusicBrainz.
 var coverArt = new CoverArt(musicDir, cacheDir);
+// Music on the computer's own speakers. HOST_PLAYBACK=off turns them off, and
+// HOST_PLAYBACK=silent plays to nowhere (for trying things out without a sound).
+var hostPlayback = Environment.GetEnvironmentVariable("HOST_PLAYBACK")?.Trim().ToLowerInvariant();
+Func<Task<NAudio.Wave.IWavePlayer>>? speakers = hostPlayback switch
+{
+  "off" => null,
+  "silent" => () => Task.FromResult<NAudio.Wave.IWavePlayer>(new SilentOutput()),
+  // Follows the default speakers: plugging in headphones moves the music to them.
+  _ => async () => await new NAudio.Wave.WasapiPlayerBuilder()
+    .WithDefaultDeviceStreamRouting()
+    .WithCategory(NAudio.CoreAudioApi.AudioStreamCategory.Media)
+    .BuildAsync(),
+};
+MediaControls? mediaControls = null;
+var hostPlayer = new HostPlayer(musicDir, speakers, ffmpeg, Environment.MachineName, state =>
+{
+  deviceHub.Broadcast("host-state", state);
+  mediaControls?.Show(state);
+});
+if (speakers is not null)
+{
+  try
+  {
+    mediaControls = new MediaControls(hostPlayer, async songPath =>
+    {
+      var album = (await library.Get()).FirstOrDefault(a => a.Tracks.Any(t => t.Path == songPath));
+      if (album is null) return null;
+      var art = await coverArt.Get(album.Folder, album.Artist, album.Name, album.Tracks.Select(t => t.Path).ToList());
+      return art?.File is string file ? await File.ReadAllBytesAsync(file) : art?.Data;
+    });
+  }
+  catch (Exception e)
+  {
+    Console.Error.WriteLine($"Windows' media controls aren't available: {e.Message}");
+  }
+}
 // While Edit album saves, the folder watcher waits: the save rescans when it's done.
 var editingAlbum = 0;
 
@@ -690,6 +727,8 @@ app.MapPost("/api/settings", async (HttpContext c) =>
   await settings.Set("musicDir", newDir);
   if (!string.Equals(newDir, library.Root, StringComparison.OrdinalIgnoreCase))
   {
+    await hostPlayer.Stop();      // its songs belong to the old folder
+    hostPlayer.Root = newDir;
     transcoder.Root = newDir;
     coverArt.Root = newDir;
     library.SetRoot(newDir);
@@ -700,19 +739,71 @@ app.MapPost("/api/settings", async (HttpContext c) =>
   return Ok(new { musicDir = library.Root, songCount, canEdit = true });
 });
 
-// ---- CD ripping and the computer's speakers come in later phases ----
-// Until then pages are told neither is available, and hide them.
+// ---- CD ripping comes in a later phase ----
+// Until then pages are told it isn't available, and hide it.
 object CdState() => new
 {
   supported = false, drive = (string?)null, status = "unsupported", message = "", disc = (object?)null, rip = (object?)null,
   options = new { }, formats = new { },
 };
 app.MapGet("/api/cd", () => Ok(CdState()));
-app.MapGet("/api/host/state", () => Ok(new
+
+// ---- Playback through the host's own speakers ----
+
+app.MapGet("/api/host/state", () => Ok(hostPlayer.State()));
+
+async Task<IResult> HostAction(HttpContext c, Func<JsonObject, Task> action)
 {
-  name = Environment.MachineName, available = false, track = (object?)null, index = 0, queueLength = 0, playlist = (string?)null,
-  playing = false, paused = false, position = 0, volume = 100, error = (string?)null,
-}));
+  try
+  {
+    await action(await Body(c));
+    return Ok(hostPlayer.State());
+  }
+  catch (InvalidOperationException e)
+  {
+    // The state first: it has an `error` of its own (usually null), which mustn't
+    // hide this one.
+    return Results.Json(hostPlayer.State() with { Error = e.Message }, Json.Options, statusCode: 400);
+  }
+}
+// Typed as a Delegate, so the answer is written (not taken as a plain RequestDelegate).
+Delegate Host(Func<JsonObject, Task> action) => (HttpContext c) => HostAction(c, action);
+app.MapPost("/api/host/play", Host(b =>
+  hostPlayer.Play(b["queue"], (int)(b["index"].Num() ?? -1), b["playlist"] is JsonValue v && v.TryGetValue<string>(out var id) ? id : null)));
+app.MapPost("/api/host/pause", Host(_ => hostPlayer.Pause()));
+app.MapPost("/api/host/resume", Host(_ => hostPlayer.Resume()));
+app.MapPost("/api/host/seek", Host(b => hostPlayer.Seek(b["position"].Num() ?? 0)));
+app.MapPost("/api/host/volume", Host(b => hostPlayer.SetVolume(b["volume"].Num() ?? double.NaN)));
+app.MapPost("/api/host/next", Host(_ => hostPlayer.Next()));
+app.MapPost("/api/host/previous", Host(_ => hostPlayer.Previous()));
+app.MapPost("/api/host/stop", Host(_ => hostPlayer.Stop()));
+
+// Music on the host's speakers is counted here (no page plays it): a song counts
+// once it has played 30 seconds. Checked every 5 seconds.
+string? hostCounted = null;
+async Task CountHostPlay()
+{
+  var s = hostPlayer.State();
+  var songPath = s.Track?.Path;
+  if (songPath is null || !s.Playing || s.Paused) return;
+  mediaControls?.Show(s);       // keeps the position on the lock screen current
+  if (s.Position < 5 && hostCounted == songPath) hostCounted = null;   // started again
+  if (s.Position < 30 || hostCounted == songPath) return;
+  hostCounted = songPath;
+  var key = s.Playlist is not null ? $"playlist:{s.Playlist}" : null;
+  if (key is null)
+  {
+    var album = (await library.Get()).FirstOrDefault(a => a.Tracks.Any(t => t.Path == songPath));
+    if (album is not null) key = $"album:{album.Folder}";
+  }
+  if (key is null) return;
+  await activity.Play(key);
+  deviceHub.Broadcast("activity", activity.State());
+}
+using var hostCountTimer = new Timer(_ => CountHostPlay().ContinueWith(t =>
+{
+  if (t.Exception is not null) Console.Error.WriteLine($"Couldn't count a play: {t.Exception.InnerException?.Message}");
+}), null, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5));
 
 // Today's backup, made shortly after starting and checked for every hour after.
 void BackUpToday() => backups.SaveDaily().ContinueWith(t =>
@@ -723,8 +814,11 @@ void BackUpToday() => backups.SaveDaily().ContinueWith(t =>
 using var backupTimer = new Timer(_ => BackUpToday(), null, TimeSpan.FromSeconds(10), TimeSpan.FromHours(1));
 
 // Open event streams finish, so the server stops straight away.
+// Don't leave music playing on the host after the server stops.
 app.Lifetime.ApplicationStopping.Register(() =>
 {
+  hostPlayer.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
+  mediaControls?.Dispose();
   deviceHub.CloseAll();
   watcher.Dispose();
 });
