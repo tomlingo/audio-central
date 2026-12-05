@@ -500,6 +500,10 @@ public sealed partial class CdRipper : IDisposable
       // Remove the album folder again if nothing was ripped into it.
       try
       {
+        if (Directory.Exists(folder))
+        {
+          foreach (var part in Directory.EnumerateFiles(folder, "*.part")) await DeleteWhenFree(part);
+        }
         if (Directory.Exists(folder) && Directory.EnumerateFileSystemEntries(folder).All(f => CoverName().IsMatch(Path.GetFileName(f))))
         {
           Directory.Delete(folder, recursive: true);
@@ -530,8 +534,31 @@ public sealed partial class CdRipper : IDisposable
     }
     catch
     {
-      File.Delete(partial);
+      await DeleteWhenFree(partial);
       throw;
+    }
+  }
+
+  // Deletes a file that may still be open for a moment: by ffmpeg just after it's
+  // stopped, or by a virus scanner looking at the new file. Gives up after two seconds.
+  static async Task DeleteWhenFree(string file)
+  {
+    for (var attempt = 1; ; attempt++)
+    {
+      try
+      {
+        File.Delete(file);
+        return;
+      }
+      catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+      {
+        if (attempt == 20)
+        {
+          Console.Error.WriteLine($"CD: couldn't remove {file}: {e.Message}");
+          return;
+        }
+        await Task.Delay(100);
+      }
     }
   }
 

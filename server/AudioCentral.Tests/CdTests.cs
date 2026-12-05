@@ -394,10 +394,12 @@ public class CdRipTests : IDisposable
     Assert.True(File.Exists(Path.Combine(folder, "03 Four.flac")));
   }
 
-  [Fact]
-  public async Task CancellingLeavesNothingBehind()
+  [Theory]
+  [InlineData("flac")]
+  [InlineData("aac")]     // ffmpeg is stopped part way
+  public async Task CancellingLeavesNothingBehind(string format)
   {
-    var (ripper, drive, _) = Ripper(ThreeTracks());
+    var (ripper, drive, _) = Ripper(ThreeTracks(), format: format);
     drive.ReadDelay = TimeSpan.FromMilliseconds(100);
     await ripper.Poll();
     var running = ripper.Start();
