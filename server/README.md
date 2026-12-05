@@ -15,7 +15,7 @@ collections, favourites, plays, settings and converted songs carry over.
 | 2 | Covers and MusicBrainz, Edit album (tags written with TagLib#), renaming | Done |
 | 3 | The computer's speakers with NAudio, media keys and lock screen | Done |
 | 4 | CD ripping, with direct drive access | Done (not yet tried with a real drive) |
-| 5 | The tray in the same program, the installer | |
+| 5 | The tray in the same program, the installer | Done (the installer not yet built) |
 | 6 | The Node server removed, the docs rewritten, a release | |
 
 CD ripping is tested with a pretend drive; the computer it was written on has no CD
@@ -50,6 +50,11 @@ drive, so the first real disc is its first real test.
   disc that won't read is tried again, then a sector at a time; if it still won't,
   the rip stops and says where. New discs are noticed through the drive's count of
   disc changes, which doesn't wake it.
+- The icon by the clock is part of the same program: there's no separate tray app
+  and no Node.js. It's on unless `TRAY=off`; with it, output goes to
+  `logs\server.log` as before, and a second copy just opens the page. The installer
+  puts in `Audio Central.exe` (with .NET included), `public\` and `ffmpeg\`, and
+  removes the old `node\` and `app\` folders when updating.
 - Lossy songs don't report a bit depth (Node said 16, which meant nothing).
 
 ## Building, testing, running
@@ -62,10 +67,12 @@ dotnet test server
 Run a test copy, never the real data (see `CLAUDE.md`):
 
 ```powershell
-$env:AUDIO_CENTRAL_HOME = "$env:TEMP\ac-test"; $env:PORT = 3001; $env:CD_RIPPING = "off"
+$env:AUDIO_CENTRAL_HOME = "$env:TEMP\ac-test"; $env:PORT = 3001; $env:CD_RIPPING = "off"; $env:HOST_PLAYBACK = "silent"; $env:TRAY = "off"
 server\AudioCentral.Server\bin\Debug\net10.0-windows10.0.19041.0\AudioCentral.exe
 ```
 
+`TRAY=off` runs without the icon by the clock, writing to the console (a test copy
+should, so it doesn't open the real one's page or change Start with Windows).
 `HOST_PLAYBACK=silent` plays to nowhere instead of the speakers (use it when trying
 things out), and `HOST_PLAYBACK=off` turns playing on the computer off.
 

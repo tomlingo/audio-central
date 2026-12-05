@@ -8,6 +8,7 @@ using AudioCentral.Cd;
 using AudioCentral.Library;
 using AudioCentral.Playback;
 using AudioCentral.Stores;
+using AudioCentral.Tray;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.StaticFiles;
@@ -17,6 +18,17 @@ var port = int.TryParse(Environment.GetEnvironmentVariable("PORT"), out var p) ?
 // Audio Central's own files live in the user's app data folder (see AppPaths), not
 // next to the program.
 var paths = AppPaths.FromEnvironment();
+// The icon by the clock, unless TRAY=off. A second copy just opens the page.
+TrayApp? tray = null;
+if (TrayApp.Wanted())
+{
+  tray = TrayApp.Begin(args, $"http://localhost:{port}/", paths.Base);
+  if (tray is null) return;
+}
+else
+{
+  TrayApp.UseParentConsole();
+}
 var publicDir = AppPaths.FindPublicDir()
   ?? throw new DirectoryNotFoundException("Can't find the web app (a public folder with index.html); set AUDIO_CENTRAL_PUBLIC");
 var cacheDir = paths.CacheDir;
@@ -124,6 +136,7 @@ builder.Services.AddResponseCompression(o =>
 });
 
 var app = builder.Build();
+if (tray is not null) tray.Stop = app.Lifetime.StopApplication;
 app.UseResponseCompression();
 // Problems become { error } answers with their status; anything unexpected is a 500.
 app.Use(async (context, next) =>
@@ -912,9 +925,24 @@ app.Lifetime.ApplicationStarted.Register(() =>
   Console.WriteLine($"Playlists: {playlistDir}");
   Console.WriteLine($"Backups: {backups.Dir}");
   Console.WriteLine(ffmpeg is not null ? $"ffmpeg: {ffmpeg}" : "ffmpeg not found: Apple Lossless songs will not play");
+  tray?.Started();
 });
 
-app.Run();
+try
+{
+  app.Run();
+}
+catch (IOException e) when (tray is not null)
+{
+  // Most likely another program has the port. The icon stays, with its log, until Quit.
+  Console.Error.WriteLine(e.Message);
+  tray.Fail($"Audio Central couldn't start: another program may be using port {port}. See the log for details.");
+  tray.WaitForQuit();
+}
+finally
+{
+  tray?.Dispose();
+}
 
 static string? NonEmpty(string? s) => string.IsNullOrEmpty(s) ? null : s;
 
