@@ -42,7 +42,7 @@ same room.
 **Expected:** about 20–50 ms between browsers on Wi-Fi. iPhones still need one tap on
 the page first (and the "Other devices playing here" setting applies).
 
-**Later:** let the host's speakers join a group by switching host playback from
-ffplay to mpv (mpv can report its exact position and adjust speed). For
-millisecond-tight sync, Audio Central could feed Snapcast instead, at the cost of
+**Later:** let the host's speakers join a group by having the host player report its
+exact position and adjust its speed (it plays through NAudio, so both are within
+reach). For millisecond-tight sync, Audio Central could feed Snapcast instead, at the cost of
 running the Snapcast app on each device.

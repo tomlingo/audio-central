@@ -1,21 +1,25 @@
 # How Audio Central is put together
 
-Audio Central is one Node.js server and a web app with no build step. The server
-reads a music folder, serves the web app and the songs, and keeps every open page in
-step with live events. There's no database, no accounts and no cloud: everything
-lives in files on the computer running it.
+Audio Central is one Windows program and a web app with no build step. The program
+(C# on .NET 10, in `server\AudioCentral.Server`) reads a music folder, serves the web
+app and the songs, and keeps every open page in step with live events. It also puts
+an icon by the clock, plays on the computer's speakers and rips CDs. There's no
+database, no accounts and no cloud: everything lives in files on the computer running
+it.
 
 ```
-                 ┌──────────── computer running Audio Central ────────────┐
- phones,         │  server.js (Express)                                    │
- tablets,  ◀────▶│   ├─ library.js ── music folder (read; tags written     │
- computers  HTTP │   │                 only by Edit album and CD rips)     │
- (browsers) +SSE │   ├─ transcode.js ─ ffmpeg (Apple Lossless → AAC)       │
-                 │   ├─ hostplayer.js ─ ffplay → the computer's speakers   │
-                 │   ├─ cdrip.js ──── ffmpeg/libcdio → CD drive            │
-                 │   ├─ art.js ────── MusicBrainz + Cover Art Archive      │
-                 │   └─ data\ (playlists, collections, favourites, plays)  │
-                 └─────────────────────────────────────────────────────────┘
+                 ┌──────────── computer running Audio Central ─────────────┐
+ phones,         │  Audio Central.exe (ASP.NET Core)                         │
+ tablets,  ◀────▶│   ├─ Library ──── music folder (read; tags written only   │
+ computers  HTTP │   │                by Edit album and CD rips, TagLib#)    │
+ (browsers) +SSE │   ├─ Transcoder ─ ffmpeg (Apple Lossless → AAC)           │
+                 │   ├─ Playback ─── Windows audio (NAudio) → speakers,      │
+                 │   │                media keys and lock screen             │
+                 │   ├─ Cd ───────── the CD drive (read directly), ffmpeg    │
+                 │   ├─ CoverArt ─── MusicBrainz + Cover Art Archive         │
+                 │   ├─ Tray ─────── the icon by the clock, the log          │
+                 │   └─ data\ (playlists, collections, favourites, plays)    │
+                 └───────────────────────────────────────────────────────────┘
 ```
 
 ## Principles
@@ -31,38 +35,49 @@ lives in files on the computer running it.
   cache folder.
 - **The host is special.** The computer running Audio Central is the only device
   allowed to change settings, browse its folders, edit albums or clear converted
-  songs (`isFromHost` in `settings.js`).
-- **No build step.** The web app is plain HTML, CSS and JavaScript files, loaded in
-  order. What you read is what runs.
+  songs (`Settings.IsFromHost`).
+- **Windows-first.** The program uses what Windows offers: Windows audio and its
+  media controls, the CD drive's own requests, Media Foundation to decode songs.
+- **No build step for the web app.** It's plain HTML, CSS and JavaScript files,
+  loaded in order. What you read is what runs.
 
 ## The server
 
 | File | What it does |
 | --- | --- |
-| `server.js` | Express app: every route (see [API.md](API.md)), start-up, watching the music folder, shutting down cleanly. |
-| `paths.js` | Where Audio Central keeps its own files (`%LOCALAPPDATA%\Audio Central` on Windows) and moving files from older versions there. |
-| `settings.js` | `settings.json`, the host check, and listing folders for the folder picker. |
-| `library.js` | Scans the music folder: reads tags with music-metadata, groups songs into albums (a `Disc N` folder joins the album above it), and keeps an index in the cache so rescans only read changed files. |
-| `transcode.js` | Converts Apple Lossless to AAC 256 kbps with ffmpeg, once, into the cache; streams while converting the first time. Finds ffmpeg. |
-| `hostplayer.js` | Plays a queue through the computer's speakers with ffplay. ffplay can't pause or seek from outside, so those restart it at the right position. |
-| `devices.js` | The device hub: keeps each open page's event stream, the device list and each device's state, and passes commands between devices. |
-| `art.js` | Album covers (folder image, embedded artwork, or MusicBrainz), the cover candidates for Change cover, and saving a chosen cover. |
-| `tags.js` | Reads tags, and writes them with ffmpeg (`-c copy`, so the audio is untouched). |
-| `names.js` | Folder and file names for ripped and renamed albums, and renaming them safely. |
-| `cdrip.js` | Watches the CD drive, identifies discs on MusicBrainz, and rips them to AAC or FLAC. Windows only. |
-| `playlists.js` | Playlists, one JSON file each. |
-| `collections.js` | Collections, in one JSON file. |
-| `activity.js` | Favourites and plays, in one JSON file. |
-| `backup.js` | Backups of the playlists, collections, favourites and plays (and the CD options) in one JSON file: one a day in `data\backups`, downloading one, and restoring, which saves how things were first. |
-| `security.js` | Refuses changes that a browser says come from another website. |
-| `jsonfile.js` | Saving JSON files safely, one save at a time (used by every store). |
-| `version.js` | Audio Central's version, and how it names itself to MusicBrainz. |
+| `Program.cs` | Start-up, every route (see [API.md](API.md)), watching the music folder, counting plays on the speakers, shutting down cleanly. |
+| `AppPaths.cs` | Where Audio Central keeps its own files (`%LOCALAPPDATA%\Audio Central`) and where the web app is. |
+| `Settings.cs` | `settings.json`, the host check, and listing folders for the folder picker. |
+| `Json.cs` | Saving JSON files safely, one save at a time (used by every store), and the JSON helpers. |
+| `Library\MusicLibrary.cs` | Scans the music folder: reads tags, groups songs into albums (a `Disc N` folder joins the album above it), and keeps an index in the cache so rescans only read changed files. |
+| `Library\SongInfo.cs` | Reads one song's tags and details with TagLib#. |
+| `Library\Mp4Header.cs` | What TagLib# reads differently in `.m4a` files: Apple Lossless's real sample rate and bit depth, and bitrates from the size of the audio. |
+| `Library\SongTags.cs` | Reads and writes the tags Edit album shows, checking each file before it replaces the original. |
+| `Library\AlbumNames.cs` | Folder and file names for ripped and renamed albums, and renaming them safely. |
+| `MusicWatcher.cs` | Watches the music folder; a change triggers a rescan two seconds later. |
+| `Transcoder.cs` | Finds ffmpeg, and converts Apple Lossless to AAC 256 kbps once, into the cache; streams while converting the first time. |
+| `CoverArt.cs` | Album covers (folder image, embedded artwork, or MusicBrainz), the cover candidates for Change cover, and saving a chosen cover. |
+| `Playback\HostPlayer.cs` | Plays a queue through the computer's speakers with Windows audio (WASAPI, through NAudio), following the default speakers or headphones. |
+| `Playback\SongDecoder.cs` | Opens a song for playing: Media Foundation decodes it, or ffmpeg for kinds Windows can't read. |
+| `Playback\MediaControls.cs` | Windows' media controls: the media keys, the volume flyout and the lock screen. |
+| `Playback\SilentOutput.cs` | An output that plays to nowhere, for tests and test copies (`HOST_PLAYBACK=silent`). |
+| `Cd\CdDrive.cs` | The CD drive through Windows' own CD requests: the table of contents, raw audio, disc changes, eject. |
+| `Cd\CdRipper.cs` | Watches the drive, identifies discs on MusicBrainz, and rips them to AAC or FLAC, encoding each track with ffmpeg as it's read. |
+| `DeviceHub.cs` | Keeps each open page's event stream, the device list and each device's state, and passes commands between devices. |
+| `Stores\Playlists.cs` | Playlists, one JSON file each. |
+| `Stores\Collections.cs` | Collections, in one JSON file. |
+| `Stores\Activity.cs` | Favourites and plays, in one JSON file. |
+| `Stores\Backups.cs` | Backups of the playlists, collections, favourites and plays (and the CD options): one a day in `data\backups`, downloading one, and restoring, which saves how things were first. |
+| `Security.cs` | Refuses changes that a browser says come from another website. |
+| `Tray\TrayApp.cs` | The icon by the clock and its menu; a second copy just opens the page. |
+| `Tray\ServerLog.cs` | The log (`logs\server.log`) when running from the tray. |
+| `AppVersion.cs` | Audio Central's version, and how it names itself to MusicBrainz. |
 
-Every store that writes JSON (`playlists.js`, `collections.js`, `activity.js`,
-`settings.js`, and the library index) does it through `jsonfile.js`: a temporary file
-renamed over the old one, one save at a time, so a crash never leaves half a file.
-`backup.js` reads those same stores for a backup, and restoring replaces what each
-store holds (`replaceAll` and `replace`), so every page sees the change at once.
+Every store that writes JSON (playlists, collections, favourites and plays, settings,
+the library index) does it through `Json.WriteFileAsync`: a temporary file renamed
+over the old one, one save at a time, so a crash never leaves half a file. Backups
+read those same stores, and restoring replaces what each store holds, so every page
+sees the change at once.
 
 ### Keeping pages in step
 
@@ -73,7 +88,7 @@ updates itself. Pages send their own changes with ordinary requests. SSE was cho
 over WebSockets because it needs nothing extra, reconnects by itself, and only the
 server needs to push.
 
-The music folder is watched (`fs.watch`, recursive). An audio file added, removed or
+The music folder is watched (recursively, by `MusicWatcher`). An audio file added, removed or
 changed triggers a rescan two seconds later, and pages get `library-updated`.
 
 ### Playing somewhere else ("Play on")
@@ -82,8 +97,9 @@ Every open page is a **device**, named by the user ("Kitchen tablet").
 - **This device:** the page plays songs itself with an `<audio>` element, from
   `/music/...` (or `/stream/...` for converted songs).
 - **The computer's speakers:** the page sends the whole queue to `/api/host/play`;
-  the server plays it with ffplay and reports progress as `host-state` events. The
-  queue lives on the server, so music keeps playing with every page closed.
+  the server plays it with Windows audio and reports progress as `host-state` events.
+  The queue lives on the server, so music keeps playing with every page closed, and
+  the media keys and lock screen control it too.
 - **Another device:** the page sends a command (`/api/devices/:id/command`), which
   the server passes to that device's event stream. That device plays the song from
   its own copy of the library (within the album or playlist it belongs to, or the
@@ -162,18 +178,15 @@ changing those values.
 
 ## Windows packaging
 
-`packaging\windows\build.ps1` puts together:
-- Node.js, downloaded and checked;
-- the app;
-- a pinned GPL ffmpeg;
-- the tray app, `tray\AudioCentral.cs`, compiled with the C# compiler built into
-  Windows.
+`packaging\windows\build.ps1` publishes the program self-contained (.NET comes with
+it) as `Audio Central.exe`, with the web app (`public\`) and a pinned ffmpeg. Then
+`installer.iss` (Inno Setup) makes the installer. The program runs in the background
+while the user is signed in, with its icon by the clock and its log in `logs\`.
+GitHub builds and publishes the installer when a version tag is pushed: see
+[DEVELOPING.md](DEVELOPING.md).
 
-Then `installer.iss` (Inno Setup) makes the installer. The tray app runs the server
-hidden while the user is signed in, writes its log, and restarts it if it stops. It
-asks the server to stop by closing its input (`AUDIO_CENTRAL_STDIN_STOP`), so the
-server also stops if the tray app dies. GitHub builds and publishes the installer
-when a version tag is pushed: see [DEVELOPING.md](DEVELOPING.md).
+Up to 0.6.0, Audio Central ran on Node.js (Express), with a separate tray program,
+ffplay for the speakers and libcdio for CDs. That code is in the `v0.6.0` tag.
 
 ## Things that were removed
 

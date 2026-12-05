@@ -32,9 +32,14 @@ UninstallDisplayIcon={app}\Audio Central.exe
 Compression=lzma2/ultra64
 SolidCompression=yes
 WizardStyle=modern
-; The tray app (and the server it runs) must be closed to update or remove them.
+; Audio Central must be closed to update or remove it.
 CloseApplications=yes
 RestartApplications=no
+
+[InstallDelete]
+; Earlier versions ran on Node.js, from these folders.
+Type: filesandordirs; Name: "{app}\node"
+Type: filesandordirs; Name: "{app}\app"
 
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
@@ -46,14 +51,14 @@ Name: "{autoprograms}\Audio Central"; Filename: "{app}\Audio Central.exe"; Param
 Name: "startup"; Description: "Start Audio Central when I sign in to Windows"; GroupDescription: "Starting:"
 
 [Registry]
-; Start with Windows for this user (the tray app's menu can turn it off again).
+; Start with Windows for this user (the menu by the clock can turn it off again).
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; \
   ValueName: "Audio Central"; ValueData: """{app}\Audio Central.exe"""; Tasks: startup; Flags: uninsdeletevalue
 
 [Run]
 ; Phones and tablets at home reach Audio Central on this port; private networks only.
 Filename: "{sys}\netsh.exe"; \
-  Parameters: "advfirewall firewall add rule name=""Audio Central"" dir=in action=allow protocol=TCP localport=3000 profile=private program=""{app}\node\node.exe"""; \
+  Parameters: "advfirewall firewall add rule name=""Audio Central"" dir=in action=allow protocol=TCP localport=3000 profile=private program=""{app}\Audio Central.exe"""; \
   Flags: runhidden; StatusMsg: "Letting devices on your home network connect..."
 Filename: "{app}\Audio Central.exe"; Parameters: "--open"; Description: "Open Audio Central"; \
   Flags: postinstall nowait skipifsilent runasoriginaluser

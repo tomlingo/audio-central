@@ -107,7 +107,7 @@ player. Add Audio Central to the home screen to open it like an app.
 
 Audio Central then runs in the background while you're signed in, with an icon by the
 clock: right-click it to open Audio Central, start it with Windows, open its log
-folder, or quit. Everything it needs is included: Node.js and ffmpeg come with it.
+folder, or quit. Everything it needs is included, ffmpeg too.
 
 On other devices at home, open `http://<your-pc-name>:3000` in a browser. The
 installer lets devices on private (home) networks through the Windows firewall, on
@@ -136,16 +136,16 @@ were first, so it can be undone.
 
 ## Run it from source
 
-You'll need [Node.js](https://nodejs.org) 22 or newer, and
-[ffmpeg](https://www.gyan.dev/ffmpeg/builds/) on the PATH for playing on the PC's
-speakers, Apple Lossless, CD ripping and editing tags.
+You'll need Windows 10 or 11, the [.NET 10 SDK](https://dotnet.microsoft.com/download),
+and [ffmpeg](https://www.gyan.dev/ffmpeg/builds/) on the PATH for Apple Lossless and
+CD ripping.
 
 ```powershell
-npm install
-npm start
+dotnet build server
+server\AudioCentral.Server\bin\Debug\net10.0-windows10.0.19041.0\AudioCentral.exe
 ```
 
-Then open http://localhost:3000, and run the tests with `npm test`.
+Then open http://localhost:3000, and run the tests with `dotnet test server`.
 
 ## Documentation
 
@@ -166,9 +166,12 @@ terms of the **GNU General Public License**, version 3 or (at your option) any l
 version. See [LICENSE](LICENSE).
 
 The Windows installer also includes:
-- [Node.js](https://nodejs.org), under the MIT licence;
-- [FFmpeg](https://ffmpeg.org), under the GPL version 3, run as separate programs.
+- [.NET](https://dotnet.microsoft.com), under the MIT licence;
+- [NAudio](https://github.com/naudio/NAudio), under the MIT licence;
+- [TagLib#](https://github.com/mono/taglib-sharp), under the GNU Lesser General Public
+  License 2.1;
+- [FFmpeg](https://ffmpeg.org), under the GPL version 3, run as a separate program.
 
-Their licences, and where to get FFmpeg's source, are installed in the `licenses`
+Their licences, and where to get their source, are installed in the `licenses`
 folder. The album covers in the screenshots belong to their artists and labels, and
 are shown only to illustrate the app.

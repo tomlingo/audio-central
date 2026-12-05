@@ -14,9 +14,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-dotnet@v4
         with:
-          node-version: '26.13.1'
-          cache: npm
-      - run: npm ci
-      - run: npm test
+          dotnet-version: '10.0.x'
+      # The C# tests make little songs with ffmpeg.
+      - run: choco install ffmpeg -y --no-progress
+      - run: dotnet test server

@@ -6,6 +6,46 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Audio Central is now a Windows program written in C# (.NET 10) instead of a Node.js
+  server. The web app, the API, the data folder and its files stay the same, so
+  playlists, collections, favourites, plays, settings and converted songs carry over.
+- Music on the computer's speakers plays through Windows audio instead of ffplay.
+  Pausing, seeking and changing the volume act on the playing song instead of
+  restarting it, the volume follows a curve (equal steps sound equally louder), and
+  the music follows the default speakers or headphones.
+- CDs are read straight from the drive instead of through ffmpeg and libcdio, and each
+  track is encoded as it's read, with no temporary copy of the disc. A part of the disc
+  that won't read is tried again, then a sector at a time; if it still won't, the rip
+  stops and says where.
+- Edit album writes tags with TagLib# instead of ffmpeg, so only the tags change. Each
+  song is written to a hidden copy and checked before it replaces the original. MP3
+  tags are written as ID3v2.3.
+- The icon by the clock is part of the same program; there's no separate tray app. A
+  second copy started while one is running opens its page.
+- Lossy songs no longer report a bit depth.
+- The library index is `cache\library-index-windows.json`, so the first scan after
+  updating reads every song once.
+
+### Added
+
+- Windows' media controls (media keys, the volume flyout, the lock screen) show the
+  song playing on the computer and its cover, and can pause, skip, seek and stop it.
+- A song playing on the computer's speakers can be renamed or have its tags saved.
+- Apple Lossless songs show their bitrate, and 88.2 and 96 kHz ones their real sample
+  rate. A year kept in an ID3v2.4 tag's `TYER` frame is found.
+- `HOST_PLAYBACK` (`off`, or `silent` for trying things out), `TRAY=off` and
+  `AUDIO_CENTRAL_PUBLIC` settings (see `docs\CONFIGURATION.md`).
+
+### Removed
+
+- Node.js, from the installer and from running from source (the .NET 10 SDK builds it
+  now). The installer removes the old `node` and `app` folders when updating.
+- `FFPLAY_PATH` and `AUDIO_CENTRAL_STDIN_STOP`.
+- Moving data from next to the program (versions up to 0.1.0): update to 0.6.0 first.
+- Running on macOS and Linux.
+
 ## [0.6.0] - 2026-11-29
 
 Backups of your playlists, collections, favourites and plays, a simpler Home, and

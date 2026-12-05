@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="AudioCentral.Server/AudioCentral.Server.csproj" />
+  <Project Path="AudioCentral.Tests/AudioCentral.Tests.csproj" />
+</Solution>

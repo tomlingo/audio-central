@@ -1,8 +1,8 @@
 # Audio Central API
 
-Everything the web app does goes through this HTTP API, served by `server.js` on the
-same port as the app (3000 by default). Other apps on the home network (a phone app,
-a script) can use it too.
+Everything the web app does goes through this HTTP API, served by Audio Central's
+server (`server\AudioCentral.Server`) on the same port as the app (3000 by default).
+Other apps on the home network (a phone app, a script) can use it too.
 
 > **Not stable yet.** Until 1.0, endpoints and payloads may change between versions.
 > The changelog notes changes that affect them.
@@ -230,12 +230,14 @@ folder holds several).
 ```
 
 Here `path` uses `/`. `editable` is false for files that can't hold tags (WAV, plain
-AAC); `canSave` is false without ffmpeg; `renameByDefault` is true when the folder and
+AAC); `canSave` is always true (kept for older pages); `renameByDefault` is true when the folder and
 files are already named the way Audio Central names them.
 
 ### `POST /api/albums/tags` · host only
 
-Saves tags into the music files (with ffmpeg; the audio is copied untouched).
+Saves tags into the music files (with TagLib#; only the tags change, never the
+audio). Each file is written to a hidden copy and checked before it replaces the
+original.
 
 ```json
 {
@@ -384,8 +386,9 @@ For the folder picker. Without `path`: the drives (Windows) or `/`.
 
 ## CD ripping
 
-Windows only, with a GPL build of ffmpeg (it reads discs with libcdio). Any device can
-start a rip; it always happens in the host's drive.
+The disc is read straight from the host's drive, and each track is encoded with
+ffmpeg as it's read. Any device can start a rip; it always happens in the host's
+drive.
 
 ```json
 {
@@ -393,9 +396,9 @@ start a rip; it always happens in the host's drive.
   "drive": "D:",
   "status": "ready",
   "message": "",
-  "disc": { "discId": "…", "identified": true, "artist": "…", "album": "…", "year": 1997, "releaseId": "…", "releaseGroupId": "…",
+  "disc": { "discId": "…", "identified": true, "artist": "…", "album": "…", "year": "1997", "releaseId": "…", "releaseGroupId": "…",
             "tracks": [{ "number": 1, "title": "…", "artist": null, "start": 0, "end": 255, "duration": 255 }] },
-  "rip": { "phase": "reading", "track": 3, "total": 12, "percent": 41, "folder": "…" },
+  "rip": { "phase": "ripping", "track": 3, "total": 12, "percent": 41, "folder": "…" },
   "options": { "format": "aac", "autoRip": true, "eject": true },
   "formats": { "aac": "AAC 256 kbps", "flac": "FLAC (lossless)" }
 }
@@ -404,7 +407,8 @@ start a rip; it always happens in the host's drive.
 `status` is one of `unsupported`, `no-drive`, `empty`, `not-audio`, `reading`,
 `ready`, `ripping`, `done`, `error`; `message` explains `error` and `not-audio`.
 `disc.identified` is false when MusicBrainz didn't know the disc ("Unknown Album").
-`rip` is `null` when not ripping.
+`rip` is `null` when not ripping; its `percent` is the whole rip, and `track` the
+track being read. `unsupported` means `CD_RIPPING=off` or no ffmpeg.
 
 | Endpoint | Response |
 | --- | --- |
@@ -417,8 +421,8 @@ start a rip; it always happens in the host's drive.
 
 ## The computer's speakers
 
-Plays through the speakers of the computer running Audio Central, with ffplay. The
-queue lives on the server, so music keeps playing with every page closed.
+Plays through the speakers of the computer running Audio Central, with Windows audio.
+The queue lives on the server, so music keeps playing with every page closed.
 
 ### Host state
 
@@ -426,7 +430,7 @@ queue lives on the server, so music keeps playing with every page closed.
 { "name": "LIVING-ROOM-PC", "available": true, "track": { "path": "…", "title": "…", "artist": "…", "duration": 255 }, "index": 0, "queueLength": 12, "playlist": null, "playing": true, "paused": false, "position": 12.5, "volume": 80, "error": null }
 ```
 
-`available` is false without ffplay.
+`available` is false when playing on the speakers is turned off (`HOST_PLAYBACK=off`).
 
 | Endpoint | Body |
 | --- | --- |
@@ -440,6 +444,6 @@ queue lives on the server, so music keeps playing with every page closed.
 | `POST /api/host/seek` | `{ "position": 90 }` (seconds) |
 | `POST /api/host/volume` | `{ "volume": 0–100 }` |
 
-Each answers with the host state, or `400` with the state and an `error` ("ffplay
-is not installed", "Song not found"). Changes also go to every page as `host-state`
+Each answers with the host state, or `400` with the state and an `error` ("This
+computer can't play music", "Song not found"). Changes also go to every page as `host-state`
 events.

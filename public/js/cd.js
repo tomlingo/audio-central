@@ -21,13 +21,9 @@ const cdUi = {
   discId: null,
 };
 
-// How far the rip is overall. Reading the disc is most of the work (about 85%);
-// saving the tracks is quick.
+// How far the rip is overall: each track is saved as it's read.
 function cdOverallPercent(rip) {
-  if (!rip) return 0;
-  return rip.phase === 'encoding'
-    ? 85 + ((rip.track - 1) + rip.percent / 100) / rip.total * 15
-    : rip.percent * 0.85;
+  return rip ? rip.percent : 0;
 }
 
 // The host always shows the CD panel. Other devices show a small "Ripping" indicator
@@ -115,9 +111,7 @@ function renderCd(s) {
     detail = `${disc.tracks.length} tracks · ${formatTime(disc.tracks.reduce((n, t) => n + t.duration, 0))}` +
       (disc.identified ? '' : ' · not found online, so tracks will be named “Track 01” and so on');
   } else if (s.status === 'ripping' && s.rip) {
-    detail = s.rip.phase === 'encoding'
-      ? `Saving track ${s.rip.track} of ${s.rip.total} as ${formatLabel} · ${s.rip.percent}%`
-      : `Reading the disc · ${s.rip.percent}%`;
+    detail = `Ripping track ${s.rip.track} of ${s.rip.total} to ${formatLabel} · ${s.rip.percent}%`;
   }
   cdUi.detail.textContent = detail;
   cdUi.detail.classList.toggle('error', s.status === 'error');
