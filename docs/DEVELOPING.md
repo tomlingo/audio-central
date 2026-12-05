@@ -4,8 +4,9 @@
 
 Audio Central runs on Windows 10 or 11. You'll need the
 [.NET 10 SDK](https://dotnet.microsoft.com/download) (`winget install Microsoft.DotNet.SDK.10`),
-and [ffmpeg](https://www.gyan.dev/ffmpeg/builds/) on the PATH for Apple Lossless, CD
-ripping and the few kinds of song Windows can't play itself.
+and [ffmpeg](https://www.gyan.dev/ffmpeg/builds/) on the PATH for ripping CDs to AAC
+and for the tests (any build will do; the tests use the "full" one's encoders to make
+their songs).
 
 ```powershell
 dotnet build server
@@ -66,10 +67,15 @@ powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1
 
 This needs the .NET 10 SDK and Inno Setup 6 (`winget install JRSoftware.InnoSetup`),
 and makes `dist\windows\AudioCentral-Setup-<version>.exe`. The server is published
-with .NET included, so nothing else needs installing. It downloads Gyan's "full
-shared" GPL ffmpeg build and checks it against a pinned checksum (`-FfmpegVersion` and
-`-FfmpegSha256`); `-FfmpegDir` uses your own instead. Downloads are kept in
-`dist\downloads\`, so later builds are quick.
+with .NET included, so nothing else needs installing.
+
+It also needs the small ffmpeg the installer includes, which only encodes AAC for CD
+rips. `packaging\ffmpeg\build.sh` builds it from a pinned FFmpeg release, with
+nothing under the GPL in it, cross-compiling on Linux. GitHub does that in the
+`ffmpeg` workflow: the release workflow runs it, and for a build here, run it from
+Actions > ffmpeg > Run workflow and unzip its `ffmpeg-aac` artifact into
+`dist\ffmpeg-aac` (or pass `-FfmpegDir`). The script refuses a GPL build, and checks
+that the one it's given can make an AAC rip.
 
 ## Releasing
 

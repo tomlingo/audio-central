@@ -666,6 +666,10 @@ main {
   margin: 0.35rem 0;
 }
 
+.settings-dialog .radio-row label[hidden] {
+  display: none;
+}
+
 .radio-row .hint {
   color: var(--muted);
   font-size: 0.8rem;
@@ -828,7 +832,7 @@ main {
   overflow-wrap: anywhere;
 }
 
-/* "Streams as AAC" note under an Apple Lossless album's format label */
+/* "Streams as FLAC" note under an Apple Lossless album's format label */
 .transcode-note {
   margin-top: 0.3rem;
   font-size: 0.75rem;

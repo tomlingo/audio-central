@@ -36,6 +36,7 @@ var cacheDir = paths.CacheDir;
 var dataDir = paths.DataDir;
 var playlistDir = Path.Combine(dataDir, "playlists");
 var settings = new Settings(paths.SettingsFile);
+// ffmpeg encodes AAC when ripping CDs; nothing else needs it.
 var ffmpeg = Ffmpeg.Find([AppContext.BaseDirectory, Path.GetDirectoryName(publicDir)!]);
 
 // The music folder: chosen on the settings page, else MUSIC_DIR, else the user's
@@ -45,7 +46,7 @@ var musicDir = Path.GetFullPath(settings.GetString("musicDir") ?? NonEmpty(Envir
 var deviceHub = new DeviceHub();
 // Tells open pages about changes as they happen (the 'cache-status' event), so pages
 // don't need to keep asking.
-var transcoder = new Transcoder(musicDir, cacheDir, ffmpeg,
+var transcoder = new Transcoder(musicDir, cacheDir,
   (songPath, status) => deviceHub.Broadcast("cache-status", new { path = songPath, status }));
 var playlists = new Playlists(playlistDir);
 // Favourites and what's been played, shared by the whole household.
@@ -72,7 +73,7 @@ Func<Task<NAudio.Wave.IWavePlayer>>? speakers = hostPlayback switch
     .BuildAsync(),
 };
 MediaControls? mediaControls = null;
-var hostPlayer = new HostPlayer(musicDir, speakers, ffmpeg, Environment.MachineName, state =>
+var hostPlayer = new HostPlayer(musicDir, speakers, Environment.MachineName, state =>
 {
   deviceHub.Broadcast("host-state", state);
   mediaControls?.Show(state);
@@ -903,7 +904,7 @@ app.Lifetime.ApplicationStarted.Register(() =>
   Console.WriteLine($"Conversion cache: {cacheDir}");
   Console.WriteLine($"Playlists: {playlistDir}");
   Console.WriteLine($"Backups: {backups.Dir}");
-  Console.WriteLine(ffmpeg is not null ? $"ffmpeg: {ffmpeg}" : "ffmpeg not found: Apple Lossless songs will not play");
+  Console.WriteLine(ffmpeg is not null ? $"ffmpeg: {ffmpeg}" : "ffmpeg not found: CDs can only be ripped to FLAC");
   tray?.Started();
 });
 

@@ -14,7 +14,7 @@ public class HostPlayerTests
   {
     var changes = new List<HostState>();
     Func<Task<IWavePlayer>>? output = available ? () => Task.FromResult<IWavePlayer>(new SilentOutput(speed)) : null;
-    var player = new HostPlayer(music.Path, output, Ffmpeg.Find([]), "TEST-PC", s =>
+    var player = new HostPlayer(music.Path, output, "TEST-PC", s =>
     {
       lock (changes) changes.Add(s);
     });
@@ -174,7 +174,7 @@ public class HostPlayerTests
     using var music = new TempDir();
     File.WriteAllText(music["broken.mp3"], "not really a song");
     var changes = new List<HostState>();
-    var player = new HostPlayer(music.Path, () => Task.FromResult<IWavePlayer>(new SilentOutput(20)), null, "TEST-PC", changes.Add);
+    var player = new HostPlayer(music.Path, () => Task.FromResult<IWavePlayer>(new SilentOutput(20)), "TEST-PC", changes.Add);
     await player.Play(Queue("broken.mp3"), 0, null);
     var s = player.State();
     Assert.False(s.Playing);
@@ -206,32 +206,6 @@ public class SongDecoderTests
   static readonly string? FfmpegPath = Ffmpeg.Find([]);
 
   [Fact]
-  public void FfmpegDecodesAndSeeks()
-  {
-    using var dir = new TempDir();
-    var wav = Audio.WriteWav(dir["source.wav"], seconds: 2);
-    var song = dir["song.opus"];
-    using (var run = Process.Start(Ffmpeg.Start(FfmpegPath!, ["-hide_banner", "-loglevel", "error", "-i", wav, "-c:a", "libopus", song]))!)
-    {
-      run.WaitForExit();
-      Assert.Equal(0, run.ExitCode);
-    }
-
-    using var stream = new FfmpegStream(FfmpegPath!, song);
-    Assert.Equal(2, stream.TotalTime.TotalSeconds, 1);
-    var buffer = new byte[stream.WaveFormat.AverageBytesPerSecond];
-    var total = 0L;
-    int n;
-    while ((n = stream.Read(buffer)) > 0) total += n;
-    Assert.Equal(2.0, (double)total / stream.WaveFormat.AverageBytesPerSecond, 1);
-
-    stream.CurrentTime = TimeSpan.FromSeconds(1.5);
-    total = 0;
-    while ((n = stream.Read(buffer)) > 0) total += n;
-    Assert.Equal(0.5, (double)total / stream.WaveFormat.AverageBytesPerSecond, 1);
-  }
-
-  [Fact]
   public void WindowsDecodesCommonKinds()
   {
     using var dir = new TempDir();
@@ -244,8 +218,7 @@ public class SongDecoderTests
         run.WaitForExit();
         Assert.Equal(0, run.ExitCode);
       }
-      // No ffmpeg to fall back on: Windows must read it.
-      using var reader = SongDecoder.Open(song, null);
+      using var reader = SongDecoder.Open(song);
       // MP3 adds a little silence at each end.
       Assert.InRange(reader.TotalTime.TotalSeconds, 0.95, 1.3);
       Assert.True(reader.Read(new byte[4096]) > 0, ext);

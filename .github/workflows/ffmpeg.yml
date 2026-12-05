@@ -1,0 +1,31 @@
+# Builds the small ffmpeg the Windows installer includes (see packaging/ffmpeg/build.sh)
+# and keeps it as the "ffmpeg-aac" artifact. The release workflow runs this; it can
+# also be run by hand (Actions > ffmpeg > Run workflow) to get a copy for building the
+# installer on your own computer. Built once and reused until the script changes.
+name: ffmpeg
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: dist/ffmpeg-aac
+          key: ffmpeg-aac-${{ hashFiles('packaging/ffmpeg/build.sh') }}
+      - name: Build ffmpeg
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 nasm make pkg-config
+          bash packaging/ffmpeg/build.sh dist/ffmpeg-aac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ffmpeg-aac
+          path: dist/ffmpeg-aac
+          if-no-files-found: error

@@ -20,7 +20,7 @@ Audio Central\
   cache\                 can be deleted: everything in it is rebuilt
     library-index-windows.json  what the last scan found, so rescans only read changed files
     art-lookups.json     covers looked up online (and ones not found, retried later)
-    <hash>.m4a           Apple Lossless songs converted to AAC
+    <hash>.flac          Apple Lossless songs converted to FLAC
     replaced-covers\     cover images Change cover moved aside (never deleted)
   logs\                  server.log (and server.old.log), when running by the clock
 ```
@@ -39,7 +39,7 @@ moved, so update from 0.1.0 to 0.6.0 first.
 | `DATA_DIR` | `<home>\data` | Just the data folder. |
 | `CACHE_DIR` | `<home>\cache` | Just the cache folder. |
 | `SETTINGS_FILE` | `<home>\settings.json` | Just the settings file. |
-| `FFMPEG_PATH` | found automatically | ffmpeg. Otherwise: an `ffmpeg` folder next to the program (the installer's), then the PATH, then winget's install folder. |
+| `FFMPEG_PATH` | found automatically | ffmpeg, which is only used to rip CDs to AAC. Otherwise: an `ffmpeg` folder next to the program (the installer's), then the PATH, then winget's install folder. |
 | `CD_RIPPING` | on | `off` turns CD ripping off, for example for a second test server. |
 | `HOST_PLAYBACK` | on | `off` turns playing on the computer's speakers off. `silent` plays to nowhere, for trying things out. |
 | `TRAY` | on | `off` runs without the icon by the clock, writing to the console instead of `logs\server.log`. |

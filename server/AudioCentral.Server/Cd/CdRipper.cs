@@ -1,19 +1,22 @@
 // Watches the CD drive on the host, identifies audio CDs with MusicBrainz, and rips
 // them into the music folder as AAC or FLAC, with tags and cover art.
 //
-// The audio is read straight from the drive (see CdDrive) and handed to ffmpeg to
-// encode as it's read, one track at a time, so there's no temporary copy of the disc.
+// The audio is read straight from the drive (see CdDrive) and encoded as it's read,
+// one track at a time, so there's no temporary copy of the disc. FLAC is encoded here
+// (see FlacEncoder); AAC by ffmpeg, as Windows' own AAC encoder stops at 192 kbps.
+// Tags and the cover are then written with TagLib#.
 
 using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using AudioCentral.Audio;
 using AudioCentral.Library;
 
 namespace AudioCentral.Cd;
 
-public sealed record CdFormat(string Ext, string Muxer, string[] Args, string Label);
+public sealed record CdFormat(string Ext, string Label, bool NeedsFfmpeg);
 
 public sealed class CdTrack
 {
@@ -46,9 +49,12 @@ public sealed partial class CdRipper : IDisposable
 {
   public static readonly IReadOnlyDictionary<string, CdFormat> Formats = new Dictionary<string, CdFormat>
   {
-    ["aac"] = new(".m4a", "ipod", ["-c:a", "aac", "-b:a", "256k"], "AAC 256 kbps"),
-    ["flac"] = new(".flac", "flac", ["-c:a", "flac", "-compression_level", "8"], "FLAC (lossless)"),
+    ["aac"] = new(".m4a", "AAC 256 kbps", NeedsFfmpeg: true),
+    ["flac"] = new(".flac", "FLAC (lossless)", NeedsFfmpeg: false),
   };
+
+  // The formats this computer can rip to: AAC needs ffmpeg.
+  IEnumerable<KeyValuePair<string, CdFormat>> Available => Formats.Where(f => ffmpeg is not null || !f.Value.NeedsFfmpeg);
 
   static readonly TimeSpan LookupTimeout = TimeSpan.FromSeconds(15);
   static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(4);
@@ -103,7 +109,7 @@ public sealed partial class CdRipper : IDisposable
     this.http = http ?? MakeClient();
     // CD_RIPPING=off turns CD handling off, e.g. for a second copy of the server that
     // shouldn't touch the drive.
-    Supported = ffmpegPath is not null && !string.Equals(Environment.GetEnvironmentVariable("CD_RIPPING"), "off", StringComparison.OrdinalIgnoreCase);
+    Supported = !string.Equals(Environment.GetEnvironmentVariable("CD_RIPPING"), "off", StringComparison.OrdinalIgnoreCase);
     status = Supported ? "no-drive" : "unsupported";
     if (Supported && poll) timer = new Timer(_ => _ = Poll(), null, TimeSpan.Zero, PollEvery);
   }
@@ -119,7 +125,8 @@ public sealed partial class CdRipper : IDisposable
   {
     var format = settings.GetString("cdFormat");
     var auto = settings.Get("cdAutoRip");
-    return (format is not null && Formats.ContainsKey(format) ? format : "aac", Truthy(auto), !settings.Get("cdEject").IsFalse());
+    var available = Available.Select(f => f.Key).ToList();
+    return (format is not null && available.Contains(format) ? format : available[0], Truthy(auto), !settings.Get("cdEject").IsFalse());
   }
 
   // As JavaScript's Boolean(): settings written by hand may hold any kind of value.
@@ -137,6 +144,7 @@ public sealed partial class CdRipper : IDisposable
     if (format is not null)
     {
       if (format is not JsonValue f || !f.TryGetValue(out string? name) || !Formats.ContainsKey(name)) throw new ArgumentException("Unknown format");
+      if (!Available.Any(a => a.Key == name)) throw new ArgumentException($"{Formats[name].Label} needs ffmpeg, which isn't installed");
       await settings.Set("cdFormat", name);
     }
     if (autoRip is not null) await settings.Set("cdAutoRip", Truthy(autoRip));
@@ -159,7 +167,7 @@ public sealed partial class CdRipper : IDisposable
         disc = disc is null ? null : DiscJson(disc),
         rip = rip is null ? null : new { phase = rip.Phase, track = rip.Track, total = rip.Total, percent = rip.Percent, folder = rip.Folder },
         options = new { format, autoRip, eject },
-        formats = Formats.ToDictionary(f => f.Key, f => f.Value.Label),
+        formats = Available.ToDictionary(f => f.Key, f => f.Value.Label),
       };
     }
   }
@@ -507,28 +515,60 @@ public sealed partial class CdRipper : IDisposable
   [System.Text.RegularExpressions.GeneratedRegex(@"^cover\.(jpg|png)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
   private static partial System.Text.RegularExpressions.Regex CoverName();
 
-  // Reads one track from the drive and encodes it with ffmpeg as it goes.
+  // Reads one track from the drive and encodes it as it goes, then tags it.
   async Task RipTrack(CdDisc d, CdTrack track, string file, CdFormat format, string? cover, Rip r, Action<int> progress)
   {
     var partial = file + ".part";
-    var meta = new List<(string, string)>
+    try
     {
-      ("title", track.Title), ("artist", track.Artist ?? d.Artist), ("album_artist", d.Artist), ("album", d.Album),
-      ("track", $"{track.Number}/{d.Tracks.Count}"),
-    };
-    if (d.Year is not null) meta.Add(("date", d.Year));
-    if (d.DiscNumber is int n) meta.Add(("disc", $"{n}/{d.DiscTotal}"));
-    if (d.ReleaseId is not null) meta.Add(("MUSICBRAINZ_ALBUMID", d.ReleaseId));
+      if (format.NeedsFfmpeg) await EncodeWithFfmpeg(track, partial, r, progress);
+      else EncodeFlac(track, partial, r, progress);
+      if (r.Cancelled) throw new OperationCanceledException("cancelled");
+      SongTags.WriteRipped(partial, format.Ext, new RippedTags(track.Title, track.Artist ?? d.Artist, d.Artist, d.Album,
+        track.Number, d.Tracks.Count, d.Year, d.DiscNumber, d.DiscTotal, d.ReleaseId), cover);
+      File.Move(partial, file);
+    }
+    catch
+    {
+      File.Delete(partial);
+      throw;
+    }
+  }
 
-    var args = new List<string> { "-hide_banner", "-loglevel", "error", "-nostats", "-y", "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", "pipe:0" };
-    if (cover is not null) args.AddRange(["-i", cover]);
-    args.AddRange(["-map", "0:a"]);
-    if (cover is not null) args.AddRange(["-map", "1:v", "-c:v", "copy", "-disposition:v", "attached_pic"]);
-    args.AddRange(format.Args);
-    foreach (var (k, v) in meta) args.AddRange(["-metadata", $"{k}={v}"]);
-    args.AddRange(["-f", format.Muxer, partial]);
+  // Reads the track's sectors in pieces, handing each to write.
+  async Task ReadTrack(CdTrack track, Rip r, Action<int> progress, Func<ReadOnlyMemory<byte>, ValueTask<bool>> write)
+  {
+    var buffer = new byte[WindowsCdDrive.SectorsPerRead * CdToc.BytesPerSector];
+    for (var at = track.StartSector; at < track.EndSector && !r.Cancelled;)
+    {
+      var count = Math.Min(WindowsCdDrive.SectorsPerRead, track.EndSector - at);
+      var bytes = buffer.AsMemory(0, count * CdToc.BytesPerSector);
+      ReadSectors(at, count, bytes.Span);
+      if (!await write(bytes)) return;
+      at += count;
+      progress(count);
+    }
+  }
 
-    var info = Ffmpeg.Start(ffmpeg!, args);
+  void EncodeFlac(CdTrack track, string partial, Rip r, Action<int> progress)
+  {
+    using var output = new FileStream(partial, FileMode.Create, FileAccess.ReadWrite, FileShare.None, 1 << 16);
+    using var flac = new FlacEncoder(output, 44100, 2, 16);
+    ReadTrack(track, r, progress, bytes =>
+    {
+      flac.Write(bytes.Span);
+      return ValueTask.FromResult(true);
+    }).GetAwaiter().GetResult();
+    if (!r.Cancelled) flac.Finish();
+  }
+
+  async Task EncodeWithFfmpeg(CdTrack track, string partial, Rip r, Action<int> progress)
+  {
+    var info = Ffmpeg.Start(ffmpeg!, [
+      "-hide_banner", "-loglevel", "error", "-nostats", "-y",
+      "-f", "s16le", "-ar", "44100", "-ac", "2", "-i", "pipe:0",
+      "-c:a", "aac", "-b:a", "256k", "-f", "ipod", partial,
+    ]);
     info.RedirectStandardInput = true;
     using var p = Process.Start(info) ?? throw new InvalidOperationException("ffmpeg didn't start");
     lock (gate) proc = p;
@@ -536,23 +576,18 @@ public sealed partial class CdRipper : IDisposable
     try
     {
       var input = p.StandardInput.BaseStream;
-      var buffer = new byte[WindowsCdDrive.SectorsPerRead * CdToc.BytesPerSector];
-      for (var at = track.StartSector; at < track.EndSector && !r.Cancelled;)
+      await ReadTrack(track, r, progress, async bytes =>
       {
-        var count = Math.Min(WindowsCdDrive.SectorsPerRead, track.EndSector - at);
-        var bytes = buffer.AsMemory(0, count * CdToc.BytesPerSector);
-        ReadSectors(at, count, bytes.Span);
         try
         {
           await input.WriteAsync(bytes);
+          return true;
         }
         catch (IOException) when (!r.Cancelled)
         {
-          break;      // ffmpeg stopped: what it said follows
+          return false;     // ffmpeg stopped: what it said follows
         }
-        at += count;
-        progress(count);
-      }
+      });
       try
       {
         input.Close();
@@ -562,13 +597,12 @@ public sealed partial class CdRipper : IDisposable
         // ffmpeg already stopped.
       }
       await p.WaitForExitAsync();
-      if (r.Cancelled) throw new OperationCanceledException("cancelled");
+      if (r.Cancelled) return;
       if (p.ExitCode != 0)
       {
         var said = (await errors).Trim().Split('\n').LastOrDefault(l => l.Trim().Length > 0)?.Trim();
         throw new InvalidOperationException(said ?? $"ffmpeg exited with {p.ExitCode}");
       }
-      File.Move(partial, file);
     }
     catch
     {
@@ -581,7 +615,6 @@ public sealed partial class CdRipper : IDisposable
       {
         // Already gone.
       }
-      File.Delete(partial);
       throw;
     }
     finally

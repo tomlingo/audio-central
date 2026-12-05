@@ -116,7 +116,7 @@ function showToast(text, { error = false, ms = 6000 } = {}) {
   toastTimer = setTimeout(() => { toast.hidden = true; }, ms);
 }
 
-// ---- Converted songs (the AAC cache on the host) ----
+// ---- Converted songs (the FLAC cache on the host) ----
 
 const cacheUi = {
   summary: document.getElementById('cache-summary'),
@@ -174,7 +174,7 @@ cacheUi.clear.addEventListener('click', async () => {
   const { songs, bytes } = cacheUi.info;
   const ok = await confirmAction({
     title: 'Clear converted songs?',
-    text: `This deletes ${songCount(songs)} (${formatBytes(bytes)}) converted to AAC. ` +
+    text: `This deletes ${songCount(songs)} (${formatBytes(bytes)}) converted to FLAC. ` +
       'Your original files are not touched. Songs are converted again the next time they play in a browser.',
     ok: 'Clear',
   });
@@ -358,7 +358,11 @@ const cdSettingsUi = {
 function showCdSettings(s) {
   cdSettingsUi.group.hidden = !s?.supported || !isHost;
   if (!s?.supported || !isHost) return;
-  cdSettingsUi.formats.forEach(r => { r.checked = r.value === s.options.format; });
+  cdSettingsUi.formats.forEach(r => {
+    // Only the formats the host can rip to (AAC needs ffmpeg).
+    r.closest('label').hidden = !(r.value in s.formats);
+    r.checked = r.value === s.options.format;
+  });
   cdSettingsUi.autoRip.checked = s.options.autoRip;
   cdSettingsUi.eject.checked = s.options.eject;
 }

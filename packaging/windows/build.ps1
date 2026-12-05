@@ -7,7 +7,7 @@
     Audio Central.exe        the server and its icon by the clock, with .NET included
                              (published from server\AudioCentral.Server)
     public\                  the web pages
-    ffmpeg\                  ffmpeg, with its licence
+    ffmpeg\                  a small ffmpeg, for AAC rips only, with its licence
     licenses\                third-party licences
   then, if Inno Setup 6 is installed, makes dist\windows\AudioCentral-Setup-<version>.exe.
 
@@ -15,20 +15,17 @@
     -Version <x.y.z>      the version to build (default: the <Version> in
                           server\AudioCentral.Server\AudioCentral.Server.csproj). A release
                           build from a tag passes the tag's version.
-    -FfmpegDir <folder>   use the ffmpeg.exe (and any DLLs) in this folder instead of
-                          downloading the pinned build below; its LICENSE and README
-                          are copied if found one level up.
+    -FfmpegDir <folder>   where the small ffmpeg is (default: dist\ffmpeg-aac)
     -SkipInstaller        stop after putting the folder together
 
-  Needs the .NET 10 SDK. ffmpeg is checked against the checksum pinned below (Gyan's
-  versioned "full shared" build). To move to a newer ffmpeg, change the version and
-  the checksum together (GitHub shows each file's SHA-256 on the release page).
+  Needs the .NET 10 SDK, and the small ffmpeg made by packaging\ffmpeg\build.sh. It's
+  built on GitHub: the release workflow makes it itself; for a build here, run the
+  ffmpeg workflow (Actions > ffmpeg > Run workflow) and unzip its "ffmpeg-aac" artifact
+  into dist\ffmpeg-aac.
 #>
 param(
   [string]$Version = '',
   [string]$FfmpegDir = '',
-  [string]$FfmpegVersion = '9.1',
-  [string]$FfmpegSha256 = 'd010a19b78d5eae62dca8d4c7f195acd56dae8ed6fb85f72821edd9437da2898',
   [switch]$SkipInstaller
 )
 
@@ -40,13 +37,12 @@ $project = [xml](Get-Content (Join-Path $root 'server\AudioCentral.Server\AudioC
 $version = if ($Version) { $Version } else { "$($project.Project.PropertyGroup.Version)".Trim() }
 $dist = Join-Path $root 'dist\windows'
 $stage = Join-Path $dist 'Audio Central'
-$downloads = Join-Path $root 'dist\downloads'
 
 function Step($text) { Write-Host "==> $text" -ForegroundColor Cyan }
 
 Step "Audio Central $version"
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
-New-Item -ItemType Directory -Force $stage, $downloads | Out-Null
+New-Item -ItemType Directory -Force $stage | Out-Null
 New-Item -ItemType Directory -Force (Join-Path $stage 'licenses') | Out-Null
 
 # ---- The program's icon ----
@@ -109,53 +105,60 @@ Audio Central includes these, each under its own licence:
 "@ | Set-Content (Join-Path $stage 'licenses\NOTICE.txt') -Encoding utf8
 
 # ---- ffmpeg ----
+# Only for AAC rips: the small LGPL build from packaging\ffmpeg\build.sh.
 Step 'ffmpeg'
-if (-not $FfmpegDir) {
-  $ffmpegName = "ffmpeg-$FfmpegVersion-full_build-shared"
-  $ffmpegZip = Join-Path $downloads "$ffmpegName.zip"
-  if (-not (Test-Path $ffmpegZip)) {
-    Invoke-WebRequest "https://github.com/GyanD/codexffmpeg/releases/download/$FfmpegVersion/$ffmpegName.zip" -OutFile "$ffmpegZip.part"
-    Move-Item "$ffmpegZip.part" $ffmpegZip
-  }
-  if ((Get-FileHash $ffmpegZip -Algorithm SHA256).Hash.ToLower() -ne $FfmpegSha256) {
-    Remove-Item $ffmpegZip
-    throw "$ffmpegName.zip doesn't match the pinned checksum; deleted it, try again"
-  }
-  $ffmpegUnpacked = Join-Path $downloads $ffmpegName
-  if (-not (Test-Path $ffmpegUnpacked)) {
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [System.IO.Compression.ZipFile]::ExtractToDirectory($ffmpegZip, $downloads)
-  }
-  $FfmpegDir = Join-Path $ffmpegUnpacked 'bin'
+if (-not $FfmpegDir) { $FfmpegDir = Join-Path $root 'dist\ffmpeg-aac' }
+$source = Join-Path $FfmpegDir 'ffmpeg.exe'
+if (-not (Test-Path $source)) {
+  throw "ffmpeg.exe isn't in $FfmpegDir. Run the ffmpeg workflow on GitHub (Actions > ffmpeg > Run workflow) and unzip its ffmpeg-aac artifact there, or pass -FfmpegDir."
+}
+foreach ($doc in 'COPYING.LGPLv2.1', 'BUILD.txt') {
+  if (-not (Test-Path (Join-Path $FfmpegDir $doc))) { throw "$doc isn't in ${FfmpegDir}: use the build from packaging\ffmpeg\build.sh" }
 }
 $ffmpegOut = Join-Path $stage 'ffmpeg'
 New-Item -ItemType Directory -Force $ffmpegOut | Out-Null
-$source = Join-Path $FfmpegDir 'ffmpeg.exe'
-if (-not (Test-Path $source)) { throw "ffmpeg.exe isn't in $FfmpegDir" }
 Copy-Item $source $ffmpegOut
-# Shared builds keep most of ffmpeg in DLLs next to the programs.
-Get-ChildItem $FfmpegDir -Filter *.dll | Copy-Item -Destination $ffmpegOut
 $ffmpegExe = Join-Path $ffmpegOut 'ffmpeg.exe'
-$versionLine = (& $ffmpegExe -hide_banner -version 2>&1 | Select-Object -First 1)
-# Its licence, and where its source is (the GPL asks for both to go with it).
-$ffmpegHome = Split-Path $FfmpegDir
-foreach ($doc in 'LICENSE', 'README.txt') {
-  $docPath = Join-Path $ffmpegHome $doc
-  if (Test-Path $docPath) { Copy-Item $docPath (Join-Path $stage "licenses\ffmpeg $doc") }
-}
-$ffmpegMB = [math]::Round(((Get-ChildItem $ffmpegOut | Measure-Object Length -Sum).Sum / 1MB))
+
+# It must be the LGPL build, and must make an AAC rip: a second of silence, from a pipe
+# as the ripper sends it.
+$about = (& $ffmpegExe -hide_banner -version 2>&1) -join "`n"
+if ($about -match '--enable-gpl') { throw 'This ffmpeg is a GPL build; the installer takes the LGPL one from packaging\ffmpeg\build.sh' }
+$versionLine = ($about -split "`n")[0]
+$trial = Join-Path ([System.IO.Path]::GetTempPath()) "audio-central-aac-$PID.m4a"
+$info = New-Object System.Diagnostics.ProcessStartInfo $ffmpegExe
+$info.Arguments = "-hide_banner -loglevel error -y -f s16le -ar 44100 -ac 2 -i pipe:0 -c:a aac -b:a 256k -f ipod `"$trial`""
+$info.UseShellExecute = $false
+$info.RedirectStandardInput = $true
+$info.RedirectStandardError = $true
+# Windows PowerShell starts the pipe with a byte order mark unless the encoding has none.
+$inputEncoding = [Console]::InputEncoding
+[Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
+try { $run = [System.Diagnostics.Process]::Start($info) } finally { [Console]::InputEncoding = $inputEncoding }
+$errors = $run.StandardError.ReadToEndAsync()
+$silence = New-Object byte[] (44100 * 4)
+$run.StandardInput.BaseStream.Write($silence, 0, $silence.Length)
+$run.StandardInput.Close()
+$run.WaitForExit()
+$made = (Test-Path $trial) -and (Get-Item $trial).Length -gt 0
+Remove-Item $trial -ErrorAction SilentlyContinue
+if ($run.ExitCode -ne 0 -or -not $made) { throw "This ffmpeg can't make an AAC rip: $($errors.Result)" }
+
+# Its licence, and what it was built from (the LGPL asks for both to go with it).
+Copy-Item (Join-Path $FfmpegDir 'COPYING.LGPLv2.1') (Join-Path $stage 'licenses\ffmpeg LICENSE.txt')
+Copy-Item (Join-Path $FfmpegDir 'BUILD.txt') (Join-Path $stage 'licenses\ffmpeg BUILD.txt')
+$ffmpegMB = [math]::Round((Get-Item $ffmpegExe).Length / 1MB, 1)
 Write-Host "    $versionLine ($ffmpegMB MB)"
 @"
-Audio Central includes ffmpeg, unchanged, run as a separate program.
+Audio Central includes ffmpeg, unchanged, run as a separate program, to encode AAC
+when ripping CDs.
 
     $versionLine
 
-ffmpeg is free software licensed under the GNU General Public License (version 3 for
-this build); see "ffmpeg LICENSE.txt". Its source code is at https://ffmpeg.org/download.html
-(the release matching the version above), and the build's own notes, with the
-libraries it includes and where to get them, are in "ffmpeg README.txt".
-A copy of the exact source can also be asked for from the Audio Central project:
-https://github.com/tomlingo/audio-central/issues
+ffmpeg is free software licensed under the GNU Lesser General Public License 2.1 or
+later; see "ffmpeg LICENSE.txt". "ffmpeg BUILD.txt" says which source it was built
+from (with a link to it) and how. A copy of the exact source can also be asked for
+from the Audio Central project: https://github.com/tomlingo/audio-central/issues
 "@ | Set-Content (Join-Path $stage 'licenses\ffmpeg NOTICE.txt') -Encoding utf8
 
 $totalMB = [math]::Round(((Get-ChildItem $stage -Recurse -File | Measure-Object Length -Sum).Sum / 1MB))

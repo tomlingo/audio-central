@@ -12,10 +12,11 @@ it.
  phones,         │  Audio Central.exe (ASP.NET Core)                         │
  tablets,  ◀────▶│   ├─ Library ──── music folder (read; tags written only   │
  computers  HTTP │   │                by Edit album and CD rips, TagLib#)    │
- (browsers) +SSE │   ├─ Transcoder ─ ffmpeg (Apple Lossless → AAC)           │
+ (browsers) +SSE │   ├─ Transcoder ─ Apple Lossless → FLAC (own encoder)     │
                  │   ├─ Playback ─── Windows audio (NAudio) → speakers,      │
                  │   │                media keys and lock screen             │
-                 │   ├─ Cd ───────── the CD drive (read directly), ffmpeg    │
+                 │   ├─ Cd ───────── the CD drive (read directly); ffmpeg    │
+                 │   │                only for AAC rips                      │
                  │   ├─ CoverArt ─── MusicBrainz + Cover Art Archive         │
                  │   ├─ Tray ─────── the icon by the clock, the log          │
                  │   └─ data\ (playlists, collections, favourites, plays)    │
@@ -55,14 +56,16 @@ it.
 | `Library\SongTags.cs` | Reads and writes the tags Edit album shows, checking each file before it replaces the original. |
 | `Library\AlbumNames.cs` | Folder and file names for ripped and renamed albums, and renaming them safely. |
 | `MusicWatcher.cs` | Watches the music folder; a change triggers a rescan two seconds later. |
-| `Transcoder.cs` | Finds ffmpeg, and converts Apple Lossless to AAC 256 kbps once, into the cache; streams while converting the first time. |
+| `Transcoder.cs` | Converts Apple Lossless to FLAC once, into the cache (Windows decodes, `FlacEncoder` encodes); the first time, plays the cache file as it's written. |
+| `Audio\FlacEncoder.cs` | Audio Central's own FLAC encoder, for converted songs and CD rips. It writes a frame at a time, so its output plays while it's written. |
+| `Ffmpeg.cs` | Finds ffmpeg, which is only used for AAC rips. |
 | `CoverArt.cs` | Album covers (folder image, embedded artwork, or MusicBrainz), the cover candidates for Change cover, and saving a chosen cover. |
 | `Playback\HostPlayer.cs` | Plays a queue through the computer's speakers with Windows audio (WASAPI, through NAudio), following the default speakers or headphones. |
-| `Playback\SongDecoder.cs` | Opens a song for playing: Media Foundation decodes it, or ffmpeg for kinds Windows can't read. |
+| `Playback\SongDecoder.cs` | Opens a song for Media Foundation to decode, so it can still be renamed or tagged while it plays. |
 | `Playback\MediaControls.cs` | Windows' media controls: the media keys, the volume flyout and the lock screen. |
 | `Playback\SilentOutput.cs` | An output that plays to nowhere, for tests and test copies (`HOST_PLAYBACK=silent`). |
 | `Cd\CdDrive.cs` | The CD drive through Windows' own CD requests: the table of contents, raw audio, disc changes, eject. |
-| `Cd\CdRipper.cs` | Watches the drive, identifies discs on MusicBrainz, and rips them to AAC or FLAC, encoding each track with ffmpeg as it's read. |
+| `Cd\CdRipper.cs` | Watches the drive, identifies discs on MusicBrainz, and rips them, encoding each track as it's read (FLAC with `FlacEncoder`, AAC with ffmpeg) and then tagging it with TagLib#. |
 | `DeviceHub.cs` | Keeps each open page's event stream, the device list and each device's state, and passes commands between devices. |
 | `Stores\Playlists.cs` | Playlists, one JSON file each. |
 | `Stores\Collections.cs` | Collections, in one JSON file. |
@@ -179,7 +182,9 @@ changing those values.
 ## Windows packaging
 
 `packaging\windows\build.ps1` publishes the program self-contained (.NET comes with
-it) as `Audio Central.exe`, with the web app (`public\`) and a pinned ffmpeg. Then
+it) as `Audio Central.exe`, with the web app (`public\`) and a small ffmpeg for AAC
+rips (an LGPL build with nothing else in it, made by `packaging\ffmpeg\build.sh` on
+GitHub). Then
 `installer.iss` (Inno Setup) makes the installer. The program runs in the background
 while the user is signed in, with its icon by the clock and its log in `logs\`.
 GitHub builds and publishes the installer when a version tag is pushed: see
