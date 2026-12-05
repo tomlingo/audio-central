@@ -14,11 +14,12 @@ collections, favourites, plays, settings and converted songs carry over.
 | 1 | Routes, live events, stores, backups, library scanning, folder watching, converting Apple Lossless | Done |
 | 2 | Covers and MusicBrainz, Edit album (tags written with TagLib#), renaming | Done |
 | 3 | The computer's speakers with NAudio, media keys and lock screen | Done |
-| 4 | CD ripping, with direct drive access | |
+| 4 | CD ripping, with direct drive access | Done (not yet tried with a real drive) |
 | 5 | The tray in the same program, the installer | |
 | 6 | The Node server removed, the docs rewritten, a release | |
 
-Until phase 4 lands, `/api/cd` says CD ripping isn't available, so pages hide it.
+CD ripping is tested with a pretend drive; the computer it was written on has no CD
+drive, so the first real disc is its first real test.
 
 ## Differences from the Node server
 
@@ -42,6 +43,13 @@ Until phase 4 lands, `/api/cd` says CD ripping isn't available, so pages hide it
 - Windows' media controls (media keys, the volume flyout, the lock screen) show the
   song and its cover and can pause, skip, seek and stop.
 - A song playing on the speakers can still be renamed or have its tags saved.
+- CDs are read straight from the drive with Windows' own CD requests rather than
+  through ffmpeg and libcdio, so any ffmpeg build will do (ffmpeg still encodes).
+  Each track is encoded as it's read, with no temporary copy of the disc, so `rip`
+  has a single `phase` of `ripping` whose `percent` is the whole rip. A part of the
+  disc that won't read is tried again, then a sector at a time; if it still won't,
+  the rip stops and says where. New discs are noticed through the drive's count of
+  disc changes, which doesn't wake it.
 - Lossy songs don't report a bit depth (Node said 16, which meant nothing).
 
 ## Building, testing, running

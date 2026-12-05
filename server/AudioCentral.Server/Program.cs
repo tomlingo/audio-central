@@ -4,6 +4,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using AudioCentral;
+using AudioCentral.Cd;
 using AudioCentral.Library;
 using AudioCentral.Playback;
 using AudioCentral.Stores;
@@ -81,6 +82,14 @@ if (speakers is not null)
     Console.Error.WriteLine($"Windows' media controls aren't available: {e.Message}");
   }
 }
+// Rips audio CDs put in the host's drive into the music folder.
+var cdRipper = new CdRipper(ffmpeg, () => library.Root, settings,
+  state => deviceHub.Broadcast("cd", state),
+  // Pages refresh without stopping playback.
+  _ => RescanLibrary().ContinueWith(t =>
+  {
+    if (t.Exception is not null) Console.Error.WriteLine($"Library rescan failed: {t.Exception.InnerException?.Message}");
+  }));
 // While Edit album saves, the folder watcher waits: the save rescans when it's done.
 var editingAlbum = 0;
 
@@ -95,7 +104,7 @@ async Task<bool> RescanLibrary()
 
 var watcher = new MusicWatcher(() =>
 {
-  if (Volatile.Read(ref editingAlbum) == 1) return;
+  if (Volatile.Read(ref editingAlbum) == 1 || cdRipper.Status == "ripping") return;
   RescanLibrary().ContinueWith(t =>
   {
     if (t.Exception is not null) Console.Error.WriteLine($"Library rescan failed: {t.Exception.InnerException?.Message}");
@@ -667,7 +676,7 @@ app.MapPost("/api/backups/restore", async (HttpContext c) =>
   deviceHub.Broadcast("playlists-changed", new { });
   deviceHub.Broadcast("collections", collections.All());
   deviceHub.Broadcast("activity", activity.State());
-  deviceHub.Broadcast("cd", CdState());
+  deviceHub.Broadcast("cd", cdRipper.State());
   return Ok(result);
 });
 
@@ -739,14 +748,54 @@ app.MapPost("/api/settings", async (HttpContext c) =>
   return Ok(new { musicDir = library.Root, songCount, canEdit = true });
 });
 
-// ---- CD ripping comes in a later phase ----
-// Until then pages are told it isn't available, and hide it.
-object CdState() => new
+// ---- CD ripping ----
+// Any device can start a rip or change rip options; it always rips in the host's drive.
+
+app.MapGet("/api/cd", () => Ok(cdRipper.State()));
+app.MapPost("/api/cd/rip", () =>
 {
-  supported = false, drive = (string?)null, status = "unsupported", message = "", disc = (object?)null, rip = (object?)null,
-  options = new { }, formats = new { },
-};
-app.MapGet("/api/cd", () => Ok(CdState()));
+  if (cdRipper.Status == "ripping") return Error(409, "Already ripping");
+  try
+  {
+    // Runs in the background; progress arrives as 'cd' events.
+    _ = cdRipper.Start();
+  }
+  catch (InvalidOperationException e)
+  {
+    return Error(e.Message == "Already ripping" ? 409 : 400, e.Message);
+  }
+  return Ok(cdRipper.State());
+});
+app.MapPost("/api/cd/lookup", async () =>
+{
+  await cdRipper.LookUpAgain();
+  return Ok(cdRipper.State());
+});
+app.MapPost("/api/cd/cancel", () =>
+{
+  cdRipper.Cancel();
+  return Ok(cdRipper.State());
+});
+app.MapPost("/api/cd/eject", () =>
+{
+  if (cdRipper.Status == "ripping") return Error(409, "Cancel the rip first");
+  cdRipper.Eject();
+  return Ok(new { ok = true });
+});
+app.MapPost("/api/cd/options", async (HttpContext c) =>
+{
+  if (!IsHost(c)) return Error(403, "CD settings can only be changed on the host computer");
+  var b = await Body(c);
+  try
+  {
+    await cdRipper.SetOptions(b["format"], b["autoRip"], b["eject"]);
+  }
+  catch (ArgumentException e)
+  {
+    return Error(400, e.Message);
+  }
+  return Ok(cdRipper.State());
+});
 
 // ---- Playback through the host's own speakers ----
 
@@ -818,6 +867,7 @@ using var backupTimer = new Timer(_ => BackUpToday(), null, TimeSpan.FromSeconds
 app.Lifetime.ApplicationStopping.Register(() =>
 {
   hostPlayer.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
+  cdRipper.Dispose();
   mediaControls?.Dispose();
   deviceHub.CloseAll();
   watcher.Dispose();
