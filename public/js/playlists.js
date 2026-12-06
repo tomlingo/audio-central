@@ -2,7 +2,7 @@
 
 // ---- Playlists ----
 // Kept on the host in data/playlists. Songs are found in the library by path, so a
-// playlist plays the same files (and uses the same AAC cache) as the albums.
+// playlist plays the same files (and uses the same cache of converted songs) as the albums.
 
 const playlistsEl = document.getElementById('playlists');
 const playlistState = {

@@ -22,17 +22,15 @@ public sealed class HostPlayer : IAsyncDisposable
   // `available` is false). onChange(state) is called whenever playback changes
   // (several changes at once are reported once), so pages can be told instead of
   // asking every second.
-  public HostPlayer(string musicDir, Func<Task<IWavePlayer>>? makeOutput, string? ffmpeg, string name, Action<HostState> onChange)
+  public HostPlayer(string musicDir, Func<Task<IWavePlayer>>? makeOutput, string name, Action<HostState> onChange)
   {
     Root = musicDir;
     this.makeOutput = makeOutput;
-    this.ffmpeg = ffmpeg;
     Name = name;
     this.onChange = onChange;
   }
 
   readonly Func<Task<IWavePlayer>>? makeOutput;
-  readonly string? ffmpeg;
   readonly Action<HostState> onChange;
   // One change at a time (the routes, the media keys and songs ending).
   readonly SemaphoreSlim turn = new(1, 1);
@@ -268,7 +266,7 @@ public sealed class HostPlayer : IAsyncDisposable
     try
     {
       if (file is null) throw new FileNotFoundException("The song is no longer in the music folder");
-      reader = SongDecoder.Open(file, ffmpeg);
+      reader = SongDecoder.Open(file);
       if (at > 0) reader.CurrentTime = TimeSpan.FromSeconds(Math.Min(at, reader.TotalTime.TotalSeconds));
       var level = new VolumeSampleProvider(reader.ToSampleProvider()) { Volume = Gain(volume) };
       output = await makeOutput!();

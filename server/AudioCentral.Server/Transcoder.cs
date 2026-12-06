@@ -1,112 +1,60 @@
-// Converts songs browsers can't play (Apple Lossless) into AAC files kept in a cache
-// folder. A cached copy is a normal file, so the browser can seek in it.
+// Converts songs browsers can't play (Apple Lossless) into FLAC files kept in a cache
+// folder. FLAC is lossless too, so nothing is lost, and every browser plays it.
+// Windows decodes the song and Audio Central's own encoder writes the FLAC, which
+// can be played while it's still being written. A cached copy is a normal file, so
+// the browser can seek in it.
 //
 // Status of a song: 'needed' (not converted), 'converting', or 'cached'.
 
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using AudioCentral.Audio;
+using AudioCentral.Playback;
+using NAudio.Wave;
 
 namespace AudioCentral;
 
-public static class Ffmpeg
-{
-  // Find ffmpeg: FFMPEG_PATH, then a copy installed with Audio Central (in an ffmpeg
-  // folder next to the program or the web app), then PATH, then the folder winget
-  // installs it in.
-  public static string? Find(IEnumerable<string> appDirs)
-  {
-    var chosen = Environment.GetEnvironmentVariable("FFMPEG_PATH");
-    if (!string.IsNullOrEmpty(chosen)) return chosen;
-    foreach (var dir in appDirs)
-    {
-      var bundled = Path.Combine(dir, "ffmpeg", "ffmpeg.exe");
-      if (File.Exists(bundled)) return bundled;
-    }
-    try
-    {
-      using var probe = Process.Start(new ProcessStartInfo("ffmpeg", "-version")
-      {
-        RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true,
-      });
-      if (probe is not null)
-      {
-        probe.StandardOutput.ReadToEnd();
-        probe.WaitForExit();
-        if (probe.ExitCode == 0) return "ffmpeg";
-      }
-    }
-    catch
-    {
-      // Not on PATH.
-    }
-    var packages = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "WinGet", "Packages");
-    try
-    {
-      foreach (var pkg in Directory.EnumerateDirectories(packages, "Gyan.FFmpeg*"))
-      {
-        foreach (var build in Directory.EnumerateDirectories(pkg))
-        {
-          var exe = Path.Combine(build, "bin", "ffmpeg.exe");
-          if (File.Exists(exe)) return exe;
-        }
-      }
-    }
-    catch
-    {
-      // No winget packages folder.
-    }
-    return null;
-  }
-
-  public static ProcessStartInfo Start(string ffmpeg, IEnumerable<string> args)
-  {
-    var info = new ProcessStartInfo(ffmpeg)
-    {
-      UseShellExecute = false,
-      CreateNoWindow = true,
-      RedirectStandardOutput = true,
-      RedirectStandardError = true,
-    };
-    foreach (var arg in args) info.ArgumentList.Add(arg);
-    return info;
-  }
-}
-
 public sealed partial class Transcoder
 {
-  // AAC settings for the cache: 256 kbps sounds the same as the original to nearly
-  // everyone and is about a sixth the size of FLAC. Audio only, skipping cover art.
-  static readonly string[] AacArgs = ["-map", "0:a:0", "-c:a", "aac", "-b:a", "256k"];
-
-  [GeneratedRegex("^[0-9a-f]{40}\\.m4a$")]
+  [GeneratedRegex("^[0-9a-f]{40}\\.flac$")]
   private static partial Regex CachedName();
+
+  // AAC copies, from before the cache switched to FLAC.
+  [GeneratedRegex("^[0-9a-f]{40}\\.m4a$")]
+  private static partial Regex OldCachedName();
 
   readonly string cacheDir;
   readonly Action<string, string> onStatus;
   readonly ConcurrentDictionary<string, Task<string>> jobs = new(StringComparer.OrdinalIgnoreCase);
   string root;
 
-  public string? FfmpegPath { get; }
-
   // onStatus(path, status) is called when a song starts converting and when it's done
   // ('cached') or failed ('needed'); path is relative to the music folder.
-  public Transcoder(string musicDir, string cacheDir, string? ffmpegPath, Action<string, string>? onStatus = null)
+  public Transcoder(string musicDir, string cacheDir, Action<string, string>? onStatus = null)
   {
     root = Path.GetFullPath(musicDir);
     this.cacheDir = Path.GetFullPath(cacheDir);
-    FfmpegPath = ffmpegPath;
     this.onStatus = onStatus ?? ((_, _) => { });
 
     Directory.CreateDirectory(this.cacheDir);
-    // Clear half-written files left by a server that stopped mid-conversion, and FLAC
-    // copies from before the cache switched to AAC.
+    // Clear half-written files left by a server that stopped mid-conversion, and AAC
+    // copies from before the cache switched to FLAC.
     foreach (var file in Directory.EnumerateFiles(this.cacheDir))
     {
-      if (file.EndsWith(".part") || file.EndsWith(".flac")) File.Delete(file);
+      if (file.EndsWith(".part") || OldCachedName().IsMatch(Path.GetFileName(file)))
+      {
+        try
+        {
+          File.Delete(file);
+        }
+        catch (IOException)
+        {
+          // In use; tried again next time.
+        }
+      }
     }
   }
 
@@ -148,7 +96,7 @@ public sealed partial class Transcoder
     if (!info.Exists) throw new FileNotFoundException("Not found", source);
     var key = $"{Path.GetRelativePath(root, source)}|{info.Length}|{NodeMtimeMs(info.LastWriteTimeUtc)}";
     var hash = System.Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(key)));
-    return Path.Combine(cacheDir, $"{hash}.m4a");
+    return Path.Combine(cacheDir, $"{hash}.flac");
   }
 
   public string Status(string relPath)
@@ -196,28 +144,38 @@ public sealed partial class Transcoder
     return job;
   }
 
-  async Task<string> Convert(string source, string target)
+  static string Convert(string source, string target)
   {
-    if (FfmpegPath is null) throw new InvalidOperationException("ffmpeg is not installed");
     var partial = target + ".part";
-    using var ffmpeg = Process.Start(Ffmpeg.Start(FfmpegPath, [
-      "-hide_banner", "-loglevel", "error", "-y",
-      "-i", source,
-      .. AacArgs,
-      "-movflags", "+faststart",   // index at the front, so playback can start right away
-      "-f", "mp4",
-      partial,
-    ]))!;
-    var errors = ffmpeg.StandardError.ReadToEndAsync();
-    await ffmpeg.StandardOutput.ReadToEndAsync();
-    await ffmpeg.WaitForExitAsync();
-    if (ffmpeg.ExitCode == 0)
+    try
     {
+      using (var reader = SongDecoder.Open(source))
+      {
+        var format = reader.WaveFormat;
+        if (format.Encoding != WaveFormatEncoding.Pcm) throw new NotSupportedException($"Windows decoded the song as {format.Encoding}, not PCM");
+        // Written straight through, a frame at a time, so a listener can read it as it grows.
+        using var file = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.Read | FileShare.Delete, bufferSize: 0);
+        using var flac = new FlacEncoder(file, format.SampleRate, format.Channels, format.BitsPerSample);
+        var buffer = new byte[format.BlockAlign * 8192];
+        int n;
+        while ((n = reader.Read(buffer, 0, buffer.Length)) > 0) flac.Write(buffer.AsSpan(0, n));
+        flac.Finish();
+      }
       File.Move(partial, target, overwrite: true);
       return target;
     }
-    File.Delete(partial);
-    throw new InvalidOperationException($"ffmpeg exited with {ffmpeg.ExitCode}: {(await errors).Trim()}");
+    catch
+    {
+      try
+      {
+        File.Delete(partial);
+      }
+      catch (IOException)
+      {
+        // Cleared next time the server starts.
+      }
+      throw;
+    }
   }
 
   // Converted songs in the cache folder (not the CD ripper's or cover art's files).
@@ -254,8 +212,8 @@ public sealed partial class Transcoder
   }
 
   // GET /stream/<path>. A cached song is served as a file (with range support, so
-  // seeking works). Otherwise it's converted into the cache in the background while a
-  // live conversion plays straight away.
+  // seeking works). Otherwise it's converted into the cache, and played from the
+  // cache file as it's written.
   public async Task Handle(HttpContext context, string relPath)
   {
     string? cached;
@@ -274,61 +232,76 @@ public sealed partial class Transcoder
     }
     if (File.Exists(cached))
     {
-      await Results.File(cached, "audio/mp4", enableRangeProcessing: true).ExecuteAsync(context);
+      await Results.File(cached, "audio/flac", enableRangeProcessing: true).ExecuteAsync(context);
       return;
     }
-    if (FfmpegPath is null)
-    {
-      context.Response.StatusCode = 500;
-      await context.Response.WriteAsync("ffmpeg is not installed");
-      return;
-    }
-    _ = Ensure(relPath).ContinueWith(t =>
+    var job = Ensure(relPath);
+    _ = job.ContinueWith(t =>
     {
       if (t.Exception is not null) Console.Error.WriteLine($"Conversion failed for {relPath}: {t.Exception.InnerException?.Message}");
     });
-    await StreamLive(SourcePath(relPath)!, context);
+    await StreamWhileConverting(job, cached, context);
   }
 
-  // Plays a song while it is being converted: ffmpeg encodes to AAC on the fly and
-  // the browser plays it as it arrives. Seeking needs the cached copy.
-  async Task StreamLive(string source, HttpContext context)
+  // Plays a song while it's being converted, following the cache file as it grows.
+  // Seeking needs the finished copy.
+  static async Task StreamWhileConverting(Task<string> job, string cached, HttpContext context)
   {
-    Process ffmpeg;
-    try
+    var ct = context.RequestAborted;
+    FileStream? part = null;
+    while (part is null)
     {
-      ffmpeg = Process.Start(Ffmpeg.Start(FfmpegPath!, [
-        "-hide_banner", "-loglevel", "error",
-        "-i", source,
-        .. AacArgs,
-        "-f", "adts",   // raw AAC frames, which play while still downloading
-        "pipe:1",
-      ]))!;
-    }
-    catch (Exception e)
-    {
-      Console.Error.WriteLine($"Live conversion failed: {e.Message}");
-      context.Response.StatusCode = 500;
-      await context.Response.WriteAsync("Conversion failed");
-      return;
-    }
-    using (ffmpeg)
-    {
-      _ = ffmpeg.StandardError.ReadToEndAsync();
-      context.Response.ContentType = "audio/aac";
-      context.Response.Headers.CacheControl = "no-store";
+      if (ct.IsCancellationRequested) return;
+      if (File.Exists(cached))
+      {
+        await Results.File(cached, "audio/flac", enableRangeProcessing: true).ExecuteAsync(context);
+        return;
+      }
+      if (job.IsFaulted)
+      {
+        context.Response.StatusCode = 500;
+        await context.Response.WriteAsync("Conversion failed", ct);
+        return;
+      }
       try
       {
-        await ffmpeg.StandardOutput.BaseStream.CopyToAsync(context.Response.Body, context.RequestAborted);
+        part = new FileStream(cached + ".part", FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, bufferSize: 0);
+      }
+      catch (FileNotFoundException)
+      {
+        // Not started yet, or just finished: look again.
+        await Task.WhenAny(job, Task.Delay(20, ct));
+      }
+    }
+
+    using (part)
+    {
+      context.Response.ContentType = "audio/flac";
+      context.Response.Headers.CacheControl = "no-store";
+      var buffer = new byte[1 << 16];
+      try
+      {
+        while (true)
+        {
+          var finished = job.IsCompleted;
+          var n = await part.ReadAsync(buffer, ct);
+          if (n > 0)
+          {
+            await context.Response.Body.WriteAsync(buffer.AsMemory(0, n), ct);
+            continue;
+          }
+          if (finished)
+          {
+            // A conversion that failed part way must not look like a whole song.
+            if (job.IsFaulted) context.Abort();
+            return;
+          }
+          await Task.WhenAny(job, Task.Delay(50, ct));
+        }
       }
       catch (Exception e) when (e is OperationCanceledException or IOException)
       {
         // The listener skipped ahead or closed the page.
-      }
-      finally
-      {
-        // Stop encoding when the listener has gone.
-        if (!ffmpeg.HasExited) ffmpeg.Kill();
       }
     }
   }

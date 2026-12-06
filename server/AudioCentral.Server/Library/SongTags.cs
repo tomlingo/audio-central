@@ -26,6 +26,10 @@ public sealed record SongTagValues
   public int? DiscTotal { get; init; }
 }
 
+// What a ripped track is tagged with. Year is as MusicBrainz gives it.
+public sealed record RippedTags(string Title, string Artist, string AlbumArtist, string Album, int Track, int TrackTotal,
+  string? Year, int? Disc, int? DiscTotal, string? ReleaseId);
+
 // Which tags to write: those named are set (or removed when empty).
 [Flags]
 public enum TagFields
@@ -144,6 +148,29 @@ public static class SongTags
       File.Delete(temp);
       throw;
     }
+  }
+
+  // Tags and cover for a track just ripped from a CD, written into its unfinished file
+  // (named for its kind by ext) before it's moved into place.
+  public static void WriteRipped(string file, string ext, RippedTags tags, string? cover)
+  {
+    using var f = Open(file, Kinds[ext]);
+    var t = f.Tag;
+    t.Title = Blank(Clean(tags.Title));
+    t.Performers = List(Clean(tags.Artist));
+    t.AlbumArtists = List(Clean(tags.AlbumArtist));
+    t.Album = Blank(Clean(tags.Album));
+    t.Track = (uint)tags.Track;
+    t.TrackCount = (uint)tags.TrackTotal;
+    if (uint.TryParse(tags.Year, out var year)) t.Year = year;
+    if (tags.Disc is int disc)
+    {
+      t.Disc = (uint)disc;
+      t.DiscCount = (uint)(tags.DiscTotal ?? 0);
+    }
+    if (tags.ReleaseId is not null) t.MusicBrainzReleaseId = tags.ReleaseId;
+    if (cover is not null) t.Pictures = [new TagLib.Picture(cover) { Type = TagLib.PictureType.FrontCover }];
+    f.Save();
   }
 
   static string? Blank(string s) => s.Length == 0 ? null : s;

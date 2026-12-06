@@ -137,8 +137,8 @@ were first, so it can be undone.
 ## Run it from source
 
 You'll need Windows 10 or 11, the [.NET 10 SDK](https://dotnet.microsoft.com/download),
-and [ffmpeg](https://www.gyan.dev/ffmpeg/builds/) on the PATH for Apple Lossless and
-CD ripping.
+and [ffmpeg](https://www.gyan.dev/ffmpeg/builds/) on the PATH for ripping CDs to AAC
+and for the tests.
 
 ```powershell
 dotnet build server
@@ -170,7 +170,8 @@ The Windows installer also includes:
 - [NAudio](https://github.com/naudio/NAudio), under the MIT licence;
 - [TagLib#](https://github.com/mono/taglib-sharp), under the GNU Lesser General Public
   License 2.1;
-- [FFmpeg](https://ffmpeg.org), under the GPL version 3, run as a separate program.
+- [FFmpeg](https://ffmpeg.org), under the GNU Lesser General Public License 2.1, run as
+  a separate program to encode AAC when ripping CDs.
 
 Their licences, and where to get their source, are installed in the `licenses`
 folder. The album covers in the screenshots belong to their artists and labels, and

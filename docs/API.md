@@ -178,8 +178,9 @@ the music folder are served (`.mp3 .m4a .flac .wav .ogg .opus .aac .wma`).
 
 ### `GET /stream/<path>`
 
-An Apple Lossless song converted to AAC (`audio/mp4`). The first time, it streams
-while converting; afterwards it's served from the cache, with seeking.
+An Apple Lossless song converted to FLAC (`audio/flac`), which is lossless too. The
+first time, it streams while converting, with the length and checksum in its header
+left as unknown; afterwards it's served from the cache, with seeking.
 
 ## Covers
 
@@ -261,8 +262,8 @@ original.
 
 ## Converted songs
 
-Apple Lossless songs are converted to AAC 256 kbps for browsers, once, and kept in the
-cache folder. A song's status is `needed`, `converting` or `cached`.
+Apple Lossless songs are converted to FLAC for browsers, once, and kept in the cache
+folder. A song's status is `needed`, `converting` or `cached`.
 
 | Endpoint | Body | Response |
 | --- | --- | --- |
@@ -386,8 +387,8 @@ For the folder picker. Without `path`: the drives (Windows) or `/`.
 
 ## CD ripping
 
-The disc is read straight from the host's drive, and each track is encoded with
-ffmpeg as it's read. Any device can start a rip; it always happens in the host's
+The disc is read straight from the host's drive, and each track is encoded as it's
+read: FLAC by Audio Central itself, AAC by ffmpeg. Any device can start a rip; it always happens in the host's
 drive.
 
 ```json
@@ -408,7 +409,8 @@ drive.
 `ready`, `ripping`, `done`, `error`; `message` explains `error` and `not-audio`.
 `disc.identified` is false when MusicBrainz didn't know the disc ("Unknown Album").
 `rip` is `null` when not ripping; its `percent` is the whole rip, and `track` the
-track being read. `unsupported` means `CD_RIPPING=off` or no ffmpeg.
+track being read. `unsupported` means `CD_RIPPING=off`. `formats` lists only what the
+host can rip to: without ffmpeg, AAC isn't there, and `options.format` is `flac`.
 
 | Endpoint | Response |
 | --- | --- |

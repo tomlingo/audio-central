@@ -149,8 +149,8 @@ function renderAlbum(album) {
   );
 
   if (album.tracks.some(t => t.transcode)) {
-    const note = el('div', 'transcode-note', 'Streams as AAC');
-    note.title = 'Browsers can’t play Apple Lossless, so these songs are converted to AAC 256 kbps ' +
+    const note = el('div', 'transcode-note', 'Streams as FLAC');
+    note.title = 'Browsers can’t play Apple Lossless, so these songs are converted to FLAC (lossless too) ' +
       'the first time they play in a browser. Playing on the host uses the original files.';
     heading.append(note);   // sits under the format label
   }

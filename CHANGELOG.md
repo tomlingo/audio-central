@@ -10,7 +10,15 @@ All notable changes to Audio Central are listed here. The format follows
 
 - Audio Central is now a Windows program written in C# (.NET 10) instead of a Node.js
   server. The web app, the API, the data folder and its files stay the same, so
-  playlists, collections, favourites, plays, settings and converted songs carry over.
+  playlists, collections, favourites, plays and settings carry over.
+- Apple Lossless songs reach browsers as FLAC instead of AAC 256 kbps, so nothing is
+  lost. Windows decodes them and Audio Central's own FLAC encoder writes them; the
+  first time, a song plays while it's converted. Songs converted to AAC before are
+  removed from the cache and converted again when they're next played.
+- CD rips to FLAC are encoded by Audio Central itself. Only AAC rips use ffmpeg, and
+  the installer's ffmpeg is a small LGPL build that does only that, instead of the full
+  GPL build. Tags and covers of rips are written with TagLib#. Without ffmpeg, CDs can
+  still be ripped to FLAC.
 - Music on the computer's speakers plays through Windows audio instead of ffplay.
   Pausing, seeking and changing the volume act on the playing song instead of
   restarting it, the volume follows a curve (equal steps sound equally louder), and
@@ -43,6 +51,8 @@ All notable changes to Audio Central are listed here. The format follows
 - Node.js, from the installer and from running from source (the .NET 10 SDK builds it
   now). The installer removes the old `node` and `app` folders when updating.
 - `FFPLAY_PATH` and `AUDIO_CENTRAL_STDIN_STOP`.
+- Playing songs on the computer's speakers that Windows can't decode, which ffmpeg
+  used to do. Ogg Vorbis and Opus play there with Microsoft's Web Media Extensions.
 - Moving data from next to the program (versions up to 0.1.0): update to 0.6.0 first.
 - Running on macOS and Linux.
 

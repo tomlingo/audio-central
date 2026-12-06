@@ -15,7 +15,12 @@ permissions:
   contents: write   # to publish the release
 
 jobs:
+  # The small ffmpeg the installer includes, for AAC rips.
+  ffmpeg:
+    uses: ./.github/workflows/ffmpeg.yml
+
   release:
+    needs: ffmpeg
     runs-on: windows-latest
     env:
       TAG: ${{ github.ref_name }}
@@ -47,9 +52,14 @@ jobs:
             choco install innosetup -y --no-progress
           }
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: ffmpeg-aac
+          path: dist/ffmpeg-aac
+
       - name: Build the installer
         shell: pwsh
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Version $env:VERSION
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Version $env:VERSION -FfmpegDir dist\ffmpeg-aac
 
       - name: Publish the release
         shell: pwsh
@@ -58,7 +68,7 @@ jobs:
         run: |
           $exe = "dist\windows\AudioCentral-Setup-$env:VERSION.exe"
           if (-not (Test-Path $exe)) { throw 'The installer was not made' }
-          powershell -NoProfile -ExecutionPolicy Bypass -File packagingelease-notes.ps1 $env:VERSION $exe | Out-File notes.md -Encoding utf8
+          powershell -NoProfile -ExecutionPolicy Bypass -File packaging\release-notes.ps1 $env:VERSION $exe | Out-File notes.md -Encoding utf8
           if ($LASTEXITCODE -ne 0) { throw 'No release notes' }
           $flags = @()
           if ($env:VERSION.Contains('-')) { $flags += '--prerelease' }

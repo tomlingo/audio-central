@@ -31,7 +31,7 @@ public class TranscoderTests
     var cache = new TempDir();
     Directory.CreateDirectory(music["Album"]);
     File.WriteAllText(music["Album", "song.m4a"], "pretend audio");
-    return (music, cache, new Transcoder(music.Path, cache.Path, null));
+    return (music, cache, new Transcoder(music.Path, cache.Path));
   }
 
   [Fact]
@@ -54,7 +54,7 @@ public class TranscoderTests
     {
       var first = t.CachePath(@"Album\song.m4a")!;
       Assert.Equal(first, t.CachePath(@"Album\song.m4a"));
-      Assert.Matches("^[0-9a-f]{40}\\.m4a$", Path.GetFileName(first));
+      Assert.Matches("^[0-9a-f]{40}\\.flac$", Path.GetFileName(first));
       File.WriteAllText(music["Album", "song.m4a"], "a different, longer recording");
       Assert.NotEqual(first, t.CachePath(@"Album\song.m4a"));
       Assert.Equal("needed", t.Status(@"Album\song.m4a"));
@@ -78,25 +78,114 @@ public class TranscoderTests
     var (music, cache, t) = Setup();
     using (music) using (cache)
     {
-      foreach (var name in new[] { new string('a', 40), new string('b', 40) }) File.WriteAllText(cache[$"{name}.m4a"], new string('x', 10));
+      foreach (var name in new[] { new string('a', 40), new string('b', 40) }) File.WriteAllText(cache[$"{name}.flac"], new string('x', 10));
       File.WriteAllText(cache["art-lookups.json"], "{}");
-      File.WriteAllText(cache["notes.m4a"], "not ours");
+      File.WriteAllText(cache["notes.flac"], "not ours");
       Assert.Equal("{\"songs\":2,\"bytes\":20}", System.Text.Json.JsonSerializer.Serialize(t.Summary()));
       Assert.Equal("{\"removed\":2,\"bytes\":20,\"failed\":0}", System.Text.Json.JsonSerializer.Serialize(t.Clear()));
-      Assert.Equal(["art-lookups.json", "notes.m4a"], Directory.EnumerateFiles(cache.Path).Select(Path.GetFileName).Order());
+      Assert.Equal(["art-lookups.json", "notes.flac"], Directory.EnumerateFiles(cache.Path).Select(Path.GetFileName).Order());
     }
   }
 
   [Fact]
-  public void HalfWrittenAndOldFlacCopiesAreClearedAtStart()
+  public void HalfWrittenAndOldAacCopiesAreClearedAtStart()
   {
     using var music = new TempDir();
     using var cache = new TempDir();
-    File.WriteAllText(cache[$"{new string('c', 40)}.m4a.part"], "");
-    File.WriteAllText(cache[$"{new string('d', 40)}.flac"], "");
-    File.WriteAllText(cache[$"{new string('e', 40)}.m4a"], "");
-    _ = new Transcoder(music.Path, cache.Path, null);
-    Assert.Equal([$"{new string('e', 40)}.m4a"], Directory.EnumerateFiles(cache.Path).Select(Path.GetFileName));
+    File.WriteAllText(cache[$"{new string('c', 40)}.flac.part"], "");
+    File.WriteAllText(cache[$"{new string('d', 40)}.m4a"], "");
+    File.WriteAllText(cache[$"{new string('e', 40)}.flac"], "");
+    File.WriteAllText(cache["cover.m4a"], "not ours");
+    _ = new Transcoder(music.Path, cache.Path);
+    Assert.Equal(["cover.m4a", $"{new string('e', 40)}.flac"], Directory.EnumerateFiles(cache.Path).Select(Path.GetFileName).Order());
+  }
+
+  static readonly string? FfmpegPath = Ffmpeg.Find([]);
+
+  // An Apple Lossless song (made with ffmpeg) and its samples.
+  static byte[] MakeAppleLossless(string file, int seconds, string sampleFormat)
+  {
+    Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+    var info = Ffmpeg.Start(FfmpegPath!, ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", $"sine=frequency=440:duration={seconds}:sample_rate=48000",
+      "-af", "aformat=channel_layouts=stereo,volume=0.5", "-c:a", "alac", "-sample_fmt", sampleFormat, file]);
+    using (var run = System.Diagnostics.Process.Start(info)!)
+    {
+      run.WaitForExit();
+      Assert.Equal(0, run.ExitCode);
+    }
+    return Decode(file, sampleFormat == "s16p" ? "s16le" : "s24le");
+  }
+
+  static byte[] Decode(string file, string format)
+  {
+    using var run = System.Diagnostics.Process.Start(Ffmpeg.Start(FfmpegPath!, ["-hide_banner", "-loglevel", "error", "-i", file, "-f", format, "pipe:1"]))!;
+    _ = run.StandardError.ReadToEndAsync();
+    using var output = new MemoryStream();
+    run.StandardOutput.BaseStream.CopyTo(output);
+    run.WaitForExit();
+    return output.ToArray();
+  }
+
+  [Theory]
+  [InlineData("s16p", "s16le")]
+  [InlineData("s32p", "s24le")]     // ffmpeg's 24-bit Apple Lossless
+  public async Task AppleLosslessBecomesFlacWithTheSameSamples(string alacFormat, string pcmFormat)
+  {
+    if (FfmpegPath is null) return;   // ffmpeg is needed to make and check the songs
+    using var music = new TempDir();
+    using var cache = new TempDir();
+    var samples = MakeAppleLossless(music["Album", "song.m4a"], 3, alacFormat);
+    var statuses = new List<string>();
+    var t = new Transcoder(music.Path, cache.Path, (_, status) => { lock (statuses) statuses.Add(status); });
+    var cached = await t.Ensure(@"Album\song.m4a");
+    Assert.EndsWith(".flac", cached);
+    Assert.Equal(samples, Decode(cached, pcmFormat));
+    Assert.Equal("cached", t.Status(@"Album\song.m4a"));
+    for (var i = 0; i < 50 && statuses.Count < 2; i++) await Task.Delay(20);
+    Assert.Equal(["converting", "cached"], statuses);
+  }
+
+  [Fact]
+  public async Task ASongPlaysWhileItsConverted()
+  {
+    if (FfmpegPath is null) return;
+    using var music = new TempDir();
+    using var cache = new TempDir();
+    var samples = MakeAppleLossless(music["Album", "song.m4a"], 20, "s16p");
+    var t = new Transcoder(music.Path, cache.Path);
+
+    // Two listeners at once: both get the whole song, from one conversion.
+    async Task<(byte[], string?)> Listen()
+    {
+      var context = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+      context.RequestServices = Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(
+        Microsoft.Extensions.DependencyInjection.LoggingServiceCollectionExtensions.AddLogging(new Microsoft.Extensions.DependencyInjection.ServiceCollection()));
+      var body = new MemoryStream();
+      context.Response.Body = body;
+      await t.Handle(context, @"Album\song.m4a");
+      return (body.ToArray(), context.Response.ContentType);
+    }
+    var both = await Task.WhenAll(Listen(), Listen());
+    foreach (var (bytes, type) in both)
+    {
+      Assert.Equal("audio/flac", type);
+      var file = cache[$"heard-{Guid.NewGuid():N}.flac"];
+      File.WriteAllBytes(file, bytes);
+      Assert.Equal(samples, Decode(file, "s16le"));
+    }
+    Assert.Single(Directory.EnumerateFiles(cache.Path, "*.flac"), f => !Path.GetFileName(f).StartsWith("heard-"));
+  }
+
+  [Fact]
+  public async Task ASongWindowsCantReadIsntCached()
+  {
+    var (music, cache, t) = Setup();
+    using (music) using (cache)
+    {
+      await Assert.ThrowsAnyAsync<Exception>(() => t.Ensure(@"Album\song.m4a"));
+      Assert.Equal("needed", t.Status(@"Album\song.m4a"));
+      Assert.Empty(Directory.EnumerateFiles(cache.Path));
+    }
   }
 }
 

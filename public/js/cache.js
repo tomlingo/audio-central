@@ -11,8 +11,8 @@ function setStatus(path, status) {
     badge.className = `cache-badge ${status}`;
     badge.textContent = STATUS_LABELS[status];
     badge.title = {
-      needed: 'Apple Lossless: converted to AAC 256 kbps the first time you play it in the browser',
-      converting: 'Converting to AAC… (it plays meanwhile, but seeking waits until it is done)',
+      needed: 'Apple Lossless: converted to FLAC the first time you play it in the browser',
+      converting: 'Converting to FLAC… (it plays meanwhile, but seeking waits until it is done)',
       cached: 'Converted copy is cached',
     }[status];
   }
