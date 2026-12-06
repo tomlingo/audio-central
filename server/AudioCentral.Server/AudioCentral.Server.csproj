@@ -10,7 +10,7 @@
     <OutputType>WinExe</OutputType>
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>AudioCentral</RootNamespace>
-    <Version>0.6.0</Version>
+    <Version>0.7.0</Version>
     <InvariantGlobalization>false</InvariantGlobalization>
     <!-- The CD drive is read with Windows' own device requests. -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>

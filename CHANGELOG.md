@@ -6,6 +6,13 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-05
+
+Audio Central is now a Windows program written in C#, with no Node.js: music on the
+computer plays through Windows audio and shows in Windows' media controls, CDs are
+read straight from the drive, and Apple Lossless songs reach browsers as lossless
+FLAC. ffmpeg is only used for AAC rips, from a small LGPL build.
+
 ### Changed
 
 - Audio Central is now a Windows program written in C# (.NET 10) instead of a Node.js
@@ -237,7 +244,8 @@ The first version: a home music server played through a web app, run from source
   network, so phones can install the app and download albums and playlists to play
   offline.
 
-[Unreleased]: https://github.com/tomlingo/audio-central/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/tomlingo/audio-central/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/tomlingo/audio-central/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/tomlingo/audio-central/compare/v0.5.1...v0.6.0
 [0.5.1]: https://github.com/tomlingo/audio-central/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/tomlingo/audio-central/compare/v0.4.0...v0.5.0
