@@ -272,6 +272,16 @@
           <p id="backup-folder" class="settings-note backup-folder"></p>
         </details>
       </fieldset>
+      <fieldset id="update-settings" class="settings-group" hidden>
+        <legend>Updates</legend>
+        <div class="update-row">
+          <span id="update-summary" class="cache-summary"></span>
+          <a id="update-notes" class="update-notes" target="_blank" rel="noopener" hidden>What's new</a>
+          <button type="button" id="update-check">Check now</button>
+          <button type="button" id="update-install" class="primary" hidden>Update</button>
+        </div>
+        <p id="update-note" class="settings-note update-note" role="status"></p>
+      </fieldset>
       </div>
       <p id="settings-message" class="settings-message" role="status"></p>
       <div class="dialog-actions">
@@ -435,6 +445,7 @@
   <script src="js/connection.js"></script>
   <script src="js/cd.js"></script>
   <script src="js/settings.js"></script>
+  <script src="js/update.js"></script>
   <script src="js/library.js"></script>
   <script src="js/playlists.js"></script>
   <script src="js/browse.js"></script>

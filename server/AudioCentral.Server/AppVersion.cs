@@ -1,5 +1,5 @@
-// Audio Central's version, and how it introduces itself to MusicBrainz, which asks
-// every client to name itself and its version.
+// Audio Central's version, and how it introduces itself to MusicBrainz and GitHub,
+// which ask every client to name itself.
 
 using System.Reflection;
 

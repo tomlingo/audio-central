@@ -22,6 +22,7 @@ Audio Central\
     art-lookups.json     covers looked up online (and ones not found, retried later)
     <hash>.flac          Apple Lossless songs converted to FLAC
     replaced-covers\     cover images Change cover moved aside (never deleted)
+    updates\             the installer of an update, until it's finished with
   logs\                  server.log (and server.old.log), when running by the clock
 ```
 
@@ -43,13 +44,14 @@ moved, so update from 0.1.0 to 0.6.0 first.
 | `CD_RIPPING` | on | `off` turns CD ripping off, for example for a second test server. |
 | `HOST_PLAYBACK` | on | `off` turns playing on the computer's speakers off. `silent` plays to nowhere, for trying things out. |
 | `TRAY` | on | `off` runs without the icon by the clock, writing to the console instead of `logs\server.log`. |
+| `UPDATES` | on | `off` stops Audio Central looking for new versions on GitHub, and hides Updates in Settings. |
 | `AUDIO_CENTRAL_PUBLIC` | found automatically | The web app's folder. Otherwise: a `public` folder next to the program, or in a folder above it. |
 
 For example, a second copy for trying things out, with its own data, beside the real
 one:
 
 ```powershell
-$env:PORT = '3001'; $env:AUDIO_CENTRAL_HOME = "$env:TEMP\ac-test"; $env:CD_RIPPING = 'off'; $env:HOST_PLAYBACK = 'silent'; $env:TRAY = 'off'
+$env:PORT = '3001'; $env:AUDIO_CENTRAL_HOME = "$env:TEMP\ac-test"; $env:CD_RIPPING = 'off'; $env:HOST_PLAYBACK = 'silent'; $env:TRAY = 'off'; $env:UPDATES = 'off'
 & "$env:ProgramFiles\Audio Central\Audio Central.exe"
 ```
 

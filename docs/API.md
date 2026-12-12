@@ -11,7 +11,7 @@ Other apps on the home network (a phone app, a script) can use it too.
 - [Live events](#live-events) · [Devices and remote control](#devices-and-remote-control)
 - [Library and songs](#library-and-songs) · [Covers](#covers) · [Edit album](#edit-album)
 - [Converted songs](#converted-songs) · [Playlists](#playlists) · [Collections](#collections)
-- [Favourites and plays](#favourites-and-plays) · [Backups](#backups) · [Settings](#settings) · [CD ripping](#cd-ripping)
+- [Favourites and plays](#favourites-and-plays) · [Backups](#backups) · [Settings](#settings) · [Updates](#updates) · [CD ripping](#cd-ripping)
 - [The computer's speakers](#the-computers-speakers)
 
 ## Conventions
@@ -59,6 +59,7 @@ and is how every change reaches open pages without them asking. `id` is any
 | `collections` | `[collection]` | Any collection changed: the whole list ([shape](#collections)). |
 | `activity` | `{ favourites, played }` | A favourite or a play ([shape](#favourites-and-plays)). |
 | `cd` | [CD state](#cd-ripping) | Anything about the CD drive or a rip. |
+| `update` | [update state](#updates) | A check for a new version, or progress installing one. |
 
 ## Devices and remote control
 
@@ -384,6 +385,38 @@ Changing it stops the computer's speakers and sends `library-changed`.
 
 For the folder picker. Without `path`: the drives (Windows) or `/`.
 `{ "path": "C:\\Music", "parent": "C:\\", "folders": [{ "name", "path" }] }`
+
+## Updates
+
+The latest release on GitHub is looked up shortly after starting and every 12 hours.
+Nothing is downloaded until `POST /api/update/install`. `UPDATES=off` turns it all off.
+
+```json
+{
+  "enabled": true,
+  "current": "0.7.0",
+  "latest": "0.8.0",
+  "available": true,
+  "canInstall": true,
+  "status": "idle",
+  "progress": 0,
+  "page": "https://github.com/tomlingo/audio-central/releases/tag/v0.8.0",
+  "checked": "2026-12-12T10:15:00.000Z",
+  "error": null
+}
+```
+
+`latest`, `page` and `checked` are `null` until a check has worked. `canInstall` is
+false for a copy that didn't come from the installer, or a release whose installer
+can't be checked. `status` is `idle`, `checking`, `downloading` (`progress` is a
+percentage) or `installing`, when Windows asks for permission. `error` is why the last
+update wasn't installed.
+
+| Request | Response |
+| --- | --- |
+| `GET /api/update` | the state |
+| `POST /api/update/check` · host only | looks now; the state. `502` if GitHub can't be reached. |
+| `POST /api/update/install` · host only | the state; `409` if there's nothing to install, a CD is being ripped or an album is being saved. Progress arrives as `update` events, then the server closes and the new version starts. |
 
 ## CD ripping
 

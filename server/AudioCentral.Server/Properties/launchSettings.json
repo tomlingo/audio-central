@@ -10,7 +10,8 @@
         "MUSIC_DIR": "%TEMP%\\audio-central-dev\\music",
         "CD_RIPPING": "off",
         "HOST_PLAYBACK": "silent",
-        "TRAY": "off"
+        "TRAY": "off",
+        "UPDATES": "off"
       }
     }
   }

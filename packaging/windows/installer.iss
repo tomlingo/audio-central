@@ -5,6 +5,9 @@
 ; reach it through the firewall, and starts it now and when anyone signs in. Each
 ; person's settings, playlists and so on stay in their own app data folder, and are
 ; left there on uninstall.
+;
+; Audio Central updates itself by running this with /SILENT /UPDATE=1 (see Updater.cs):
+; it's told to close once Windows has given permission, and started again at the end.
 
 #ifndef AppVersion
   #error Run build.ps1 instead of compiling this directly
@@ -54,9 +57,10 @@ Name: "{autoprograms}\Audio Central"; Filename: "{app}\Audio Central.exe"; Param
 Name: "startup"; Description: "Start Audio Central when I sign in to Windows"; GroupDescription: "Starting:"
 
 [Registry]
-; Start with Windows for this user (the menu by the clock can turn it off again).
+; Start with Windows for this user (the menu by the clock can turn it off again, so an
+; update leaves it as it is).
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; \
-  ValueName: "Audio Central"; ValueData: """{app}\Audio Central.exe"""; Tasks: startup; Flags: uninsdeletevalue
+  ValueName: "Audio Central"; ValueData: """{app}\Audio Central.exe"""; Tasks: startup; Check: not IsUpdate; Flags: uninsdeletevalue
 
 [Run]
 ; Phones and tablets at home reach Audio Central on this port; private networks only.
@@ -65,6 +69,8 @@ Filename: "{sys}\netsh.exe"; \
   Flags: runhidden; StatusMsg: "Letting devices on your home network connect..."
 Filename: "{app}\Audio Central.exe"; Parameters: "--open"; Description: "Open Audio Central"; \
   Flags: postinstall nowait skipifsilent runasoriginaluser
+; After an update the page that asked for it is still open, so no new one is opened.
+Filename: "{app}\Audio Central.exe"; Check: IsUpdate; Flags: nowait runasoriginaluser
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""Audio Central"""; \
@@ -72,11 +78,44 @@ Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=
 Filename: "{sys}\taskkill.exe"; Parameters: "/IM ""Audio Central.exe"" /F"; Flags: runhidden; RunOnceId: "StopTray"
 
 [Code]
-// Updating: the old firewall rule is replaced, not doubled up.
+function OpenEvent(Access: LongWord; Inherit: BOOL; Name: String): THandle;
+  external 'OpenEventW@kernel32.dll stdcall';
+function SetEvent(Event: THandle): BOOL;
+  external 'SetEvent@kernel32.dll stdcall';
+function CloseHandle(Handle: THandle): BOOL;
+  external 'CloseHandle@kernel32.dll stdcall';
+
+// Started by Audio Central's own Update button.
+function IsUpdate: Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
+
+// Asks the running Audio Central to close, and gives it 20 seconds. If it can't be
+// asked or is still open, CloseApplications deals with it next.
+procedure CloseAudioCentral;
+var
+  Event: THandle;
+  Tries: Integer;
+begin
+  Event := OpenEvent($0002 { EVENT_MODIFY_STATE }, False, 'Local\AudioCentralUpdate');
+  if Event = 0 then Exit;
+  SetEvent(Event);
+  CloseHandle(Event);
+  Tries := 0;
+  while CheckForMutexes('Local\AudioCentralTray') and (Tries < 200) do
+  begin
+    Sleep(100);
+    Tries := Tries + 1;
+  end;
+end;
+
+// The old firewall rule is replaced, not doubled up.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
 begin
+  if IsUpdate then CloseAudioCentral;
   Exec(ExpandConstant('{sys}\netsh.exe'), 'advfirewall firewall delete rule name="Audio Central"', '',
     SW_HIDE, ewWaitUntilTerminated, Code);
   Result := '';
