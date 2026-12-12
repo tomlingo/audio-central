@@ -30,7 +30,10 @@ function setItemOpen(details, open, { animate = motionAllowed() } = {}) {
     details.open = open;
     return;
   }
-  if (details.open === open && !wasClosing) return;
+  if (details.open === open && !wasClosing) {
+    details.classList.remove('opening');
+    return;
+  }
 
   const grid = document.documentElement.classList.contains('layout-grid');
   const cover = details.querySelector('.album-cover');
@@ -62,15 +65,19 @@ function setItemOpen(details, open, { animate = motionAllowed() } = {}) {
     cover.style.height = '';
   }
 
+  const duration = open ? 320 : 240;
   const anim = details.animate(
     { height: [`${startHeight}px`, `${endHeight}px`] },
-    open
-      ? { duration: 320, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' }
-      : { duration: 240, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' },
+    { duration, easing: open ? 'cubic-bezier(0.2, 0.8, 0.2, 1)' : 'cubic-bezier(0.4, 0, 0.2, 1)' },
   );
   details._anim = anim;
-  anim.onfinish = () => {
+  // It ends in its final state even if the browser drops the animation or never
+  // says it finished (a busy or hidden page). Otherwise a closing album could stay
+  // open with its songs hidden: an empty space.
+  const settle = () => {
+    if (details._anim !== anim) return;   // done already, or opened or closed again since
     details._anim = null;
+    clearTimeout(timer);
     details.classList.remove('opening', 'closing');
     if (!open) {
       details.open = false;
@@ -78,6 +85,12 @@ function setItemOpen(details, open, { animate = motionAllowed() } = {}) {
       if (grid) details.animate({ opacity: [0, 1] }, { duration: 200, easing: 'ease-out' });
     }
   };
+  anim.onfinish = settle;
+  anim.oncancel = settle;
+  const timer = setTimeout(() => {
+    anim.cancel();
+    settle();
+  }, duration + 500);
 }
 
 // Open one album or playlist and close any other.
