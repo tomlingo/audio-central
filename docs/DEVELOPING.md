@@ -69,13 +69,13 @@ Things to know when changing code:
 
 ## Pictures
 
-These two scripts need [Node.js](https://nodejs.org) 22 or newer (and nothing from npm):
+Two C# scripts, which the .NET SDK runs as they are:
 
-- `node docs/capture-screenshots.mjs http://localhost:3000 [names...]` retakes the
+- `dotnet run docs\capture-screenshots.cs http://localhost:3000 [names...]` retakes the
   README's screenshots and preview animation with Microsoft Edge, without a window.
   Point it at a copy of your data (`AUDIO_CENTRAL_HOME`): it plays music, so plays
   are counted. Names: `hero browse home grid player phones preview`.
-- `node packaging/make-icons.mjs` remakes the app icons in `public\icons\` from
+- `dotnet run packaging\make-icons.cs` remakes the app icons in `public\icons\` from
   `public\icons\favicon.svg`.
 
 ## Building the Windows installer

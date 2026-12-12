@@ -975,7 +975,6 @@ main {
   --faint: #8c919b;
   --accent: #ff8a6e;        /* coral: text, links, outlines */
   --accent-fill: #ff7a5c;   /* coral: buttons and marks */
-  --accent-fill-hover: #ff9378;
   --accent-soft: rgb(255 122 92 / 0.16);
   --accent-rgb-default: 255 122 92;
   --on-accent: #23252a;     /* dark text on coral reads better than white */
@@ -984,7 +983,6 @@ main {
   --danger-soft: #4d3236;
   --danger-line: #8a4a4a;
   --success: #93d9ad;
-  --success-soft: #2f4a3b;
   --success-line: #4f7f62;
   --warning: #f0c36b;
   --warning-line: rgb(240 195 107 / 0.55);

@@ -179,13 +179,6 @@ public sealed class HostPlayer : IAsyncDisposable
     }
   });
 
-  // Resume if paused, pause if playing (the media keys' play/pause).
-  public async Task Toggle()
-  {
-    if (song is not null && !paused) await Pause();
-    else await Resume();
-  }
-
   public Task Seek(double seconds) => Do(() =>
   {
     var track = Current;

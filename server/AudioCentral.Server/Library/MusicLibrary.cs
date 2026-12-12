@@ -101,7 +101,7 @@ public static partial class MusicFiles
     }
     foreach (var entry in entries)
     {
-      // Links and junctions are left alone, as Node's scan did.
+      // Links and junctions are left alone.
       if (entry.Attributes.HasFlag(FileAttributes.ReparsePoint)) continue;
       if (entry is DirectoryInfo) Collect(entry.FullName, files, isTop: false);
       else if (IsAudio(entry.Name)) files.Add(entry.FullName);

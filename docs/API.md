@@ -26,7 +26,7 @@ Other apps on the home network (a phone app, a script) can use it too.
 - **Other websites can't make changes.** Any request other than GET, HEAD or OPTIONS
   is refused (`403`) if the browser says it comes from another site (`Sec-Fetch-Site`
   other than `same-origin` or `none`, or an `Origin` for another host). Tools such as
-  curl or a phone app send neither header and are allowed. See `security.js`.
+  curl or a phone app send neither header and are allowed. See `Security.cs`.
 - **Albums are known by their folder**, relative to the music folder, and **songs by
   their path**, relative to the music folder. Both use the separator of the computer
   running Audio Central (`\` on Windows): send them back exactly as received.
@@ -383,7 +383,7 @@ Changing it stops the computer's speakers and sends `library-changed`.
 
 ### `GET /api/folders?path=<folder>` · host only
 
-For the folder picker. Without `path`: the drives (Windows) or `/`.
+For the folder picker. Without `path`: the drives.
 `{ "path": "C:\\Music", "parent": "C:\\", "folders": [{ "name", "path" }] }`
 
 ## Updates
