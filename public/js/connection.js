@@ -68,7 +68,7 @@ function setOffline(on) {
   updateButtons();
   // Back: the library and playlists may have changed meanwhile.
   if (!on) {
-    refreshLibrary();
+    loadStorage().then(refreshLibrary);
     loadPlaylists();
   }
 }
@@ -162,6 +162,7 @@ function connectEvents() {
   events.addEventListener('playlists-changed', () => loadPlaylists());
   events.addEventListener('activity', e => setActivity(JSON.parse(e.data)));
   events.addEventListener('collections', e => setCollections(JSON.parse(e.data)));
+  events.addEventListener('storage', e => setStorage(JSON.parse(e.data)));
 
   events.addEventListener('cd', e => renderCd(JSON.parse(e.data)));
   events.addEventListener('update', e => renderUpdate(JSON.parse(e.data)));

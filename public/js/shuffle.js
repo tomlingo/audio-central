@@ -64,6 +64,7 @@ function shownName() {
   if (browse.query) return `the results for “${browse.query}”`;
   if (browse.mode === 'favourites') return 'your favourites';
   if (browse.mode === 'collection') return 'every collection';
+  if (browse.mode === 'storage') return 'the storage bin';
   return 'all albums';
 }
 

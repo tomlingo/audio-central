@@ -16,7 +16,7 @@ Read these before exploring the code:
 
 - **Home network only.** No accounts, no outside access, nothing exposed to the
   internet. Plain `http` on port 3000.
-- **Shared by the household.** Playlists, collections, favourites and plays belong to
+- **Shared by the household.** Playlists, collections, favourites, plays and the storage bin belong to
   everyone. Each device keeps only its own preferences (local storage).
 - **Host-only features.** Settings, updating, Edit album, Change cover and clearing converted
   songs work only on the computer running Audio Central. Edit album and Change cover

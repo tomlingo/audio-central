@@ -68,6 +68,8 @@ scrolls sideways, whichever layout you use.
 - **Plays nearly anything:** MP3, AAC, FLAC, Ogg, Opus, WAV and Apple Lossless. Apple
   Lossless is converted for browsers that can't play it.
 - **Playlists**, shared by everyone at home.
+- **A storage bin** for albums you'd rather not see but can't part with: they're out of
+  the way everywhere until you take them out again. Their files aren't touched.
 - **Shuffle** an album or a playlist, or everything you're looking at: all albums, a
   genre, artist, decade or collection, your favourites, or a search's results (the
   shuffle button beside the layout buttons). It works wherever you're playing.
@@ -92,8 +94,8 @@ player. Add Audio Central to the home screen to open it like an app.
   saved into the music files' own tags, with the audio copied untouched, and the
   album's folder and files can be renamed to match ("Artist - Album (Year)\01
   Title.flac"), with a preview first.
-- **Backups** of your playlists, collections, favourites and plays are saved every
-  day. **Settings** downloads one to keep somewhere safe and restores any of them;
+- **Backups** of your playlists, collections, favourites, plays and storage bin are
+  saved every day. **Settings** downloads one to keep somewhere safe and restores any of them;
   see [Your music and your data](#your-music-and-your-data).
 
 ## Install on Windows
@@ -127,7 +129,7 @@ or use Edit album or Change cover. Its own files are kept in
 
 | Folder | What's in it |
 | --- | --- |
-| `data\` | Playlists, collections, favourites and plays, and `backups\` of them. |
+| `data\` | Playlists, collections, favourites and plays, the storage bin, and `backups\` of them. |
 | `cache\` | Things that can be rebuilt, like converted songs. Safe to clear. |
 | `logs\` | What the server has been doing, for when something goes wrong. |
 | `settings.json` | The music folder and CD options. |
@@ -135,7 +137,7 @@ or use Edit album or Change cover. Its own files are kept in
 Uninstalling leaves these alone. Delete the folder to remove them too.
 
 **Backups.** Once a day Audio Central saves a backup of your playlists, collections,
-favourites and plays in `data\backups`, and keeps the last 14. In **Settings** on the
+favourites, plays and storage bin in `data\backups`, and keeps the last 14. In **Settings** on the
 PC, **Download a backup** saves one wherever you like (another drive or computer is
 safest), and you can restore any backup from there too. Restoring saves how things
 were first, so it can be undone.

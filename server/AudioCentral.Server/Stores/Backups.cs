@@ -1,5 +1,5 @@
 // Backups of the household's own data: playlists, collections, favourites and plays,
-// and the CD options. A backup is one JSON file, so it can be kept anywhere.
+// the storage bin, and the CD options. A backup is one JSON file, so it can be kept anywhere.
 //
 // One is saved by itself each day in data\backups (the last 14 are kept), and one
 // is saved before every restore, so a restore can be undone. The music folder isn't
@@ -30,19 +30,21 @@ public sealed partial class Backups
   readonly Playlists playlists;
   readonly Collections collections;
   readonly Activity activity;
+  readonly StorageBin storageBin;
   readonly Settings settings;
   readonly int keep;
   readonly Func<DateTime> now;
 
   // dir: where backups are kept. The stores are the server's own, so a restore
   // changes what every page sees.
-  public Backups(string dir, Playlists playlists, Collections collections, Activity activity, Settings settings,
-    int keep = 14, Func<DateTime>? now = null)
+  public Backups(string dir, Playlists playlists, Collections collections, Activity activity,
+    StorageBin storageBin, Settings settings,    int keep = 14, Func<DateTime>? now = null)
   {
     Dir = Path.GetFullPath(dir);
     this.playlists = playlists;
     this.collections = collections;
     this.activity = activity;
+    this.storageBin = storageBin;
     this.settings = settings;
     this.keep = keep;
     this.now = now ?? (() => DateTime.Now);
@@ -88,6 +90,7 @@ public sealed partial class Backups
       ["playlists"] = JsonSerializer.SerializeToNode(await playlists.List(), Json.Options),
       ["collections"] = JsonSerializer.SerializeToNode(collections.All(), Json.Options),
       ["activity"] = JsonSerializer.SerializeToNode(activity.State(), Json.Options),
+      ["storage"] = JsonSerializer.SerializeToNode(storageBin.All(), Json.Options),
       ["settings"] = kept,
     };
   }
@@ -140,8 +143,8 @@ public sealed partial class Backups
     return Check(data);
   }
 
-  // Replaces the playlists, collections, favourites and plays (and the CD options)
-  // with the backup's. How things were is saved first, so it can be undone.
+  // Replaces the playlists, collections, favourites and plays, the storage bin and the
+  // CD options with the backup's. How things were is saved first, so it can be undone.
   // Returns what was restored and the name of the backup saved before.
   public async Task<object> Restore(JsonNode? data)
   {
@@ -153,6 +156,8 @@ public sealed partial class Backups
     var playlistCount = await playlists.ReplaceAll(backup["playlists"]);
     var collectionCount = await collections.ReplaceAll(backup["collections"]);
     await activity.Replace(backup["activity"]);
+    // Backups from before 0.10.0 don't say what was in the bin, so it stays as it is.
+    if (backup["storage"] is JsonArray stored) await storageBin.ReplaceAll(stored);
     if (backup["settings"] is JsonObject restored)
     {
       foreach (var key in CdOptions)

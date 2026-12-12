@@ -190,6 +190,43 @@ public class ActivityTests
   }
 }
 
+public class StorageBinTests
+{
+  [Fact]
+  public async Task AlbumsGoInAndOutAndAreRemembered()
+  {
+    using var dir = new TempDir();
+    var bin = new StorageBin(dir.Path);
+    Assert.Empty(bin.All());
+    await bin.Set("A", true);
+    await bin.Set("B", true);
+    await bin.Set("A", true);   // already in
+    Assert.Equal(["B", "A"], bin.All());
+    await bin.Set("B", false);
+    await bin.Set("B", false);   // already out
+    Assert.Equal(["A"], new StorageBin(dir.Path).All());
+    foreach (var bad in new[] { "", @"..\up", @"C:\Music" })
+    {
+      await Assert.ThrowsAsync<ProblemException>(() => bin.Set(bad, true));
+    }
+  }
+
+  [Fact]
+  public async Task RenamedAlbumsStayInTheBin()
+  {
+    using var dir = new TempDir();
+    var bin = new StorageBin(dir.Path);
+    await bin.Set("Old", true);
+    Assert.True(await bin.MoveAlbum("Old", "New"));
+    Assert.False(await bin.MoveAlbum("Missing", "Elsewhere"));
+    Assert.Equal(["New"], new StorageBin(dir.Path).All());
+  }
+
+  [Fact]
+  public void TidyingLeavesOutWhatIsntAnAlbum() =>
+    Assert.Equal(["A"], StorageBin.Tidy(JsonNode.Parse("""["A", "A", 3, null, "", "../up"]""")));
+}
+
 public class BackupTests
 {
   sealed class Setup : IDisposable
@@ -198,6 +235,7 @@ public class BackupTests
     public readonly Playlists Playlists;
     public readonly Collections Collections;
     public readonly Activity Activity;
+    public readonly StorageBin StorageBin;
     public readonly Settings Settings;
     public DateTime Now = new(2026, 11, 29, 14, 30, 5);
     public readonly Backups Backups;
@@ -207,8 +245,9 @@ public class BackupTests
       Playlists = new Playlists(Dir["data", "playlists"]);
       Collections = new Collections(Dir["data"]);
       Activity = new Activity(Dir["data"]);
+      StorageBin = new StorageBin(Dir["data"]);
       Settings = new Settings(Dir["settings.json"]);
-      Backups = new Backups(Dir["data", "backups"], Playlists, Collections, Activity, Settings, keep: 2, now: () => Now);
+      Backups = new Backups(Dir["data", "backups"], Playlists, Collections, Activity, StorageBin, Settings, keep: 2, now: () => Now);
     }
 
     public void Dispose() => Dir.Dispose();
@@ -221,6 +260,7 @@ public class BackupTests
     await s.Playlists.Create("Mix", new JsonArray(new JsonObject { ["path"] = "a.mp3" }));
     await s.Collections.Create("Road trip", new JsonArray("A"));
     await s.Activity.SetFavourite("album:A", true);
+    await s.StorageBin.Set("B", true);
     await s.Settings.Set("cdFormat", "flac");
     await s.Settings.Set("musicDir", @"D:\Music");
     var backup = await s.Backups.Snapshot();
@@ -233,6 +273,7 @@ public class BackupTests
     await s.Playlists.Create("Other", null);
     await s.Collections.ReplaceAll(new JsonArray());
     await s.Activity.Replace(new JsonObject());
+    await s.StorageBin.ReplaceAll(new JsonArray("C"));
     await s.Settings.Set("cdFormat", "mp3");
 
     var restored = Json(await s.Backups.Restore(JsonNode.Parse(backup.ToJsonString())));
@@ -242,10 +283,22 @@ public class BackupTests
     Assert.Equal("audio-central-2026-11-29-143005-before-restore.json", restored["savedBefore"].Str());
     Assert.Equal(["Mix"], (await s.Playlists.List()).Select(p => p.Name));
     Assert.Equal("flac", s.Settings.GetString("cdFormat"));
+    Assert.Equal(["B"], s.StorageBin.All());
 
     // How things were before is kept, and can be read back.
     var before = await s.Backups.Read("audio-central-2026-11-29-143005-before-restore.json");
     Assert.Equal("Other", before["playlists"]![0]!["name"].Str());
+  }
+
+  [Fact]
+  public async Task ABackupFromBeforeTheStorageBinLeavesItAsItIs()
+  {
+    using var s = new Setup();
+    var older = await s.Backups.Snapshot();
+    older.Remove("storage");
+    await s.StorageBin.Set("A", true);
+    await s.Backups.Restore(older);
+    Assert.Equal(["A"], s.StorageBin.All());
   }
 
   [Fact]

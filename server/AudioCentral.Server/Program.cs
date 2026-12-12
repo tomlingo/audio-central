@@ -51,8 +51,10 @@ var playlists = new Playlists(playlistDir);
 var activity = new Activity(dataDir);
 // The household's own groups of albums.
 var collections = new Collections(dataDir);
+// Albums kept but not listed.
+var storageBin = new StorageBin(dataDir);
 // Backups of all of the above (and the CD options), one a day in data\backups.
-var backups = new Backups(Path.Combine(dataDir, "backups"), playlists, collections, activity, settings);
+var backups = new Backups(Path.Combine(dataDir, "backups"), playlists, collections, activity, storageBin, settings);
 // Its own index file: the Node server's index holds different details.
 var library = new MusicLibrary(musicDir, Path.Combine(cacheDir, "library-index-windows.json"));
 // Album covers: from the album folder, the songs themselves, or MusicBrainz.
@@ -557,6 +559,7 @@ app.MapPost("/api/albums/tags", async (HttpContext c) =>
           await activity.MoveAlbum(folder, newFolder);
           deviceHub.Broadcast("activity", activity.State());
           if (await collections.MoveAlbum(folder, newFolder)) deviceHub.Broadcast("collections", collections.All());
+          if (await storageBin.MoveAlbum(folder, newFolder)) deviceHub.Broadcast("storage", storageBin.All());
         }
         // Playlists keep pointing at the renamed songs.
         var moves = result.Moved.ToDictionary(m => m.From.Replace('/', '\\'), m =>
@@ -680,6 +683,18 @@ app.MapPost("/api/collections/{id}/album", async (HttpContext c, string id) =>
 app.MapDelete("/api/collections/{id}", (string id) =>
   CollectionChange(async () => { await collections.Remove(id); return null; }));
 
+// ---- The storage bin: albums kept but not listed ----
+app.MapGet("/api/storage", () => Ok(new { albums = storageBin.All() }));
+// { folder, in: true | false }
+app.MapPost("/api/storage", async (HttpContext c) =>
+{
+  var b = await Body(c);
+  await storageBin.Set(b["folder"], !b["in"].IsFalse());
+  var all = storageBin.All();
+  deviceHub.Broadcast("storage", all);
+  return Ok(new { albums = all });
+});
+
 // ---- Favourites and what's been played (the whole household's) ----
 app.MapGet("/api/activity", () => Ok(activity.State()));
 // { key: 'album:<folder>' | 'playlist:<id>', on: true | false }
@@ -698,7 +713,7 @@ app.MapPost("/api/activity/played", async (HttpContext c) =>
   return Ok(new { ok = true });
 });
 
-// ---- Backups: playlists, collections, favourites and plays ----
+// ---- Backups: playlists, collections, favourites and plays, and the storage bin ----
 // A backup made now, as a file to save.
 app.MapGet("/api/backup", async () =>
 {
@@ -716,8 +731,7 @@ app.MapGet("/api/backup", async () =>
 app.MapGet("/api/backups", (HttpContext c) =>
   IsHost(c) ? Ok(new { folder = backups.Dir, backups = backups.List() }) : Error(403, "Backups can only be seen on the host computer"));
 // Body: { name } (a backup kept on the host) or { backup } (one from a file).
-// Replaces the playlists, collections, favourites and plays; how things were is
-// saved first. Every page is told.
+// Replaces everything a backup holds; how things were is saved first. Every page is told.
 app.MapPost("/api/backups/restore", async (HttpContext c) =>
 {
   if (!IsHost(c)) return Error(403, "Backups can only be restored on the host computer");
@@ -728,6 +742,7 @@ app.MapPost("/api/backups/restore", async (HttpContext c) =>
   deviceHub.Broadcast("playlists-changed", new { });
   deviceHub.Broadcast("collections", collections.All());
   deviceHub.Broadcast("activity", activity.State());
+  deviceHub.Broadcast("storage", storageBin.All());
   deviceHub.Broadcast("cd", cdRipper.State());
   return Ok(result);
 });
@@ -923,7 +938,7 @@ using var hostCountTimer = new Timer(_ => CountHostPlay().ContinueWith(t =>
 void BackUpToday() => backups.SaveDaily().ContinueWith(t =>
 {
   if (t.Exception is not null) Console.Error.WriteLine($"Couldn't make today's backup: {t.Exception.InnerException?.Message}");
-  else if (t.Result is string name) Console.WriteLine($"Backed up playlists, collections, favourites and plays: {name}");
+  else if (t.Result is string name) Console.WriteLine($"Backed up playlists, collections, favourites, plays and the storage bin: {name}");
 });
 using var backupTimer = new Timer(_ => BackUpToday(), null, TimeSpan.FromSeconds(10), TimeSpan.FromHours(1));
 

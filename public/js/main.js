@@ -4,7 +4,8 @@
 // (applying the remembered target), then join the other devices.
 async function init() {
   forgetOfflineCopies();
-  const library = Promise.all([loadLibrary().then(loadPlaylists), loadActivity(), loadCollections()]);
+  // What's in the storage bin first, so those albums are never drawn and then hidden.
+  const library = Promise.all([loadStorage().then(loadLibrary).then(loadPlaylists), loadActivity(), loadCollections()]);
   const host = (async () => {
     try {
       setHostState(await (await fetchQuick('/api/host/state')).json());

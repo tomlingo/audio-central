@@ -11,7 +11,7 @@ Other apps on the home network (a phone app, a script) can use it too.
 - [Live events](#live-events) · [Devices and remote control](#devices-and-remote-control)
 - [Library and songs](#library-and-songs) · [Covers](#covers) · [Edit album](#edit-album)
 - [Converted songs](#converted-songs) · [Playlists](#playlists) · [Collections](#collections)
-- [Favourites and plays](#favourites-and-plays) · [Backups](#backups) · [Settings](#settings) · [Updates](#updates) · [CD ripping](#cd-ripping)
+- [Favourites and plays](#favourites-and-plays) · [Storage bin](#storage-bin) · [Backups](#backups) · [Settings](#settings) · [Updates](#updates) · [CD ripping](#cd-ripping)
 - [The computer's speakers](#the-computers-speakers)
 
 ## Conventions
@@ -58,6 +58,7 @@ and is how every change reaches open pages without them asking. `id` is any
 | `playlists-changed` | `{}` | Any playlist changed. Fetch them again. |
 | `collections` | `[collection]` | Any collection changed: the whole list ([shape](#collections)). |
 | `activity` | `{ favourites, played }` | A favourite or a play ([shape](#favourites-and-plays)). |
+| `storage` | `[folder]` | An album went into or came out of the storage bin: the whole list ([shape](#storage-bin)). |
 | `cd` | [CD state](#cd-ripping) | Anything about the CD drive or a rip. |
 | `update` | [update state](#updates) | A check for a new version, or progress installing one. |
 
@@ -359,10 +360,25 @@ The whole household's, in `data\activity.json`.
 A page reports a play once a song has played 30 seconds; the server counts music on
 the computer's speakers itself. Both send an `activity` event.
 
+## Storage bin
+
+Albums the household keeps but doesn't want listed, in `data\storage.json`: a list of
+album folders, the last one put in first.
+
+| Endpoint | Body | Response |
+| --- | --- | --- |
+| `GET /api/storage` | | `{ "albums": [folder] }` |
+| `POST /api/storage` | `{ "folder", "in": true \| false }` | `{ "albums" }` |
+
+`GET /api/library` still includes these albums, so playlists can play their songs: it's
+up to the page to leave them out of its lists. Nothing in the music folder changes, and
+an album keeps its favourite, plays and collections. Every change sends a `storage`
+event. `400` for a folder that can't be an album.
+
 ## Backups
 
-A backup holds the household's playlists, collections, favourites and plays, and the
-CD options, in one JSON file. The music folder isn't in it: it belongs to the computer.
+A backup holds the household's playlists, collections, favourites and plays, the storage
+bin and the CD options, in one JSON file. The music folder isn't in it: it belongs to the computer.
 The server saves one a day in `data\backups` and keeps the last 14, and saves one before
 every restore (the last 5 are kept).
 
@@ -370,7 +386,7 @@ every restore (the last 5 are kept).
 {
   "app": "Audio Central", "format": 1, "version": "0.5.1", "created": "2026-11-29T09:30:00.000Z",
   "playlists": [playlist], "collections": [collection],
-  "activity": { "favourites": [], "played": {} },
+  "activity": { "favourites": [], "played": {} }, "storage": [folder],
   "settings": { "cdFormat": "mp3", "cdAutoRip": true, "cdEject": true }
 }
 ```
@@ -381,9 +397,10 @@ every restore (the last 5 are kept).
 | `GET /api/backups` · host only | | `{ "folder", "backups": [{ "name", "created", "bytes", "beforeRestore" }] }`, newest first |
 | `POST /api/backups/restore` · host only | `{ "name" }` (a backup kept on the host) or `{ "backup" }` (the file's contents, up to 50 MB) | `{ "playlists", "collections", "favourites", "played", "savedBefore" }` |
 
-Restoring replaces the playlists, collections, favourites and plays with the backup's
+Restoring replaces the playlists, collections, favourites, plays and storage bin with the backup's
 (each playlist keeps its id), after saving how things were as `savedBefore`. Every page
-gets `playlists-changed`, `collections`, `activity` and `cd` events. `400` for a file
+gets `playlists-changed`, `collections`, `activity`, `storage` and `cd` events. A backup
+from before the storage bin has no `storage`, and leaves the bin as it is. `400` for a file
 that isn't a backup, or one made by a newer version; `404` for an unknown `name`.
 
 ## Settings

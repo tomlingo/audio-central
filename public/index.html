@@ -95,6 +95,7 @@
         <button type="button" data-mode="decade" aria-pressed="false">Decades</button>
         <button type="button" data-mode="collection" aria-pressed="false">Collections</button>
         <button type="button" data-mode="favourites" aria-pressed="false">Favourites</button>
+        <button type="button" data-mode="storage" aria-pressed="false" hidden>Storage bin</button>
       </div>
         <select id="library-sort" class="sort-select" aria-label="Sort albums by" title="Sort albums by">
           <option value="artist">Sort: Artist</option>
@@ -261,7 +262,7 @@
       </fieldset>
       <fieldset class="settings-group">
         <legend>Backups</legend>
-        <p class="settings-note">Playlists, collections, favourites and plays are backed up on this computer once a day, and the last 14 are kept. Download one to keep a copy somewhere else as well.</p>
+        <p class="settings-note">Playlists, collections, favourites, plays and the storage bin are backed up on this computer once a day, and the last 14 are kept. Download one to keep a copy somewhere else as well.</p>
         <div class="backup-row">
           <button type="button" id="backup-download">Download a backup</button>
           <button type="button" id="backup-restore-file">Restore from a file…</button>
@@ -451,6 +452,7 @@
   <script src="js/playlists.js"></script>
   <script src="js/browse.js"></script>
   <script src="js/collections.js"></script>
+  <script src="js/storage-bin.js"></script>
   <script src="js/shuffle.js"></script>
   <script src="js/home.js"></script>
   <script src="js/covers.js"></script>

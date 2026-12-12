@@ -14,7 +14,7 @@ const browse = {
   timer: null,
   query: '',
   // Browsing: 'all' albums, or by 'artist', 'genre' or 'decade' (a list of
-  // groups, then one group's albums).
+  // groups, then one group's albums), or the 'favourites' or 'storage' (the bin).
   chips: [...document.querySelectorAll('#browse-chips button')],
   crumb: document.getElementById('group-crumb'),
   back: document.getElementById('group-back'),
@@ -109,6 +109,8 @@ function applySearch() {
       : [];
     const hit = !searching || matches(a.text);
     a.details.classList.toggle('search-miss', !hit);
+    // Only the storage bin itself finds what's in it.
+    if (inStorage(a.album) !== (browse.mode === 'storage')) continue;
     if (hit) shown++;
     songMatches.forEach((m, i) => { if (m) songHits.push({ album: a.album, index: i }); });
     if (searching && matches(a.artist)) {
@@ -145,7 +147,7 @@ function applySearch() {
   const groupsShown = applyGroups();
   if (scoped && scope !== 'all' && scope !== 'albums') libraryEl.hidden = true;
   if (groupsShown !== null) shown = groupsShown;
-  else if (browse.group || browse.mode === 'favourites') {
+  else if (browse.group || browse.mode === 'favourites' || browse.mode === 'storage') {
     shown = browse.albums.filter(a => !a.details.classList.contains('search-miss') && !a.details.classList.contains('group-miss')).length;
   }
   const found = scope === 'songs' ? songHits.length
@@ -197,9 +199,9 @@ function applyGroups() {
   const atRoot = isCarouselLayout() && browse.atRoot && !browse.query;
   for (const chip of browse.chips) chip.setAttribute('aria-pressed', String(chip.dataset.mode === browse.mode));
   for (const a of browse.albums) {
-    const outside = favourites
+    const outside = inStorage(a.album) !== (browse.mode === 'storage') || (favourites
       ? !isFavourite(albumKey(a.album))
-      : byGroups && browse.group && !groupsOf(a.album, browse.mode).some(g => g.key === browse.group.key);
+      : byGroups && browse.group && !groupsOf(a.album, browse.mode).some(g => g.key === browse.group.key));
     a.details.classList.toggle('group-miss', Boolean(outside));
     // An open album that's now filtered out closes, so its songs don't linger
     // below albums it isn't among.
@@ -316,7 +318,7 @@ function goBackTo(peek) {
 
 // ---- Carousel layout: browsing in levels ----
 // The top level is a carousel of choices (all albums, artists, genres, decades,
-// favourites). Choosing one brings up the next level (a carousel of artists, say),
+// favourites, the storage bin). Choosing one brings up the next level (a carousel of artists, say),
 // then an artist's albums, then an album's songs. The levels passed collapse into a
 // trail at the top (Browse › Artists › Black Sabbath), and tapping one goes back.
 
@@ -327,7 +329,7 @@ const tree = {
   crumbs: 0,
 };
 browse.atRoot = true;
-const LEVEL_NAMES = { all: 'All albums', artist: 'Artists', genre: 'Genres', decade: 'Decades', collection: 'Collections', favourites: 'Favourites' };
+const LEVEL_NAMES = { all: 'All albums', artist: 'Artists', genre: 'Genres', decade: 'Decades', collection: 'Collections', favourites: 'Favourites', storage: 'Storage bin' };
 
 // A new level rises into place.
 function enterLevel(level, container) {
@@ -342,7 +344,8 @@ function enterLevel(level, container) {
 
 // The choices, each with a mosaic of covers and how many there are.
 function renderRoot() {
-  const albums = sortedAlbums();
+  const albums = sortedAlbums().filter(a => !inStorage(a.album));
+  const stored = storedAlbums();
   const groupCount = mode => new Set(albums.flatMap(a => groupsOf(a.album, mode).map(g => g.key))).size;
   // Each choice shows up to four covers, preferring ones no earlier choice shows, so
   // the choices don't all start with the same (alphabetically first) album.
@@ -380,6 +383,7 @@ function renderRoot() {
     { mode: 'decade', sub: count(groupCount('decade'), 'decade', 'decades'), art: groupArt('decade') },
     { mode: 'collection', sub: count(groupCount('collection'), 'collection', 'collections'), art: groupArt('collection') },
     { mode: 'favourites', sub: count(favourites.length, 'album', 'albums'), art: pick(favourites.map(a => a.album.art)) },
+    ...(stored.length ? [{ mode: 'storage', sub: count(stored.length, 'album', 'albums'), art: pick(stored.map(a => a.album.art)) }] : []),
   ];
   tree.root.replaceChildren(...choices.map(choice => {
     const card = el('button', 'group-row carousel-card root-card');
@@ -450,6 +454,7 @@ function renderGroupList() {
   const terms = searchText(browse.query).split(/\s+/).filter(Boolean);
   const groups = new Map();
   for (const a of sortedAlbums()) {
+    if (inStorage(a.album)) continue;
     for (const g of groupsOf(a.album, browse.mode)) {
       if (!groups.has(g.key)) groups.set(g.key, { ...g, albums: [] });
       groups.get(g.key).albums.push(a.album);
@@ -496,7 +501,8 @@ function setBrowseMode(mode) {
   browse.mode = mode;
   browse.atRoot = false;
   browse.group = null;
-  storageSet(localStorage, 'browseMode', mode);
+  // The page never opens on the storage bin: it's for what's out of the way.
+  if (mode !== 'storage') storageSet(localStorage, 'browseMode', mode);
   applySearch();
 }
 
@@ -519,6 +525,12 @@ function revealAlbum(details) {
   if (details.classList.contains('search-miss')) {
     browse.input.value = '';
     browse.query = '';
+  }
+  if (inStorage(a.album)) {
+    browse.mode = 'storage';
+    browse.group = null;
+  } else if (browse.mode === 'storage') {
+    browse.mode = 'all';
   }
   if (browse.mode === 'favourites' && !isFavourite(albumKey(a.album))) browse.mode = 'all';
   if (GROUP_NAMES[browse.mode]) {
