@@ -809,7 +809,7 @@ main {
   }
 }
 
-/* Buttons at the top of an open album, e.g. "+ Add album to playlist" */
+/* At the top of an open album: Shuffle and the ⋮ menu */
 .album-tools {
   display: flex;
   flex-wrap: wrap;
@@ -3008,21 +3008,11 @@ html:not(.mobile-ui) .player.expanded.idle .player-cover {
 }
 
 /* Things that need the server are hidden too */
-html.offline :is(#new-playlist, .add-album-btn, .add-btn, .remove-btn, .playlist-tools > .section-btn) {
+html.offline :is(#new-playlist, .album-menu-btn, .add-btn, .remove-btn, .playlist-tools > .section-btn) {
   display: none;
 }
 
 /* ---- Edit album and Change cover (host only) ---- */
-.edit-album-btn {
-  display: none;
-}
-
-/* On the host computer only, in the desktop layout (not phones, tablets or a
-   narrow window) */
-html.is-host.is-computer:not(.offline, .mobile-ui) .edit-album-btn {
-  display: inline-block;
-}
-
 .edit-dialog {
   width: min(900px, calc(100vw - 32px));
 }
@@ -4300,4 +4290,66 @@ html[data-tab="home"] .layout-switch {
   .shuffle-shown {
     padding: 0 0.6rem;
   }
+}
+
+/* ---- An open album's ⋮ menu ---- */
+.album-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.5rem;
+}
+
+.album-menu-btn svg {
+  fill: currentColor;
+}
+
+.album-menu-btn[aria-expanded="true"] {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.album-menu {
+  position: fixed;
+  z-index: 35;   /* above the player bar and short messages */
+  min-width: 12rem;
+  padding: 0.3rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: 0 8px 24px rgb(var(--shadow) / 0.23);
+}
+
+.album-menu[hidden] {
+  display: none;
+}
+
+.album-menu-item {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.album-menu-item:hover,
+.album-menu-item:focus {
+  background: var(--raised-hover);
+  outline: none;
+}
+
+.album-menu-line {
+  height: 1px;
+  margin: 0.3rem 0.4rem;
+  background: var(--line-strong);
+}
+
+/* Easier to tap on phones */
+html.mobile-ui .album-menu-item {
+  padding: 0.75rem 0.8rem;
 }

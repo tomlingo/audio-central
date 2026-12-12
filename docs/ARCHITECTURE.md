@@ -164,8 +164,9 @@ one global scope, loaded in this order:
 | `library.js` | Drawing albums and songs, the now-playing highlight, colours taken from covers. |
 | `playlists.js` | Playlists. |
 | `browse.js` | Search, sorting, browsing by artist, genre, decade or collection, the carousel's levels and trail, the A–Z bar. |
-| `collections.js` | Collections: state, the dialog, and the album's button. |
-| `storage-bin.js` | The storage bin: what's in it, `listedAlbums` (everything else), and the album's button. |
+| `collections.js` | Collections: state and the dialog. |
+| `storage-bin.js` | The storage bin: what's in it, and `listedAlbums` (everything else). |
+| `album-menu.js` | An open album's ⋮ menu. |
 | `shuffle.js` | Shuffle buttons and what they play. |
 | `home.js` | Home's shelves, favourites, counting plays. |
 | `covers.js` | Change cover (host only). |
