@@ -15,6 +15,10 @@ All notable changes to Audio Central are listed here. The format follows
 
 - Code, colours and a logo file that nothing used.
 
+### Fixed
+
+- For developers: a CD ripping test no longer fails now and then.
+
 ## [0.8.0] - 2026-12-12
 
 Audio Central can now update itself from Settings.
