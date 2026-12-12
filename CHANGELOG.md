@@ -17,6 +17,8 @@ All notable changes to Audio Central are listed here. The format follows
 
 ### Fixed
 
+- In the list view, closing an album could leave it open as an empty space where its
+  songs had been. It now always finishes closing, even if the page was busy.
 - For developers: a CD ripping test no longer fails now and then.
 
 ## [0.8.0] - 2026-12-12
