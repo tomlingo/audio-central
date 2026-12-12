@@ -46,6 +46,7 @@ public sealed class RunningServer : IAsyncLifetime
     info.Environment["CD_RIPPING"] = "off";
     info.Environment["HOST_PLAYBACK"] = "silent";
     info.Environment["TRAY"] = "off";
+    info.Environment["UPDATES"] = "off";
     process = Process.Start(info)!;
     process.OutputDataReceived += (_, e) => Heard(e.Data);
     process.ErrorDataReceived += (_, e) => Heard(e.Data);
@@ -229,7 +230,7 @@ public class HttpTests(RunningServer server) : IClassFixture<RunningServer>
     {
       await Read(await elsewhere.GetAsync(url), HttpStatusCode.Forbidden);
     }
-    foreach (var url in new[] { "/api/settings", "/api/library/rescan", "/api/cache/clear", "/api/art/cover", "/api/albums/tags", "/api/backups/restore", "/api/cd/options" })
+    foreach (var url in new[] { "/api/settings", "/api/library/rescan", "/api/cache/clear", "/api/art/cover", "/api/albums/tags", "/api/backups/restore", "/api/cd/options", "/api/update/check", "/api/update/install" })
     {
       await Read(await elsewhere.PostAsJsonAsync(url, new { }), HttpStatusCode.Forbidden);
     }

@@ -18,7 +18,7 @@ Read these before exploring the code:
   internet. Plain `http` on port 3000.
 - **Shared by the household.** Playlists, collections, favourites and plays belong to
   everyone. Each device keeps only its own preferences (local storage).
-- **Host-only features.** Settings, Edit album, Change cover and clearing converted
+- **Host-only features.** Settings, updating, Edit album, Change cover and clearing converted
   songs work only on the computer running Audio Central. Edit album and Change cover
   are computers only, not phones.
 - **No downloads.** Phone downloads, offline mode and the https address were removed
@@ -52,7 +52,7 @@ Read these before exploring the code:
   and restarts it when C# files are saved. Or run a second server by hand
   (`server\AudioCentral.Server\bin\Debug\net10.0-windows10.0.19041.0\AudioCentral.exe`)
   with `AUDIO_CENTRAL_HOME` pointing at a scratch folder, `PORT` 3001 or higher,
-  `CD_RIPPING=off`, `HOST_PLAYBACK=silent` and `TRAY=off`. See
+  `CD_RIPPING=off`, `HOST_PLAYBACK=silent`, `TRAY=off` and `UPDATES=off`. See
   `docs/CONFIGURATION.md`.
 - **Run from the Claude desktop app, `%LOCALAPPDATA%` is redirected** into the app's own
   storage (`%LOCALAPPDATA%\Packages\Claude_…\LocalCache\Local`). A server started from

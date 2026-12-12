@@ -138,6 +138,15 @@ builder.Services.AddResponseCompression(o =>
 
 var app = builder.Build();
 if (tray is not null) tray.Stop = app.Lifetime.StopApplication;
+// Looks for new versions and installs them when asked. UPDATES=off turns it off.
+var updater = new Updater(Path.Combine(cacheDir, "updates"),
+  enabled: !string.Equals(Environment.GetEnvironmentVariable("UPDATES")?.Trim(), "off", StringComparison.OrdinalIgnoreCase),
+  installed: Updater.IsInstalled(AppContext.BaseDirectory),
+  state => deviceHub.Broadcast("update", state),
+  busy: () => cdRipper.Status == "ripping" ? "A CD is being ripped. Update when it has finished"
+    : Volatile.Read(ref editingAlbum) == 1 ? "An album is being saved. Update when it has finished"
+    : null,
+  stop: app.Lifetime.StopApplication);
 app.UseResponseCompression();
 // Problems become { error } answers with their status; anything unexpected is a 500.
 app.Use(async (context, next) =>
@@ -762,6 +771,19 @@ app.MapPost("/api/settings", async (HttpContext c) =>
   return Ok(new { musicDir = library.Root, songCount, canEdit = true });
 });
 
+// ---- Updates ----
+// Anyone can see whether there's a new version; only the host computer can check now
+// or install it. Progress arrives as 'update' events.
+app.MapGet("/api/update", () => Ok(updater.State()));
+app.MapPost("/api/update/check", async (HttpContext c) =>
+  IsHost(c) ? Ok(await updater.Check()) : Error(403, "Updates can only be checked for on the host computer"));
+app.MapPost("/api/update/install", (HttpContext c) =>
+{
+  if (!IsHost(c)) return Error(403, "Audio Central can only be updated on the host computer");
+  _ = updater.Install();
+  return Ok(updater.State());
+});
+
 // ---- CD ripping ----
 // Any device can start a rip or change rip options; it always rips in the host's drive.
 
@@ -885,9 +907,11 @@ app.Lifetime.ApplicationStopping.Register(() =>
   mediaControls?.Dispose();
   deviceHub.CloseAll();
   watcher.Dispose();
+  updater.Dispose();
 });
 
 watcher.Watch(musicDir);
+updater.Start();
 
 // Scan in the background at startup, so the first page load is quick too.
 _ = library.Get().ContinueWith(t =>

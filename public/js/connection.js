@@ -101,6 +101,7 @@ function connectEvents() {
   events.addEventListener('hello', () => {
     setOffline(false);
     refreshCd();
+    refreshUpdate();
     reportState();
     pollHost();
     checkConverting();
@@ -163,4 +164,5 @@ function connectEvents() {
   events.addEventListener('collections', e => setCollections(JSON.parse(e.data)));
 
   events.addEventListener('cd', e => renderCd(JSON.parse(e.data)));
+  events.addEventListener('update', e => renderUpdate(JSON.parse(e.data)));
 }

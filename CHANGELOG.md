@@ -8,6 +8,11 @@ All notable changes to Audio Central are listed here. The format follows
 
 ### Added
 
+- Audio Central looks for new versions on GitHub shortly after starting and twice a
+  day. When there's one, the Settings button on the computer running it gets a dot, and
+  **Settings** has an **Update** button that downloads it, checks it and installs it.
+  `UPDATES=off` turns this off. This works from this version on: install this one by
+  hand.
 - For developers: `dev.ps1` runs a test copy that's built and restarted when the server's
   code is saved, F5 in Visual Studio runs the same test copy, and tests use the API of
   the running program.

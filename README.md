@@ -109,6 +109,12 @@ Audio Central then runs in the background while you're signed in, with an icon b
 clock: right-click it to open Audio Central, start it with Windows, open its log
 folder, or quit. Everything it needs is included, ffmpeg too.
 
+**Updates.** Audio Central looks for new versions on GitHub twice a day, and shows a dot
+on its Settings button when there's one. On the PC, open **Settings** and choose
+**Update**: it downloads the new version and installs it, once you've said Yes to
+Windows. Versions up to 0.7.0 don't have this; download the installer again to update
+them.
+
 On other devices at home, open `http://<your-pc-name>:3000` in a browser. The
 installer lets devices on private (home) networks through the Windows firewall, on
 port 3000 only. Make sure Windows treats your home network as private.

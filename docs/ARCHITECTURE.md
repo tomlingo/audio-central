@@ -71,16 +71,28 @@ it.
 | `Stores\Collections.cs` | Collections, in one JSON file. |
 | `Stores\Activity.cs` | Favourites and plays, in one JSON file. |
 | `Stores\Backups.cs` | Backups of the playlists, collections, favourites and plays (and the CD options): one a day in `data\backups`, downloading one, and restoring, which saves how things were first. |
+| `Updater.cs` | Looks for new releases on GitHub, and when asked, downloads the installer, checks its SHA-256 and runs it. |
 | `Security.cs` | Refuses changes that a browser says come from another website. |
 | `Tray\TrayApp.cs` | The icon by the clock and its menu; a second copy just opens the page. |
 | `Tray\ServerLog.cs` | The log (`logs\server.log`) when running from the tray. |
-| `AppVersion.cs` | Audio Central's version, and how it names itself to MusicBrainz. |
+| `AppVersion.cs` | Audio Central's version, and how it names itself to MusicBrainz and GitHub. |
 
 Every store that writes JSON (playlists, collections, favourites and plays, settings,
 the library index) does it through `Json.WriteFileAsync`: a temporary file renamed
 over the old one, one save at a time, so a crash never leaves half a file. Backups
 read those same stores, and restoring replaces what each store holds, so every page
 sees the change at once.
+
+### Updating itself
+
+`Updater` downloads a release's installer into `cache\updates` and runs it silently
+with `/UPDATE=1`. Windows asks for permission, so the server stays open until the
+installer sets a named event (`Local\AudioCentralUpdate`) just before it replaces the
+program; if the installer ends without setting it, the update wasn't allowed and
+nothing has changed. The installer starts the new version when it's done, and the page
+that asked reloads itself. The event's name and `/UPDATE` are in both `Updater.cs` and
+`packaging\windows\installer.iss`. An old version always runs the new version's
+installer, so keep both working there.
 
 ### Keeping pages in step
 
@@ -137,6 +149,7 @@ one global scope, loaded in this order:
 | `connection.js` | Choosing where to play, the event stream, and the "can't reach Audio Central" notice. |
 | `cd.js` | The CD panel and ripping. |
 | `settings.js` | Settings, short messages (toasts), the converted-songs summary, backups (download, restore, the list kept), confirmations. |
+| `update.js` | New versions: the Updates part of Settings and the dot on the Settings button. |
 | `library.js` | Drawing albums and songs, the now-playing highlight, colours taken from covers. |
 | `playlists.js` | Playlists. |
 | `browse.js` | Search, sorting, browsing by artist, genre, decade or collection, the carousel's levels and trail, the A–Z bar. |

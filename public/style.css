@@ -852,6 +852,43 @@ main {
   color: var(--text-soft);
 }
 
+/* ---- Updates (in Settings), and the dot on the Settings button ---- */
+.update-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.update-row .cache-summary {
+  margin-right: auto;
+}
+
+.update-notes {
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+
+.update-notes[hidden] {
+  display: none;
+}
+
+.settings-note.update-note {
+  margin: 0.5rem 0 0;
+}
+
+.settings-note.update-note.error {
+  color: var(--danger);
+}
+
+.settings-btn.has-update::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--accent-fill);
+}
+
 /* ---- Backups (in Settings) ---- */
 .backup-row {
   display: flex;

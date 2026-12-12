@@ -60,6 +60,7 @@ function Start-Server {
   $info.EnvironmentVariables['CD_RIPPING'] = 'off'
   $info.EnvironmentVariables['HOST_PLAYBACK'] = 'silent'
   $info.EnvironmentVariables['TRAY'] = 'off'
+  $info.EnvironmentVariables['UPDATES'] = 'off'
   return [System.Diagnostics.Process]::Start($info)
 }
 
