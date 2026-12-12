@@ -18,8 +18,25 @@ finds the web app in `public\` above it, and the web app's files are read fresh 
 every reload. Built this way it puts its icon by the clock like the installed one;
 `$env:TRAY = 'off'` keeps it in the console instead.
 
-To try things without touching your own playlists and favourites, run a second copy
-with its own folder (see [CONFIGURATION.md](CONFIGURATION.md)). Set `TRAY=off` so it
+## Trying changes
+
+```powershell
+powershell -ExecutionPolicy Bypass -File dev.ps1
+```
+
+This runs a test copy on http://localhost:3001, and builds and restarts it when a C#
+file is saved, which takes about 3 seconds. Web app changes only need a page reload.
+If a build fails, it shows why and waits for the next save. The test copy keeps
+everything in `%TEMP%\audio-central-dev`, so your own playlists and favourites are left
+alone. It plays to nowhere, leaves the CD drive alone and has a few made-up songs.
+`-Music <folder>` uses other music (Edit album and Change cover write to it, so use a
+copy) and `-Port` another port.
+
+In Visual Studio, F5 runs the same test copy under the debugger. Stop `dev.ps1` first,
+as they share a port, but run it once beforehand to make the songs.
+
+To run a test copy by hand, give it its own folder
+(see [CONFIGURATION.md](CONFIGURATION.md)). Set `TRAY=off` so it
 doesn't just open the running copy's page, and `HOST_PLAYBACK=silent` so it plays to
 nowhere rather than the speakers:
 
@@ -36,7 +53,9 @@ dotnet test server
 
 xUnit tests in `server\AudioCentral.Tests`. They use throwaway folders and tiny audio
 files made with ffmpeg, never your music, a pretend CD drive, and a silent output
-instead of the speakers. `EveryRouteIsDescribedInTheApiDocs` checks that every route
+instead of the speakers. `HttpTests.cs` starts the real program on a spare port and
+uses the API as a page would. `--filter "FullyQualifiedName~HttpTests"` runs just those
+(or any other class). `EveryRouteIsDescribedInTheApiDocs` checks that every route
 in `Program.cs` is described in [API.md](API.md): add a route, document it.
 
 Things to know when changing code:

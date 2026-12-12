@@ -1,0 +1,17 @@
+{
+  "profiles": {
+    "Test copy": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "http://localhost:3001",
+      "environmentVariables": {
+        "PORT": "3001",
+        "AUDIO_CENTRAL_HOME": "%TEMP%\\audio-central-dev",
+        "MUSIC_DIR": "%TEMP%\\audio-central-dev\\music",
+        "CD_RIPPING": "off",
+        "HOST_PLAYBACK": "silent",
+        "TRAY": "off"
+      }
+    }
+  }
+}

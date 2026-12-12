@@ -6,6 +6,12 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- For developers: `dev.ps1` runs a test copy that's built and restarted when the server's
+  code is saved, F5 in Visual Studio runs the same test copy, and tests use the API of
+  the running program.
+
 ## [0.7.0] - 2026-12-05
 
 Audio Central is now a Windows program written in C#, with no Node.js: music on the
