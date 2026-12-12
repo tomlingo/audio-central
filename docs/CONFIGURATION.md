@@ -40,7 +40,6 @@ moved, so update from 0.1.0 to 0.6.0 first.
 | `DATA_DIR` | `<home>\data` | Just the data folder. |
 | `CACHE_DIR` | `<home>\cache` | Just the cache folder. |
 | `SETTINGS_FILE` | `<home>\settings.json` | Just the settings file. |
-| `FFMPEG_PATH` | found automatically | ffmpeg, which is only used to rip CDs to AAC. Otherwise: an `ffmpeg` folder next to the program (the installer's), then the PATH, then winget's install folder. |
 | `CD_RIPPING` | on | `off` turns CD ripping off, for example for a second test server. |
 | `HOST_PLAYBACK` | on | `off` turns playing on the computer's speakers off. `silent` plays to nowhere, for trying things out. |
 | `TRAY` | on | `off` runs without the icon by the clock, writing to the console instead of `logs\server.log`. |
@@ -62,7 +61,7 @@ Written by the app; edit it only while Audio Central isn't running.
 ```json
 {
   "musicDir": "D:\\Music",
-  "cdFormat": "aac",
+  "cdFormat": "mp3",
   "cdAutoRip": true,
   "cdEject": true
 }
@@ -71,7 +70,7 @@ Written by the app; edit it only while Audio Central isn't running.
 | Key | Values |
 | --- | --- |
 | `musicDir` | The music folder (Settings on the host computer). |
-| `cdFormat` | `aac` (256 kbps) or `flac`. |
+| `cdFormat` | `mp3` (variable bitrate, V0) or `flac`. `aac`, from earlier versions, means `mp3`. |
 | `cdAutoRip` | Rip as soon as an audio CD is put in. |
 | `cdEject` | Eject the disc when a rip finishes. |
 

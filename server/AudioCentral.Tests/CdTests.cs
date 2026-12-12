@@ -169,7 +169,7 @@ public class CdDiscTests
 
 public class CdRipTests : IDisposable
 {
-  static readonly string? FfmpegPath = Ffmpeg.Find([]);
+  static readonly string? FfmpegPath = Ffmpeg.Find();
   readonly TempDir home = new();
   readonly TempDir music = new();
   readonly List<JsonNode> states = [];
@@ -206,8 +206,7 @@ public class CdRipTests : IDisposable
       """, Encoding.UTF8, "application/json"),
   };
 
-  (CdRipper Ripper, FakeDrive Drive, FakeWeb Web) Ripper(CdToc? toc, string format = "flac", bool known = true, bool autoRip = false, bool? eject = null,
-    bool withFfmpeg = true)
+  (CdRipper Ripper, FakeDrive Drive, FakeWeb Web) Ripper(CdToc? toc, string format = "flac", bool known = true, bool autoRip = false, bool? eject = null)
   {
     var settings = new Settings(home["settings.json"]);
     settings.Set("cdFormat", format).Wait();
@@ -229,7 +228,7 @@ public class CdRipTests : IDisposable
       }
       return new HttpResponseMessage(HttpStatusCode.NotFound);
     });
-    var ripper = new CdRipper(withFfmpeg ? FfmpegPath : null, () => music.Path, settings,
+    var ripper = new CdRipper(() => music.Path, settings,
       s => { lock (states) states.Add(JsonSerializer.SerializeToNode(s, Json.Options)!); },
       f => { lock (ripped) ripped.Add(f); },
       () => "Q:", _ => drive, new HttpClient(web), poll: false);
@@ -304,9 +303,9 @@ public class CdRipTests : IDisposable
   }
 
   [Fact]
-  public async Task RipsToAacWithAPlaceholderNameWhenTheDiscIsUnknown()
+  public async Task RipsToMp3WithAPlaceholderNameWhenTheDiscIsUnknown()
   {
-    var (ripper, drive, _) = Ripper(ThreeTracks(), format: "aac", known: false, eject: false);
+    var (ripper, drive, _) = Ripper(ThreeTracks(), format: "mp3", known: false, eject: false);
     await ripper.Poll();
     var s = State(ripper);
     Assert.False(s["disc"]!["identified"]!.GetValue<bool>());
@@ -317,21 +316,21 @@ public class CdRipTests : IDisposable
     await ripper.Start();
     await Until(() => ripper.Status == "done");
     var folder = music[$"Unknown Artist - Unknown Album {discId[..6]}"];
-    Assert.Equal(["01 Track 01.m4a", "02 Track 02.m4a", "03 Track 03.m4a"], Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
-    using var song = TagLib.File.Create(Path.Combine(folder, "01 Track 01.m4a"));
+    Assert.Equal(["01 Track 01.mp3", "02 Track 02.mp3", "03 Track 03.mp3"], Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    using var song = TagLib.File.Create(Path.Combine(folder, "01 Track 01.mp3"));
     Assert.Equal(2.0, song.Properties.Duration.TotalSeconds, 0.1);
     Assert.Equal(0, drive.Ejected);
   }
 
   [Fact]
-  public async Task RipsAKnownDiscToAacWithItsTagsAndCover()
+  public async Task RipsAKnownDiscToMp3WithItsTagsAndCover()
   {
-    var (ripper, _, _) = Ripper(ThreeTracks(), format: "aac", eject: false);
+    var (ripper, _, _) = Ripper(ThreeTracks(), format: "mp3", eject: false);
     await ripper.Poll();
     await ripper.Start();
     await Until(() => ripper.Status is "done" or "error");
     Assert.Equal("done", ripper.Status);
-    using var tags = TagLib.File.Create(music["The Band - Songs_ Live_ (2001)", "02 Two_Three.m4a"]);
+    using var tags = TagLib.File.Create(music["The Band - Songs_ Live_ (2001)", "02 Two_Three.mp3"]);
     Assert.Equal("Two/Three", tags.Tag.Title);
     Assert.Equal(["Guest"], tags.Tag.Performers);
     Assert.Equal(["The Band"], tags.Tag.AlbumArtists);
@@ -341,24 +340,42 @@ public class CdRipTests : IDisposable
     Assert.Equal("rel-1", tags.Tag.MusicBrainzReleaseId);
     Assert.Equal(Jpeg, tags.Tag.Pictures.Single().Data.Data);
     Assert.Equal(1.0, tags.Properties.Duration.TotalSeconds, 0.1);
+    var header = tags.Properties.Codecs.OfType<TagLib.Mpeg.AudioHeader>().Single();
+    Assert.True(header.XingHeader.Present);
+
+    // Once the silence the header describes is left out, it's as long as what was read,
+    // to the sample, and sounds the same.
+    var was = FakeDrive.Audio(150, 225);
+    var now = Decode(music["The Band - Songs_ Live_ (2001)", "02 Two_Three.mp3"]);
+    Assert.Equal(was.Length, now.Length);
+    double error = 0, signal = 0;
+    for (var i = 0; i < was.Length; i += 2)
+    {
+      double a = BitConverter.ToInt16(was, i), b = BitConverter.ToInt16(now, i);
+      error += (a - b) * (a - b);
+      signal += a * a;
+    }
+    Assert.True(error < signal / 1000, $"The MP3 differs from the disc: {10 * Math.Log10(signal / error):0.0} dB");
   }
 
+  // Settings from before MP3 replaced AAC, and rips made then.
   [Fact]
-  public async Task WithoutFfmpegRipsToFlacOnly()
+  public async Task AacSettingsRipToMp3AndOldAacTracksAreKept()
   {
-    var (ripper, _, _) = Ripper(ThreeTracks(), format: "aac", eject: false, withFfmpeg: false);
+    var (ripper, _, _) = Ripper(ThreeTracks(), format: "aac", eject: false);
     var s = State(ripper);
-    Assert.True(s["supported"]!.GetValue<bool>());
-    Assert.Equal("flac", s["options"]!["format"].Text());
-    Assert.Equal(new JsonObject { ["flac"] = "FLAC (lossless)" }.ToJsonString(), s["formats"]!.ToJsonString());
-    Assert.Equal("AAC 256 kbps needs ffmpeg, which isn't installed",
-      (await Assert.ThrowsAsync<ArgumentException>(() => ripper.SetOptions("aac", null, null))).Message);
+    Assert.Equal("mp3", s["options"]!["format"].Text());
+    Assert.Equal(["mp3", "flac"], s["formats"]!.AsObject().Select(f => f.Key));
+    Assert.Equal("Unknown format", (await Assert.ThrowsAsync<ArgumentException>(() => ripper.SetOptions("aac", null, null))).Message);
 
+    var folder = Directory.CreateDirectory(music["The Band - Songs_ Live_ (2001)"]).FullName;
+    File.WriteAllText(Path.Combine(folder, "01 One.m4a"), "kept");
     await ripper.Poll();
     await ripper.Start();
-    await Until(() => ripper.Status is "done" or "error");
     Assert.Equal("done", ripper.Status);
-    Assert.Equal(FakeDrive.Audio(0, 150), Decode(music["The Band - Songs_ Live_ (2001)", "01 One.flac"]));
+    Assert.Equal(["01 One.m4a", "02 Two_Three.mp3", "03 Four.mp3", "cover.jpg"],
+      Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+    Assert.Equal("kept", File.ReadAllText(Path.Combine(folder, "01 One.m4a")));
   }
 
   [Fact]
@@ -398,7 +415,7 @@ public class CdRipTests : IDisposable
 
   [Theory]
   [InlineData("flac")]
-  [InlineData("aac")]     // ffmpeg is stopped part way
+  [InlineData("mp3")]
   public async Task CancellingLeavesNothingBehind(string format)
   {
     var (ripper, drive, _) = Ripper(ThreeTracks(), format: format);
@@ -465,12 +482,12 @@ public class CdRipTests : IDisposable
     Assert.Equal("flac", o["format"].Text());
     Assert.False(o["autoRip"]!.GetValue<bool>());
     Assert.True(o["eject"]!.GetValue<bool>());
-    await ripper.SetOptions("aac", 1, false);
+    await ripper.SetOptions("mp3", 1, false);
     o = State(ripper)["options"]!;
-    Assert.Equal("aac", o["format"].Text());
+    Assert.Equal("mp3", o["format"].Text());
     Assert.True(o["autoRip"]!.GetValue<bool>());
     Assert.False(o["eject"]!.GetValue<bool>());
-    await Assert.ThrowsAsync<ArgumentException>(() => ripper.SetOptions("mp3", null, null));
-    Assert.Equal(new JsonObject { ["aac"] = "AAC 256 kbps", ["flac"] = "FLAC (lossless)" }.ToJsonString(), State(ripper)["formats"]!.ToJsonString());
+    await Assert.ThrowsAsync<ArgumentException>(() => ripper.SetOptions("ogg", null, null));
+    Assert.Equal(new JsonObject { ["mp3"] = "MP3 VBR (V0)", ["flac"] = "FLAC (lossless)" }.ToJsonString(), State(ripper)["formats"]!.ToJsonString());
   }
 }

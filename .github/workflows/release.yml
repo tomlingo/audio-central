@@ -15,12 +15,7 @@ permissions:
   contents: write   # to publish the release
 
 jobs:
-  # The small ffmpeg the installer includes, for AAC rips.
-  ffmpeg:
-    uses: ./.github/workflows/ffmpeg.yml
-
   release:
-    needs: ffmpeg
     runs-on: windows-latest
     env:
       TAG: ${{ github.ref_name }}
@@ -52,14 +47,9 @@ jobs:
             choco install innosetup -y --no-progress
           }
 
-      - uses: actions/download-artifact@v4
-        with:
-          name: ffmpeg-aac
-          path: dist/ffmpeg-aac
-
       - name: Build the installer
         shell: pwsh
-        run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Version $env:VERSION -FfmpegDir dist\ffmpeg-aac
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Version $env:VERSION
 
       - name: Publish the release
         shell: pwsh

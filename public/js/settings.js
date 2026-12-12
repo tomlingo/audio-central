@@ -359,8 +359,6 @@ function showCdSettings(s) {
   cdSettingsUi.group.hidden = !s?.supported || !isHost;
   if (!s?.supported || !isHost) return;
   cdSettingsUi.formats.forEach(r => {
-    // Only the formats the host can rip to (AAC needs ffmpeg).
-    r.closest('label').hidden = !(r.value in s.formats);
     r.checked = r.value === s.options.format;
   });
   cdSettingsUi.autoRip.checked = s.options.autoRip;

@@ -100,7 +100,7 @@ public class TranscoderTests
     Assert.Equal(["cover.m4a", $"{new string('e', 40)}.flac"], Directory.EnumerateFiles(cache.Path).Select(Path.GetFileName).Order());
   }
 
-  static readonly string? FfmpegPath = Ffmpeg.Find([]);
+  static readonly string? FfmpegPath = Ffmpeg.Find();
 
   // An Apple Lossless song (made with ffmpeg) and its samples.
   static byte[] MakeAppleLossless(string file, int seconds, string sampleFormat)

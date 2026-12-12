@@ -5,7 +5,10 @@
 function setStatus(path, status) {
   const was = cache.status.get(path);
   cache.status.set(path, status);
-  if (was === 'converting' && status === 'cached') switchToCachedCopy(path);
+  if (was === 'converting' && status === 'cached') {
+    switchToCachedCopy(path);
+    reloadNext(path);
+  }
   const badge = cache.badges.get(path);
   if (badge) {
     badge.className = `cache-badge ${status}`;
@@ -22,12 +25,17 @@ function setStatus(path, status) {
 // Once its cached copy is ready, carry on from the same spot using that instead.
 function switchToCachedCopy(path) {
   const track = player.tracks[player.index];
-  if (!track || track.path !== path || !audio.getAttribute('src')) return;
+  // A joined stream doesn't use the converted copy.
+  if (!track || track.path !== path || !audio.getAttribute('src') || playingJoined()) return;
   const position = audio.currentTime;
   const wasPlaying = !audio.paused;
+  const a = audio;
   // The player doesn't preload, so the new copy loads when play() is called (now,
   // or when a paused listener presses play) and then jumps to the old spot.
-  audio.addEventListener('loadedmetadata', () => { audio.currentTime = position; }, { once: true });
+  a.addEventListener('loadedmetadata', () => {
+    // Unless another song was chosen meanwhile.
+    if (a === audio && player.tracks[player.index]?.path === path) a.currentTime = position;
+  }, { once: true });
   audio.src = track.url;
   if (wasPlaying) tryPlay();
 }

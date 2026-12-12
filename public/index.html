@@ -162,6 +162,7 @@
     </div>
     <div id="now-playing">Nothing playing</div>
     <audio id="audio" preload="none" hidden></audio>
+    <audio id="audio-next" preload="none" hidden></audio>
     <!-- The same controls work for this page's own player, the host and other devices -->
     <div id="host-controls" class="host-controls">
       <div class="transport" role="group" aria-label="Playback">
@@ -244,7 +245,7 @@
       <fieldset id="cd-settings" class="settings-group" hidden>
         <legend>CD ripping</legend>
         <div class="radio-row">
-          <label><input type="radio" name="cd-format" value="aac"> AAC 256 kbps <span class="hint">smaller files</span></label>
+          <label><input type="radio" name="cd-format" value="mp3"> MP3 <span class="hint">high quality VBR, smaller files</span></label>
           <label><input type="radio" name="cd-format" value="flac"> FLAC <span class="hint">lossless, about 3× larger</span></label>
         </div>
         <label class="check-row"><input type="checkbox" id="cd-autorip"> Rip automatically when an audio CD is inserted</label>

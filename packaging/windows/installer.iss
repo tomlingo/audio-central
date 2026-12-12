@@ -43,9 +43,9 @@ RestartApplications=no
 ; Earlier versions ran on Node.js, from these folders.
 Type: filesandordirs; Name: "{app}\node"
 Type: filesandordirs; Name: "{app}\app"
-; Earlier versions had a full ffmpeg, with its DLLs; this one has a small one.
+; Earlier versions included ffmpeg.
 Type: filesandordirs; Name: "{app}\ffmpeg"
-Type: files; Name: "{app}\licenses\ffmpeg README.txt"
+Type: files; Name: "{app}\licenses\ffmpeg *.txt"
 
 [Files]
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion

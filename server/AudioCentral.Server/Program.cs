@@ -36,8 +36,6 @@ var cacheDir = paths.CacheDir;
 var dataDir = paths.DataDir;
 var playlistDir = Path.Combine(dataDir, "playlists");
 var settings = new Settings(paths.SettingsFile);
-// ffmpeg encodes AAC when ripping CDs; nothing else needs it.
-var ffmpeg = Ffmpeg.Find([AppContext.BaseDirectory, Path.GetDirectoryName(publicDir)!]);
 
 // The music folder: chosen on the settings page, else MUSIC_DIR, else the user's
 // Music folder.
@@ -96,7 +94,7 @@ if (speakers is not null)
   }
 }
 // Rips audio CDs put in the host's drive into the music folder.
-var cdRipper = new CdRipper(ffmpeg, () => library.Root, settings,
+var cdRipper = new CdRipper(() => library.Root, settings,
   state => deviceHub.Broadcast("cd", state),
   // Pages refresh without stopping playback.
   _ => RescanLibrary().ContinueWith(t =>
@@ -220,6 +218,37 @@ app.MapGet("/stream/{**file}", async (HttpContext c) =>
 {
   if (RawPathAfter(c, "/stream/") is string rel) await transcoder.Handle(c, rel);
   else c.Response.StatusCode = 404;
+});
+
+// ---- Songs joined into one unbroken stream, so browsers play them with no gaps ----
+var joinedSongs = new JoinedSongsList();
+app.MapPost("/api/joined", async (HttpContext c) =>
+{
+  var songs = ((await Body(c))["paths"] as JsonArray)?.Select(p => p.Text() ?? "").ToList() ?? [];
+  if (songs.Count is 0 or > 1000) return Error(400, "Choose the songs to play");
+  var files = new List<string>();
+  foreach (var song in songs)
+  {
+    if (!MusicFiles.IsAudio(song) || transcoder.SourcePath(song) is not string file || !File.Exists(file)) return Error(404, "A song wasn't found");
+    files.Add(file);
+  }
+  var joined = await Task.Run(() => joinedSongs.Open(files));
+  if (joined is null) return Error(422, "That song can't be joined to others");
+  return Ok(new
+  {
+    url = $"/joined/{joined.Id}/songs.m3u8",
+    duration = joined.Duration,
+    songs = joined.Songs.Select((s, i) => new { path = songs[i], start = s.Start, duration = s.Duration }),
+  });
+});
+app.MapGet("/joined/{id}/{file}", (string id, string file) =>
+{
+  if (joinedSongs.Find(id) is not JoinedSongs joined) return Results.NotFound();
+  if (file == "songs.m3u8") return Results.Text(joined.Playlist(), "application/vnd.apple.mpegurl");
+  if (file == "header.mp4") return Results.Bytes(joined.Header(), "audio/mp4");
+  return file.EndsWith(".m4s") && int.TryParse(file[..^4], out var n) && n >= 0 && n < joined.PieceCount
+    ? Results.Bytes(joined.Piece(n), "audio/mp4")
+    : Results.NotFound();
 });
 
 // ---- Albums and songs found in the music folder ----
@@ -905,6 +934,7 @@ app.Lifetime.ApplicationStopping.Register(() =>
   hostPlayer.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
   cdRipper.Dispose();
   mediaControls?.Dispose();
+  joinedSongs.Dispose();
   deviceHub.CloseAll();
   watcher.Dispose();
   updater.Dispose();
@@ -928,7 +958,6 @@ app.Lifetime.ApplicationStarted.Register(() =>
   Console.WriteLine($"Conversion cache: {cacheDir}");
   Console.WriteLine($"Playlists: {playlistDir}");
   Console.WriteLine($"Backups: {backups.Dir}");
-  Console.WriteLine(ffmpeg is not null ? $"ffmpeg: {ffmpeg}" : "ffmpeg not found: CDs can only be ripped to FLAC");
   tray?.Started();
 });
 

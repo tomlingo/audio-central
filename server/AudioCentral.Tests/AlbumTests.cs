@@ -110,7 +110,7 @@ public class AlbumNameTests
 
 public class SongTagTests
 {
-  static readonly string? FfmpegPath = Ffmpeg.Find([]);
+  static readonly string? FfmpegPath = Ffmpeg.Find();
 
   // A short tagged song in the given format, made from a silent WAV with ffmpeg.
   static string MakeSong(TempDir dir, string name, Dictionary<string, string> tags, string[]? extra = null)

@@ -84,7 +84,7 @@ player. Add Audio Central to the home screen to open it like an app.
 ### Look after your collection (on the PC)
 
 - **Rip CDs:** put an audio CD in the PC's drive and Audio Central identifies it with
-  MusicBrainz and rips it to AAC or lossless FLAC, by itself if you like.
+  MusicBrainz and rips it to MP3 or lossless FLAC, by itself if you like.
 - **Album covers** come from the album folder, the music files themselves, or
   MusicBrainz (only when the album's title and artist match). **Change cover…** picks
   another cover from MusicBrainz, an image file, or none.
@@ -107,7 +107,7 @@ player. Add Audio Central to the home screen to open it like an app.
 
 Audio Central then runs in the background while you're signed in, with an icon by the
 clock: right-click it to open Audio Central, start it with Windows, open its log
-folder, or quit. Everything it needs is included, ffmpeg too.
+folder, or quit. Everything it needs is included.
 
 **Updates.** Audio Central looks for new versions on GitHub twice a day, and shows a dot
 on its Settings button when there's one. On the PC, open **Settings** and choose
@@ -143,8 +143,7 @@ were first, so it can be undone.
 ## Run it from source
 
 You'll need Windows 10 or 11, the [.NET 10 SDK](https://dotnet.microsoft.com/download),
-and [ffmpeg](https://www.gyan.dev/ffmpeg/builds/) on the PATH for ripping CDs to AAC
-and for the tests.
+and [ffmpeg](https://www.gyan.dev/ffmpeg/builds/) on the PATH for the tests.
 
 ```powershell
 dotnet build server
@@ -176,8 +175,8 @@ The Windows installer also includes:
 - [NAudio](https://github.com/naudio/NAudio), under the MIT licence;
 - [TagLib#](https://github.com/mono/taglib-sharp), under the GNU Lesser General Public
   License 2.1;
-- [FFmpeg](https://ffmpeg.org), under the GNU Lesser General Public License 2.1, run as
-  a separate program to encode AAC when ripping CDs.
+- [LAME](https://lame.sourceforge.io), under the GNU Library General Public License 2,
+  to encode MP3 when ripping CDs.
 
 Their licences, and where to get their source, are installed in the `licenses`
 folder. The album covers in the screenshots belong to their artists and labels, and

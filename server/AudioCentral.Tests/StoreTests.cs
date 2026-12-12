@@ -233,7 +233,7 @@ public class BackupTests
     await s.Playlists.Create("Other", null);
     await s.Collections.ReplaceAll(new JsonArray());
     await s.Activity.Replace(new JsonObject());
-    await s.Settings.Set("cdFormat", "aac");
+    await s.Settings.Set("cdFormat", "mp3");
 
     var restored = Json(await s.Backups.Restore(JsonNode.Parse(backup.ToJsonString())));
     Assert.Equal(1, (int)restored["playlists"]!);
