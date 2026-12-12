@@ -67,8 +67,6 @@ public sealed class FlacEncoder : IDisposable
     output.Write(head);
   }
 
-  public long SamplesWritten => samples + filled;
-
   // Little-endian signed PCM, interleaved, at the encoder's bit depth. Pieces needn't
   // end on a whole sample.
   public void Write(ReadOnlySpan<byte> pcm)

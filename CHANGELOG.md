@@ -6,6 +6,15 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- For developers: the scripts that make the README's pictures and the app icons are
+  written in C# instead of JavaScript, so nothing needs Node.js any more.
+
+### Removed
+
+- Code, colours and a logo file that nothing used.
+
 ## [0.8.0] - 2026-12-12
 
 Audio Central can now update itself from Settings.

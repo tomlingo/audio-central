@@ -172,7 +172,7 @@ public sealed partial class CdRipper : IDisposable
     }
   }
 
-  // Like the Node server: disc numbers are only given for identified discs.
+  // Disc numbers are only given for identified discs.
   static JsonObject DiscJson(CdDisc d)
   {
     var o = new JsonObject
