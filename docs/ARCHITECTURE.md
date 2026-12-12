@@ -73,7 +73,8 @@ it.
 | `Stores\Playlists.cs` | Playlists, one JSON file each. |
 | `Stores\Collections.cs` | Collections, in one JSON file. |
 | `Stores\Activity.cs` | Favourites and plays, in one JSON file. |
-| `Stores\Backups.cs` | Backups of the playlists, collections, favourites and plays (and the CD options): one a day in `data\backups`, downloading one, and restoring, which saves how things were first. |
+| `Stores\StorageBin.cs` | The storage bin (albums kept but not listed), in one JSON file. |
+| `Stores\Backups.cs` | Backups of the playlists, collections, favourites and plays, the storage bin and the CD options: one a day in `data\backups`, downloading one, and restoring, which saves how things were first. |
 | `Updater.cs` | Looks for new releases on GitHub, and when asked, downloads the installer, checks its SHA-256 and runs it. |
 | `Security.cs` | Refuses changes that a browser says come from another website. |
 | `Tray\TrayApp.cs` | The icon by the clock and its menu; a second copy just opens the page. |
@@ -101,7 +102,7 @@ installer, so keep both working there.
 
 Each open page holds `GET /api/events` open, a Server-Sent Events stream. When
 something changes, the server broadcasts an event (`playlists-changed`,
-`collections`, `activity`, `library-updated`, `host-state`, `cd`...) and every page
+`collections`, `activity`, `storage`, `library-updated`, `host-state`, `cd`...) and every page
 updates itself. Pages send their own changes with ordinary requests. SSE was chosen
 over WebSockets because it needs nothing extra, reconnects by itself, and only the
 server needs to push.
@@ -164,6 +165,7 @@ one global scope, loaded in this order:
 | `playlists.js` | Playlists. |
 | `browse.js` | Search, sorting, browsing by artist, genre, decade or collection, the carousel's levels and trail, the A–Z bar. |
 | `collections.js` | Collections: state, the dialog, and the album's button. |
+| `storage-bin.js` | The storage bin: what's in it, `listedAlbums` (everything else), and the album's button. |
 | `shuffle.js` | Shuffle buttons and what they play. |
 | `home.js` | Home's shelves, favourites, counting plays. |
 | `covers.js` | Change cover (host only). |

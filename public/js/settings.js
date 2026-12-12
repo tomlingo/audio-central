@@ -233,7 +233,7 @@ async function showBackups() {
 async function restoreBackup(body, when) {
   const ok = await confirmAction({
     title: 'Restore this backup?',
-    text: `The playlists, collections, favourites and plays from ${when} replace the ones you have now, on every device. ` +
+    text: `The playlists, collections, favourites, plays and storage bin from ${when} replace the ones you have now, on every device. ` +
       'A backup of how things are now is saved first, so you can go back.',
     ok: 'Restore',
   });

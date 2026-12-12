@@ -170,6 +170,7 @@ function renderAlbum(album) {
     collectionsButton(album),
     addAlbum,
   );
+  if (album.folder) tools.append(storageButton(album));   // not songs loose in the music folder
   details.append(tools);
 
   // Every song is known straight away (to play it, find it, show what's playing),
@@ -236,12 +237,11 @@ async function loadLibrary() {
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || res.statusText);
 
-    const songTotal = data.albums.reduce((n, a) => n + a.tracks.length, 0);
     summaryEl.textContent = '';
     summaryEl.hidden = true;
-    setTabCount('albums', data.albums.length, `${data.albums.length} albums · ${songTotal} songs`);
     // In the chosen order, with the current search applied.
     libraryEl.replaceChildren(...arrangeLibrary(data.albums.map(album => ({ album, details: renderAlbum(album) }))));
+    showStorage();   // and how many there are
 
     for (const track of data.albums.flatMap(a => a.tracks)) {
       if (track.transcode) setStatus(track.path, track.cacheStatus || 'needed');

@@ -16,6 +16,7 @@ Audio Central\
     playlists\<id>.json  one file per playlist
     collections.json     collections
     activity.json        favourites and plays
+    storage.json         the storage bin: albums kept but not listed
     backups\             all of the above, one file a day (the last 14) and before restores
   cache\                 can be deleted: everything in it is rebuilt
     library-index-windows.json  what the last scan found, so rescans only read changed files
@@ -77,7 +78,8 @@ Written by the app; edit it only while Audio Central isn't running.
 ## Data files
 
 Their shapes are the same as in the API: see [playlists](API.md#playlists),
-[collections](API.md#collections) and [favourites and plays](API.md#favourites-and-plays).
+[collections](API.md#collections), [favourites and plays](API.md#favourites-and-plays)
+and [the storage bin](API.md#storage-bin).
 Albums are known by their folder relative to the music folder, so moving the music
 folder to another drive keeps everything, as long as the folders inside it keep
 their names.

@@ -92,7 +92,7 @@ function countPlay() {
 function homeItem(key) {
   if (key.startsWith('album:')) {
     const a = browse.albums.find(x => albumKey(x.album) === key);
-    if (!a) return null;
+    if (!a || inStorage(a.album)) return null;
     const entry = songsByPath.get(a.album.tracks[0]?.path);
     return {
       key, kind: 'album', name: a.album.album, sub: a.album.artist, art: a.album.art, details: a.details,
@@ -121,7 +121,7 @@ function renderHome() {
   const items = keys => keys.map(homeItem).filter(Boolean);
 
   const recent = items(Object.entries(activity.played).sort((a, b) => b[1].at - a[1].at).map(([key]) => key)).slice(0, SHELF_SIZE);
-  const added = items([...browse.albums].sort((a, b) => (b.album.added ?? 0) - (a.album.added ?? 0)).map(a => albumKey(a.album))).slice(0, SHELF_SIZE);
+  const added = items(listedAlbums().sort((a, b) => (b.album.added ?? 0) - (a.album.added ?? 0)).map(a => albumKey(a.album))).slice(0, SHELF_SIZE);
   const favourites = items(activity.favourites);
 
   homeUi.shelves.replaceChildren(
