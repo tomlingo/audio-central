@@ -13,6 +13,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Otherwise characters like an ellipsis are lost on the way out.
+[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
 
 # The text under a "## [name]" heading, up to the next one (or the link list).
 function Get-Section([string[]]$lines, [string]$name) {
