@@ -157,20 +157,9 @@ function renderAlbum(album) {
   summary.append(actions);
   details.append(summary);
 
-  // Shown once the album is open: add every song to a playlist.
+  // Shown once the album is open.
   const tools = el('div', 'album-tools');
-  const addAlbum = el('button', 'section-btn add-album-btn', '+ Add album to playlist');
-  addAlbum.type = 'button';
-  addAlbum.addEventListener('click', () => {
-    openAddDialog(album.tracks.map(t => trackSnapshot(t, album.album)), `${album.album} — ${album.artist}`);
-  });
-  tools.append(
-    shuffleButton(album.album, album.tracks),
-    editAlbumButton(album),
-    collectionsButton(album),
-    addAlbum,
-  );
-  if (album.folder) tools.append(storageButton(album));   // not songs loose in the music folder
+  tools.append(shuffleButton(album.album, album.tracks), albumMenuButton(album));
   details.append(tools);
 
   // Every song is known straight away (to play it, find it, show what's playing),

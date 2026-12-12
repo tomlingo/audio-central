@@ -38,7 +38,7 @@ open. It's made for your home network: nothing is exposed to the internet.
   ("kh" for Khruangbin; the same letter again goes to the next one). On a tablet,
   swipe sideways to move and swipe up to go back.
 - **Collections** are your own groups of albums: "Sunday morning", "Road trip",
-  "Christmas". Open an album and choose **Collections…** to tick the ones it belongs
+  "Christmas". Open an album and choose **⋮**, then **Collections…**, to tick the ones it belongs
   in or start a new one; an album can be in any number. Browse them like artists or
   genres. They're shared by everyone at home.
 - **Search** albums, artists, songs and playlists as you type (press /) in the list
@@ -90,7 +90,7 @@ player. Add Audio Central to the home screen to open it like an app.
 - **Album covers** come from the album folder, the music files themselves, or
   MusicBrainz (only when the album's title and artist match). **Change cover…** picks
   another cover from MusicBrainz, an image file, or none.
-- **Edit album…** fixes titles, artists, track numbers, year and genre. Changes are
+- **Edit album…**, in an open album's ⋮ menu, fixes titles, artists, track numbers, year and genre. Changes are
   saved into the music files' own tags, with the audio copied untouched, and the
   album's folder and files can be renamed to match ("Artist - Album (Year)\01
   Title.flac"), with a preview first.

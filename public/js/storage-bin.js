@@ -1,6 +1,6 @@
 // Audio Central: The storage bin, for albums worth keeping but not seeing.
 //
-// An open album's "Dump into storage bin" button hides it from everything that lists
+// "Dump into storage bin", in an open album's menu, hides it from everything that lists
 // or picks albums: browsing, search, Home, collections and shuffle. Its files stay
 // where they are, and playlists with its songs still play them. Browsing the bin (a
 // chip, and a choice at the carousel's top level, while there's something in it) shows
@@ -27,7 +27,6 @@ async function loadStorage() {
 // What's in the bin now (changed from this or any other device).
 function setStorage(folders) {
   storageBin.folders = new Set(Array.isArray(folders) ? folders : []);
-  for (const btn of document.querySelectorAll('.storage-btn')) labelStorageButton(btn);
   if (!browse.albums.length) return;   // the library is still loading
   showStorage();
   applySearch();
@@ -44,25 +43,8 @@ function showStorage() {
   setTabCount('albums', listed.length, `${listed.length} albums · ${songs} songs${stored ? ` · ${stored} in the storage bin` : ''}`);
 }
 
-// ---- The album's button ----
-
-function storageButton(album) {
-  const btn = el('button', 'section-btn storage-btn');
-  btn.type = 'button';
-  btn.dataset.folder = album.folder;
-  labelStorageButton(btn);
-  btn.addEventListener('click', () => moveToStorage(album, !inStorage(album), btn));
-  return btn;
-}
-
-function labelStorageButton(btn) {
-  const stored = storageBin.folders.has(btn.dataset.folder);
-  btn.textContent = stored ? 'Take out of storage bin' : 'Dump into storage bin';
-  btn.title = stored ? 'List this album again' : 'Stop listing this album. Its files stay where they are.';
-}
-
-async function moveToStorage(album, into, btn) {
-  btn.disabled = true;
+// Puts an album in the bin, or takes it out (from its menu).
+async function moveToStorage(album, into) {
   try {
     setStorage((await postJson('/api/storage', { folder: album.folder, in: into })).albums);
     showToast(into
@@ -70,7 +52,5 @@ async function moveToStorage(album, into, btn) {
       : `${album.album} is back with your albums`);
   } catch (err) {
     showToast(`Couldn't move ${album.album}: ${err.message}`, { error: true });
-  } finally {
-    btn.disabled = false;
   }
 }

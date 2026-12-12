@@ -26,13 +26,8 @@ const editUi = {
   original: '',     // what the form held when it opened, to notice changes
 };
 
-// The "Edit album…" button in an open album (shown on the host's desktop only, by CSS).
-function editAlbumButton(album) {
-  const btn = el('button', 'section-btn edit-album-btn', 'Edit album…');
-  btn.type = 'button';
-  btn.addEventListener('click', () => openEditAlbum(album));
-  return btn;
-}
+// Only on the host's own desktop.
+const canEditAlbums = () => document.documentElement.matches('.is-host.is-computer:not(.offline, .mobile-ui)');
 
 function editStatus(text, isError = false) {
   editUi.status.textContent = text;

@@ -1,6 +1,6 @@
 // Audio Central: Collections, the household's own groups of albums.
 //
-// An open album's "Collections…" button lists every collection with a tick for the
+// "Collections…", in an open album's menu, lists every collection with a tick for the
 // ones the album is in; ticking puts it in or takes it out. The same list makes new
 // collections and renames or deletes them. Browsing by collection (a chip, and a
 // choice at the carousel's top level) works like artists or genres: see groupsOf in
@@ -45,14 +45,7 @@ function collectionsOf(folder) {
   return collectionsState.list.filter(c => c.albums.includes(folder));
 }
 
-// ---- The album's button ----
-
-function collectionsButton(album) {
-  const btn = el('button', 'section-btn collections-btn', 'Collections…');
-  btn.type = 'button';
-  btn.addEventListener('click', () => openCollections(album));
-  return btn;
-}
+// ---- An album's collections ----
 
 function openCollections(album) {
   collectionsUi.folder = album.folder;

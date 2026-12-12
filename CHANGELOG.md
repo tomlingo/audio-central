@@ -8,11 +8,17 @@ All notable changes to Audio Central are listed here. The format follows
 
 ### Added
 
-- A storage bin, for albums you want to keep but not see. **Dump into storage bin**, on
-  an open album, takes it out of browsing, search, Home, collections and shuffle, on
+- A storage bin, for albums you want to keep but not see. **Dump into storage bin**, in
+  an open album's ⋮ menu, takes it out of browsing, search, Home, collections and shuffle, on
   every device. Its files stay where they are, and playlists with its songs still play
   them. **Storage bin**, last in the row above the albums, shows what's in it, to play
   or to take out again. Backups include it.
+
+### Changed
+
+- An open album has two buttons, **Shuffle** and **⋮**, instead of a row of them. The
+  ⋮ menu holds adding the album to a playlist, **Collections…**, **Edit album…** and the
+  storage bin.
 
 ## [0.9.0] - 2026-12-12
 
