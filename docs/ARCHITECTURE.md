@@ -15,8 +15,8 @@ it.
  (browsers) +SSE │   ├─ Transcoder ─ Apple Lossless → FLAC (own encoder)     │
                  │   ├─ Playback ─── Windows audio (NAudio) → speakers,      │
                  │   │                media keys and lock screen             │
-                 │   ├─ Cd ───────── the CD drive (read directly); ffmpeg    │
-                 │   │                only for AAC rips                      │
+                 │   ├─ Cd ───────── the CD drive (read directly) → FLAC     │
+                 │   │                (own encoder) or MP3 (LAME)            │
                  │   ├─ CoverArt ─── MusicBrainz + Cover Art Archive         │
                  │   ├─ Tray ─────── the icon by the clock, the log          │
                  │   └─ data\ (playlists, collections, favourites, plays)    │
@@ -58,14 +58,17 @@ it.
 | `MusicWatcher.cs` | Watches the music folder; a change triggers a rescan two seconds later. |
 | `Transcoder.cs` | Converts Apple Lossless to FLAC once, into the cache (Windows decodes, `FlacEncoder` encodes); the first time, plays the cache file as it's written. |
 | `Audio\FlacEncoder.cs` | Audio Central's own FLAC encoder, for converted songs and CD rips. It writes a frame at a time, so its output plays while it's written. |
-| `Ffmpeg.cs` | Finds ffmpeg, which is only used for AAC rips. |
+| `Audio\Mp3Encoder.cs` | Encodes CD rips to MP3 with LAME (`libmp3lame.dll`, from the NAudio.Lame package), at variable bitrate quality V0. |
 | `CoverArt.cs` | Album covers (folder image, embedded artwork, or MusicBrainz), the cover candidates for Change cover, and saving a chosen cover. |
 | `Playback\HostPlayer.cs` | Plays a queue through the computer's speakers with Windows audio (WASAPI, through NAudio), following the default speakers or headphones. |
+| `Playback\JoinedSongs.cs` | Songs joined into one unbroken stream (HLS) for Safari, made a piece at a time. The page asks for it with `POST /api/joined`. |
+| `Audio\SongLength.cs` | Exactly where the music starts and ends in a song, leaving out the silence MP3 encoders add. |
+| `Audio\Mp4Flac.cs` | Wraps FLAC frames in MP4 pieces for the joined stream. |
 | `Playback\SongDecoder.cs` | Opens a song for Media Foundation to decode, so it can still be renamed or tagged while it plays. |
 | `Playback\MediaControls.cs` | Windows' media controls: the media keys, the volume flyout and the lock screen. |
 | `Playback\SilentOutput.cs` | An output that plays to nowhere, for tests and test copies (`HOST_PLAYBACK=silent`). |
 | `Cd\CdDrive.cs` | The CD drive through Windows' own CD requests: the table of contents, raw audio, disc changes, eject. |
-| `Cd\CdRipper.cs` | Watches the drive, identifies discs on MusicBrainz, and rips them, encoding each track as it's read (FLAC with `FlacEncoder`, AAC with ffmpeg) and then tagging it with TagLib#. |
+| `Cd\CdRipper.cs` | Watches the drive, identifies discs on MusicBrainz, and rips them, encoding each track as it's read (FLAC with `FlacEncoder`, MP3 with `Mp3Encoder`) and then tagging it with TagLib#. |
 | `DeviceHub.cs` | Keeps each open page's event stream, the device list and each device's state, and passes commands between devices. |
 | `Stores\Playlists.cs` | Playlists, one JSON file each. |
 | `Stores\Collections.cs` | Collections, in one JSON file. |
@@ -110,7 +113,14 @@ changed triggers a rescan two seconds later, and pages get `library-updated`.
 
 Every open page is a **device**, named by the user ("Kitchen tablet").
 - **This device:** the page plays songs itself with an `<audio>` element, from
-  `/music/...` (or `/stream/...` for converted songs).
+  `/music/...` (or `/stream/...` for converted songs). Browsers that play HLS (Safari,
+  Chrome) are sent the queue joined into one stream instead (`JoinedSongs.cs`), so
+  there's no gap: `player.joined` says where each song starts in it, `songTime()`,
+  `songLength()` and `seekSong()` work within the song playing, and skipping inside
+  the stream is a seek. Songs that can't be joined, and other browsers, play one at a
+  time with two `<audio>` elements: in a song's last 30 seconds the other one loads
+  the next song, and they swap when it ends. `audio` is always the one playing;
+  listen to it with `onAudio`, not `addEventListener`.
 - **The computer's speakers:** the page sends the whole queue to `/api/host/play`;
   the server plays it with Windows audio and reports progress as `host-state` events.
   The queue lives on the server, so music keeps playing with every page closed, and
@@ -195,10 +205,7 @@ changing those values.
 ## Windows packaging
 
 `packaging\windows\build.ps1` publishes the program self-contained (.NET comes with
-it) as `Audio Central.exe`, with the web app (`public\`) and a small ffmpeg for AAC
-rips (an LGPL build with nothing else in it, made by `packaging\ffmpeg\build.sh` on
-GitHub). Then
-`installer.iss` (Inno Setup) makes the installer. The program runs in the background
+it) as `Audio Central.exe`, with the web app (`public\`). Then `installer.iss` (Inno Setup) makes the installer. The program runs in the background
 while the user is signed in, with its icon by the clock and its log in `logs\`.
 GitHub builds and publishes the installer when a version tag is pushed: see
 [DEVELOPING.md](DEVELOPING.md).

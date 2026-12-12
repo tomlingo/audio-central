@@ -7,7 +7,18 @@
 
 const summaryEl = document.getElementById('summary');
 const libraryEl = document.getElementById('library');
-const audio = document.getElementById('audio');
+// This page has two players: `audio` plays the song, and `nextAudio` loads the one
+// after it. They swap when the song changes, so the next one starts straight away.
+let audio = document.getElementById('audio');
+let nextAudio = document.getElementById('audio-next');
+// Listens to whichever player is playing the song; the other's events are ignored.
+function onAudio(name, listener) {
+  for (const a of [audio, nextAudio]) {
+    a.addEventListener(name, event => {
+      if (event.target === audio) listener(event);
+    });
+  }
+}
 const nowPlayingEl = document.getElementById('now-playing');
 const tapBanner = document.getElementById('tap-banner');
 
@@ -108,7 +119,8 @@ const deviceIdOf = t => t.slice('device:'.length);
 
 // What this page is playing: the album's track list, the position in it, and each track's row.
 // What this page is playing. playlistId is set when the songs come from a playlist.
-const player = { tracks: [], rows: [], index: -1, playlistId: null };
+// joined: the songs joined into one stream that's playing (see playback.js).
+const player = { tracks: [], rows: [], index: -1, playlistId: null, joined: null };
 
 // Every song's album entry by path: { tracks, rows, index, art }.
 const songsByPath = new Map();

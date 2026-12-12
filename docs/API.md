@@ -183,6 +183,25 @@ An Apple Lossless song converted to FLAC (`audio/flac`), which is lossless too. 
 first time, it streams while converting, with the length and checksum in its header
 left as unknown; afterwards it's served from the cache, with seeking.
 
+### `POST /api/joined`
+
+Joins songs into one unbroken stream, so a page can play them with no gaps between
+them. Body: `{ "paths": ["…"] }`, in playing order. As many as can be joined are, from
+the first: they must share a sample rate, bit depth and number of channels, and there's
+a limit of a few hours (or less when songs have to be decoded to find their length).
+`songs` lists those joined; ask again from the next for the rest. `422` means the
+first song can't be joined to others: play it on its own.
+
+`200 { "url": "/joined/<id>/songs.m3u8", "duration": 2717.3, "songs": [{ "path": "…", "start": 0, "duration": 681.2 }] }`
+
+`start` is where each song begins in the stream, in seconds.
+
+### `GET /joined/:id/:file`
+
+The stream (HLS): `songs.m3u8` lists the pieces, `header.mp4` is their shared header,
+and `0.m4s`, `1.m4s`… are about six seconds each of FLAC in MP4, made when asked for.
+The server keeps the last few streams; `404` means to ask for it again.
+
 ## Covers
 
 ### `GET /api/art?folder=<folder>`
@@ -352,7 +371,7 @@ every restore (the last 5 are kept).
   "app": "Audio Central", "format": 1, "version": "0.5.1", "created": "2026-11-29T09:30:00.000Z",
   "playlists": [playlist], "collections": [collection],
   "activity": { "favourites": [], "played": {} },
-  "settings": { "cdFormat": "aac", "cdAutoRip": true, "cdEject": true }
+  "settings": { "cdFormat": "mp3", "cdAutoRip": true, "cdEject": true }
 }
 ```
 
@@ -421,8 +440,8 @@ update wasn't installed.
 ## CD ripping
 
 The disc is read straight from the host's drive, and each track is encoded as it's
-read: FLAC by Audio Central itself, AAC by ffmpeg. Any device can start a rip; it always happens in the host's
-drive.
+read: FLAC by Audio Central itself, MP3 by LAME (variable bitrate, V0). Any device can
+start a rip; it always happens in the host's drive.
 
 ```json
 {
@@ -433,8 +452,8 @@ drive.
   "disc": { "discId": "…", "identified": true, "artist": "…", "album": "…", "year": "1997", "releaseId": "…", "releaseGroupId": "…",
             "tracks": [{ "number": 1, "title": "…", "artist": null, "start": 0, "end": 255, "duration": 255 }] },
   "rip": { "phase": "ripping", "track": 3, "total": 12, "percent": 41, "folder": "…" },
-  "options": { "format": "aac", "autoRip": true, "eject": true },
-  "formats": { "aac": "AAC 256 kbps", "flac": "FLAC (lossless)" }
+  "options": { "format": "mp3", "autoRip": true, "eject": true },
+  "formats": { "mp3": "MP3 VBR (V0)", "flac": "FLAC (lossless)" }
 }
 ```
 
@@ -442,8 +461,8 @@ drive.
 `ready`, `ripping`, `done`, `error`; `message` explains `error` and `not-audio`.
 `disc.identified` is false when MusicBrainz didn't know the disc ("Unknown Album").
 `rip` is `null` when not ripping; its `percent` is the whole rip, and `track` the
-track being read. `unsupported` means `CD_RIPPING=off`. `formats` lists only what the
-host can rip to: without ffmpeg, AAC isn't there, and `options.format` is `flac`.
+track being read. `unsupported` means `CD_RIPPING=off`. `formats` lists what the
+host can rip to.
 
 | Endpoint | Response |
 | --- | --- |
@@ -452,7 +471,7 @@ host can rip to: without ffmpeg, AAC isn't there, and `options.format` is `flac`
 | `POST /api/cd/lookup` | looks the disc up on MusicBrainz again; the state |
 | `POST /api/cd/cancel` | the state |
 | `POST /api/cd/eject` | `{ "ok": true }`; `409` while ripping |
-| `POST /api/cd/options` · host only | body `{ "format"?: "aac" \| "flac", "autoRip"?, "eject"? }`; the state |
+| `POST /api/cd/options` · host only | body `{ "format"?: "mp3" \| "flac", "autoRip"?, "eject"? }`; the state |
 
 ## The computer's speakers
 

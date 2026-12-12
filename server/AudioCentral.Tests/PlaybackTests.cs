@@ -203,7 +203,7 @@ public class HostPlayerTests
 
 public class SongDecoderTests
 {
-  static readonly string? FfmpegPath = Ffmpeg.Find([]);
+  static readonly string? FfmpegPath = Ffmpeg.Find();
 
   [Fact]
   public void WindowsDecodesCommonKinds()

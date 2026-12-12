@@ -8,7 +8,7 @@ namespace AudioCentral.Tests;
 
 public class FlacTests
 {
-  static readonly string? FfmpegPath = Ffmpeg.Find([]);
+  static readonly string? FfmpegPath = Ffmpeg.Find();
 
   // Music-like test audio: tones, noise, silence, a loud stretch at the limits, and
   // channels that are alike but not the same.

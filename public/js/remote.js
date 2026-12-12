@@ -130,7 +130,7 @@ function renderLocalControls() {
   if (target === 'client') renderControls(localState());
 }
 for (const name of ['play', 'pause', 'playing', 'timeupdate', 'durationchange', 'loadedmetadata', 'emptied', 'volumechange']) {
-  audio.addEventListener(name, renderLocalControls);
+  onAudio(name, renderLocalControls);
 }
 
 // The host's playback state arrives as 'host-state' events whenever it changes.
@@ -222,6 +222,11 @@ if ('mediaSession' in navigator) {
   try {
     navigator.mediaSession.setActionHandler('previoustrack', () => skip(-1));
     navigator.mediaSession.setActionHandler('nexttrack', () => skip(1));
+    // The lock screen's slider: this page's songs are often joined into one stream.
+    navigator.mediaSession.setActionHandler('seekto', details => {
+      if (target === 'client') seekSong(details.seekTime);
+      else remoteCall('seek', { position: details.seekTime });
+    });
   } catch {
     // Not supported by this browser.
   }
@@ -232,7 +237,7 @@ remote.seek.addEventListener('input', () => {
 });
 remote.seek.addEventListener('change', async () => {
   const position = Number(remote.seek.value);
-  if (target === 'client') audio.currentTime = position;
+  if (target === 'client') seekSong(position);
   else await remoteCall('seek', { position });
   remote.seeking = false;
 });

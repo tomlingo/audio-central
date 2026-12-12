@@ -7,7 +7,6 @@
     Audio Central.exe        the server and its icon by the clock, with .NET included
                              (published from server\AudioCentral.Server)
     public\                  the web pages
-    ffmpeg\                  a small ffmpeg, for AAC rips only, with its licence
     licenses\                third-party licences
   then, if Inno Setup 6 is installed, makes dist\windows\AudioCentral-Setup-<version>.exe.
 
@@ -15,17 +14,12 @@
     -Version <x.y.z>      the version to build (default: the <Version> in
                           server\AudioCentral.Server\AudioCentral.Server.csproj). A release
                           build from a tag passes the tag's version.
-    -FfmpegDir <folder>   where the small ffmpeg is (default: dist\ffmpeg-aac)
     -SkipInstaller        stop after putting the folder together
 
-  Needs the .NET 10 SDK, and the small ffmpeg made by packaging\ffmpeg\build.sh. It's
-  built on GitHub: the release workflow makes it itself; for a build here, run the
-  ffmpeg workflow (Actions > ffmpeg > Run workflow) and unzip its "ffmpeg-aac" artifact
-  into dist\ffmpeg-aac.
+  Needs the .NET 10 SDK.
 #>
 param(
   [string]$Version = '',
-  [string]$FfmpegDir = '',
   [switch]$SkipInstaller
 )
 
@@ -102,64 +96,19 @@ Audio Central includes these, each under its own licence:
   TagLib# (TagLibSharp.dll), GNU Lesser General Public License 2.1; it's an unchanged
   separate library, which can be replaced with another build of the same version:
     https://github.com/mono/taglib-sharp
+  LAME (libmp3lame.dll), GNU Library General Public License 2 or later; see
+  "LAME LICENSE.txt". It encodes MP3 when ripping CDs. It's an unchanged separate
+  library, from the NAudio.Lame 2.1.0 package, which can be replaced with another build:
+    https://lame.sourceforge.io
+    https://www.nuget.org/packages/NAudio.Lame/2.1.0
+  A copy of its source can also be asked for from the Audio Central project:
+    https://github.com/tomlingo/audio-central/issues
 "@ | Set-Content (Join-Path $stage 'licenses\NOTICE.txt') -Encoding utf8
 
-# ---- ffmpeg ----
-# Only for AAC rips: the small LGPL build from packaging\ffmpeg\build.sh.
-Step 'ffmpeg'
-if (-not $FfmpegDir) { $FfmpegDir = Join-Path $root 'dist\ffmpeg-aac' }
-$source = Join-Path $FfmpegDir 'ffmpeg.exe'
-if (-not (Test-Path $source)) {
-  throw "ffmpeg.exe isn't in $FfmpegDir. Run the ffmpeg workflow on GitHub (Actions > ffmpeg > Run workflow) and unzip its ffmpeg-aac artifact there, or pass -FfmpegDir."
-}
-foreach ($doc in 'COPYING.LGPLv2.1', 'BUILD.txt') {
-  if (-not (Test-Path (Join-Path $FfmpegDir $doc))) { throw "$doc isn't in ${FfmpegDir}: use the build from packaging\ffmpeg\build.sh" }
-}
-$ffmpegOut = Join-Path $stage 'ffmpeg'
-New-Item -ItemType Directory -Force $ffmpegOut | Out-Null
-Copy-Item $source $ffmpegOut
-$ffmpegExe = Join-Path $ffmpegOut 'ffmpeg.exe'
-
-# It must be the LGPL build, and must make an AAC rip: a second of silence, from a pipe
-# as the ripper sends it.
-$about = (& $ffmpegExe -hide_banner -version 2>&1) -join "`n"
-if ($about -match '--enable-gpl') { throw 'This ffmpeg is a GPL build; the installer takes the LGPL one from packaging\ffmpeg\build.sh' }
-$versionLine = ($about -split "`n")[0]
-$trial = Join-Path ([System.IO.Path]::GetTempPath()) "audio-central-aac-$PID.m4a"
-$info = New-Object System.Diagnostics.ProcessStartInfo $ffmpegExe
-$info.Arguments = "-hide_banner -loglevel error -y -f s16le -ar 44100 -ac 2 -i pipe:0 -c:a aac -b:a 256k -f ipod `"$trial`""
-$info.UseShellExecute = $false
-$info.RedirectStandardInput = $true
-$info.RedirectStandardError = $true
-# Windows PowerShell starts the pipe with a byte order mark unless the encoding has none.
-$inputEncoding = [Console]::InputEncoding
-[Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false
-try { $run = [System.Diagnostics.Process]::Start($info) } finally { [Console]::InputEncoding = $inputEncoding }
-$errors = $run.StandardError.ReadToEndAsync()
-$silence = New-Object byte[] (44100 * 4)
-$run.StandardInput.BaseStream.Write($silence, 0, $silence.Length)
-$run.StandardInput.Close()
-$run.WaitForExit()
-$made = (Test-Path $trial) -and (Get-Item $trial).Length -gt 0
-Remove-Item $trial -ErrorAction SilentlyContinue
-if ($run.ExitCode -ne 0 -or -not $made) { throw "This ffmpeg can't make an AAC rip: $($errors.Result)" }
-
-# Its licence, and what it was built from (the LGPL asks for both to go with it).
-Copy-Item (Join-Path $FfmpegDir 'COPYING.LGPLv2.1') (Join-Path $stage 'licenses\ffmpeg LICENSE.txt')
-Copy-Item (Join-Path $FfmpegDir 'BUILD.txt') (Join-Path $stage 'licenses\ffmpeg BUILD.txt')
-$ffmpegMB = [math]::Round((Get-Item $ffmpegExe).Length / 1MB, 1)
-Write-Host "    $versionLine ($ffmpegMB MB)"
-@"
-Audio Central includes ffmpeg, unchanged, run as a separate program, to encode AAC
-when ripping CDs.
-
-    $versionLine
-
-ffmpeg is free software licensed under the GNU Lesser General Public License 2.1 or
-later; see "ffmpeg LICENSE.txt". "ffmpeg BUILD.txt" says which source it was built
-from (with a link to it) and how. A copy of the exact source can also be asked for
-from the Audio Central project: https://github.com/tomlingo/audio-central/issues
-"@ | Set-Content (Join-Path $stage 'licenses\ffmpeg NOTICE.txt') -Encoding utf8
+# ---- LAME ----
+# libmp3lame.dll comes with the program, from the NAudio.Lame package.
+if (-not (Test-Path (Join-Path $stage 'libmp3lame.dll'))) { throw "libmp3lame.dll isn't with the program, so it couldn't rip CDs to MP3" }
+Copy-Item (Join-Path $PSScriptRoot 'LAME LICENSE.txt') (Join-Path $stage 'licenses')
 
 $totalMB = [math]::Round(((Get-ChildItem $stage -Recurse -File | Measure-Object Length -Sum).Sum / 1MB))
 Write-Host "    $stage ($totalMB MB)"

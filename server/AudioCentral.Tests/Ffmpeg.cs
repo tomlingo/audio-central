@@ -1,24 +1,17 @@
-// Finds ffmpeg, which Audio Central uses only to encode AAC when ripping CDs. The
-// installer includes a small build that does just that.
+// Finds and starts ffmpeg, which the tests use to make songs and to check what Audio
+// Central encoded. Audio Central itself doesn't use it.
 
 using System.Diagnostics;
 
-namespace AudioCentral;
+namespace AudioCentral.Tests;
 
 public static class Ffmpeg
 {
-  // Find ffmpeg: FFMPEG_PATH, then a copy installed with Audio Central (in an ffmpeg
-  // folder next to the program or the web app), then PATH, then the folder winget
-  // installs it in.
-  public static string? Find(IEnumerable<string> appDirs)
+  // Find ffmpeg: FFMPEG_PATH, then PATH, then the folder winget installs it in.
+  public static string? Find()
   {
     var chosen = Environment.GetEnvironmentVariable("FFMPEG_PATH");
     if (!string.IsNullOrEmpty(chosen)) return chosen;
-    foreach (var dir in appDirs)
-    {
-      var bundled = Path.Combine(dir, "ffmpeg", "ffmpeg.exe");
-      if (File.Exists(bundled)) return bundled;
-    }
     try
     {
       using var probe = Process.Start(new ProcessStartInfo("ffmpeg", "-version")

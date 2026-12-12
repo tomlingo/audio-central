@@ -6,6 +6,24 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- CDs are ripped to MP3 instead of AAC 256 kbps when you choose smaller files: LAME's
+  best variable bitrate (V0, about 245 kbps), which nearly everything plays. If you had
+  chosen AAC, it's now MP3. Albums already ripped to AAC stay as they are, and putting
+  their CD in again doesn't rip them twice.
+- Songs follow each other with no gap when playing in Safari (iPhones, iPads and
+  Macs) and Chrome: the server joins them into one unbroken stream, decoded and sent
+  as FLAC, so nothing is lost. Songs are joined while they share a sample rate and bit
+  depth, up to a few hours at a time. In other browsers, such as Firefox, the next
+  song loads before the one playing ends, which leaves only a very short gap.
+- The lock screen and media controls show the song playing, its cover and its own
+  length.
+
+### Removed
+
+- ffmpeg is no longer included or needed, nor is the `FFMPEG_PATH` setting.
+
 ## [0.8.1] - 2026-12-12
 
 ### Changed

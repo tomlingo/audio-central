@@ -67,6 +67,26 @@ public sealed class FlacEncoder : IDisposable
     output.Write(head);
   }
 
+  // Just the frames for some audio, each with how many samples it holds, numbered from
+  // firstFrame: for a stream made a piece at a time.
+  public static List<(byte[] Data, int Samples)> Frames(ReadOnlySpan<byte> pcm, int sampleRate, int channels, int bitsPerSample, long firstFrame)
+  {
+    var output = new MemoryStream();
+    using var flac = new FlacEncoder(output, sampleRate, channels, bitsPerSample) { frameNumber = firstFrame };
+    var frames = new List<(byte[], int)>();
+    var bytes = BlockSize * channels * bitsPerSample / 8;
+    while (pcm.Length > 0)
+    {
+      var take = Math.Min(bytes, pcm.Length);
+      output.SetLength(0);
+      flac.Write(pcm[..take]);
+      if (flac.filled > 0) flac.EncodeBlock();
+      frames.Add((output.ToArray(), take / (channels * bitsPerSample / 8)));
+      pcm = pcm[take..];
+    }
+    return frames;
+  }
+
   // Little-endian signed PCM, interleaved, at the encoder's bit depth. Pieces needn't
   // end on a whole sample.
   public void Write(ReadOnlySpan<byte> pcm)

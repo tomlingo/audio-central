@@ -78,8 +78,8 @@ let countedSong = null;
 function countPlay() {
   const track = player.tracks[player.index];
   if (!track) return;
-  if (audio.currentTime < 5 && countedSong === track.path) countedSong = null;   // started again
-  if (audio.currentTime < PLAYED_AFTER_SECONDS || countedSong === track.path) return;
+  if (songTime() < 5 && countedSong === track.path) countedSong = null;   // started again
+  if (songTime() < PLAYED_AFTER_SECONDS || countedSong === track.path) return;
   countedSong = track.path;
   const folder = songsByPath.get(track.path)?.details?.dataset.folder;
   const key = player.playlistId ? `playlist:${player.playlistId}` : folder != null ? `album:${folder}` : null;
