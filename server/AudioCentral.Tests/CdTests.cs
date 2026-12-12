@@ -366,7 +366,9 @@ public class CdRipTests : IDisposable
   {
     var (ripper, drive, _) = Ripper(ThreeTracks(), autoRip: true);
     await ripper.Poll();
-    await Until(() => ripper.Status == "done");
+    // The last thing a rip does, just after its status says "done".
+    await Until(() => { lock (ripped) return ripped.Count > 0; });
+    Assert.Equal("done", ripper.Status);
     Assert.Single(ripped);
 
     // The same disc out and in again isn't ripped again.
