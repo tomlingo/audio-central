@@ -48,7 +48,8 @@ Read these before exploring the code:
 
 - `dotnet test server` runs the tests (xUnit; throwaway folders, never real music).
   `dotnet build server` builds.
-- **Use a test copy, never the real data.** Run a second server
+- **Use a test copy, never the real data.** `dev.ps1` runs one on port 3001, and builds
+  and restarts it when C# files are saved. Or run a second server by hand
   (`server\AudioCentral.Server\bin\Debug\net10.0-windows10.0.19041.0\AudioCentral.exe`)
   with `AUDIO_CENTRAL_HOME` pointing at a scratch folder, `PORT` 3001 or higher,
   `CD_RIPPING=off`, `HOST_PLAYBACK=silent` and `TRAY=off`. See
