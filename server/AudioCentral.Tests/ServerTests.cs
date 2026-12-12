@@ -140,8 +140,9 @@ public class TranscoderTests
     var cached = await t.Ensure(@"Album\song.m4a");
     Assert.EndsWith(".flac", cached);
     Assert.Equal(samples, Decode(cached, pcmFormat));
+    // The conversion is cleared away just after the file is ready.
+    await Wait.Until(() => { lock (statuses) return statuses.Count > 1; });
     Assert.Equal("cached", t.Status(@"Album\song.m4a"));
-    for (var i = 0; i < 50 && statuses.Count < 2; i++) await Task.Delay(20);
     Assert.Equal(["converting", "cached"], statuses);
   }
 
@@ -183,6 +184,7 @@ public class TranscoderTests
     using (music) using (cache)
     {
       await Assert.ThrowsAnyAsync<Exception>(() => t.Ensure(@"Album\song.m4a"));
+      await Wait.Until(() => t.Status(@"Album\song.m4a") != "converting");   // cleared away just after it fails
       Assert.Equal("needed", t.Status(@"Album\song.m4a"));
       Assert.Empty(Directory.EnumerateFiles(cache.Path));
     }

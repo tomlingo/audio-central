@@ -343,9 +343,20 @@ public class CoverTests
     Assert.Equal("{\"none\":false,\"source\":null,\"id\":null}", System.Text.Json.JsonSerializer.Serialize(s.Art.Describe("Old")));
 
     // Read back by a new store from the file, which keeps the Node server's shape.
-    await Task.Delay(200);   // saved in the background
-    var saved = JsonNode.Parse(File.ReadAllText(s.Cache["art-lookups.json"]))!;
-    Assert.True(saved[s.Music["New"]]!["none"].IsTrue());
+    // It's saved in the background, so the file may not be there yet, or be mid-replacement.
+    JsonNode? Saved()
+    {
+      try
+      {
+        return JsonNode.Parse(File.ReadAllText(s.Cache["art-lookups.json"]))?[s.Music["New"]];
+      }
+      catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+      {
+        return null;
+      }
+    }
+    await Wait.Until(() => Saved() is not null);
+    Assert.True(Saved()!["none"].IsTrue());
     Assert.NotNull(new CoverArt(s.Music.Path, s.Cache.Path).Version("New"));
   }
 

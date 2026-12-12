@@ -22,6 +22,21 @@ public sealed class TempDir : IDisposable
   }
 }
 
+// For what the app finishes in the background: waits for it to be so, however slow the
+// computer is, instead of guessing how long it takes.
+public static class Wait
+{
+  public static async Task Until(Func<bool> done, double seconds = 20)
+  {
+    var clock = System.Diagnostics.Stopwatch.StartNew();
+    while (!done())
+    {
+      if (clock.Elapsed.TotalSeconds > seconds) throw new TimeoutException("Gave up waiting");
+      await Task.Delay(20);
+    }
+  }
+}
+
 public static class Audio
 {
   // Writes a short silent WAV file (16-bit mono PCM). It has no tags, so the library
