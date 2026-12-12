@@ -6,6 +6,10 @@ All notable changes to Audio Central are listed here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-12
+
+A storage bin for albums you want to keep but not see, and a tidier open album.
+
 ### Added
 
 - A storage bin, for albums you want to keep but not see. **Dump into storage bin**, in
@@ -313,7 +317,8 @@ The first version: a home music server played through a web app, run from source
   network, so phones can install the app and download albums and playlists to play
   offline.
 
-[Unreleased]: https://github.com/tomlingo/audio-central/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/tomlingo/audio-central/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/tomlingo/audio-central/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/tomlingo/audio-central/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/tomlingo/audio-central/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/tomlingo/audio-central/compare/v0.7.0...v0.8.0
